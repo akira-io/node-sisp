@@ -165,7 +165,11 @@ describe('fastify sandbox end-to-end payment flow', () => {
     });
 
     expect(refunded.statusCode).toBe(200);
-    expect(refunded.json().transaction.status).toBe('refunded');
+    expect(refunded.json()).toMatchObject({
+      success: false,
+      refundStatus: 'not_submitted',
+      transaction: { status: 'completed', refunded_at: null },
+    });
     await open.close();
   });
 

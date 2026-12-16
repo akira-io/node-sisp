@@ -4,7 +4,6 @@ import { SispError, TransactionStateError } from '../../domain/errors/exceptions
 import { refundRequestToRecord } from '../../domain/value-objects/refund-request';
 import { runWithLogSource } from '../../infrastructure/storage/knex/log-context';
 import {
-  nowIso,
   type TransactionRecord,
   transactionPayloadRecord,
 } from '../../infrastructure/storage/knex/records';
@@ -30,14 +29,14 @@ export class RefundTransactionAction {
       throw new SispError('Refund amount must be greater than 0.');
     }
 
-    const refunded = await this.storage.transaction(async (tx) => {
+    const prepared = await this.storage.transaction(async (tx) => {
       const locked = await tx.transactions.findByIdForUpdate(transaction.id);
 
       if (locked === null) {
         throw new SispError(`Transaction ${transaction.id} not found.`);
       }
 
-      return this.refundLockedTransaction(
+      return this.prepareLockedTransaction(
         tx.transactions,
         locked,
         refundAmount,
@@ -46,16 +45,16 @@ export class RefundTransactionAction {
       );
     });
 
-    this.events.emit('transaction:refunded', {
-      transaction: refunded,
+    this.events.emit('transaction:refund-prepared', {
+      transaction: prepared,
       amount: refundAmount,
       reason,
     });
 
-    return refunded;
+    return prepared;
   }
 
-  private async refundLockedTransaction(
+  private async prepareLockedTransaction(
     transactions: TransactionRepository,
     transaction: TransactionRecord,
     refundAmount: number,
@@ -76,23 +75,15 @@ export class RefundTransactionAction {
 
     const request = this.buildRequest(transaction, refundThousandths);
     const payload = this.appendRefundPayload(transaction, refundRequestToRecord(request), reason);
-    const remainingThousandths = refundableThousandths - refundThousandths;
-
-    return runWithLogSource('refund', () =>
-      transactions.update(transaction.id, {
-        status:
-          remainingThousandths === 0 ? TransactionStatus.Refunded : TransactionStatus.Completed,
-        payload,
-        refunded_at: nowIso(),
-      }),
-    );
+    // No gateway request has been submitted. Do not change settlement state.
+    return runWithLogSource('refund', () => transactions.update(transaction.id, { payload }));
   }
 
   private buildRequest(transaction: TransactionRecord, refundThousandths: number) {
     const transactionThousandths = toThousandths(transaction.amount);
-    const alreadyRefunded = this.refundedThousandths(transaction);
+    const alreadyReserved = this.reservedRefundThousandths(transaction);
 
-    if (alreadyRefunded === 0 && refundThousandths === transactionThousandths) {
+    if (alreadyReserved === 0 && refundThousandths === transactionThousandths) {
       return this.buildRefundRequest.total(transaction);
     }
 
@@ -100,10 +91,13 @@ export class RefundTransactionAction {
   }
 
   private refundableThousandths(transaction: TransactionRecord): number {
-    return Math.max(0, toThousandths(transaction.amount) - this.refundedThousandths(transaction));
+    return Math.max(
+      0,
+      toThousandths(transaction.amount) - this.reservedRefundThousandths(transaction),
+    );
   }
 
-  private refundedThousandths(transaction: TransactionRecord): number {
+  private reservedRefundThousandths(transaction: TransactionRecord): number {
     return refundEntries(transaction).reduce(
       (total, refund) => total + toThousandths(amountOf(refund)),
       0,
@@ -120,7 +114,10 @@ export class RefundTransactionAction {
 
     return {
       ...payload,
-      refunds: [...refunds, { amount: request.amount, reason, request }],
+      refunds: [
+        ...refunds,
+        { amount: request.amount, reason, request, submissionStatus: 'not_submitted' },
+      ],
     };
   }
 }

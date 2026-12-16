@@ -52,7 +52,7 @@ describe('refund route', () => {
     expect(response.body.message).toBe('Unauthorized to refund this transaction.');
   });
 
-  it('processes authorized refunds and reports state errors as 400', async () => {
+  it('prepares authorized refunds without reporting gateway success', async () => {
     const transaction = await createCompletedTransaction();
     const app = express();
     app.use('/sisp', sispRoutes(sisp, { authorizeRefund: () => true }));
@@ -71,8 +71,13 @@ describe('refund route', () => {
       .send({ amount: '1500', reason: 'support_ticket' })
       .expect(200);
 
-    expect(response.body.success).toBe(true);
-    expect(response.body.transaction.status).toBe('refunded');
+    expect(response.body).toMatchObject({
+      success: false,
+      refundStatus: 'not_submitted',
+      transaction: { status: 'completed', refunded_at: null },
+    });
+    const persisted = await sisp.models.transactions.findById(transaction.id);
+    expect(persisted).toMatchObject({ status: 'completed', refunded_at: null });
 
     await request(app)
       .post(`/sisp/refund/${transaction.id}`)

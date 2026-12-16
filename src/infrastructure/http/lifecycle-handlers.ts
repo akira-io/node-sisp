@@ -171,12 +171,13 @@ export class LifecycleHandlers {
         : 'user_refund';
 
     try {
-      const refunded = await refundTransaction.handle(transaction, amount, reason);
+      const prepared = await refundTransaction.handle(transaction, amount, reason);
 
       return json({
-        success: true,
-        message: 'Transaction refunded successfully.',
-        transaction: refunded,
+        success: false,
+        refundStatus: 'not_submitted',
+        message: 'Refund request prepared locally. No refund was submitted to the gateway.',
+        transaction: prepared,
       });
     } catch (error) {
       if (error instanceof SispError) {
