@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/@akira-io/sisp"><img src="https://img.shields.io/npm/v/@akira-io/sisp/beta.svg" alt="npm beta"></a>
+  <a href="https://www.npmjs.com/package/@akira-io/sisp"><img src="https://img.shields.io/npm/v/@akira-io/sisp.svg" alt="npm version"></a>
   <a href="https://www.npmjs.com/package/@akira-io/sisp"><img src="https://img.shields.io/npm/dm/@akira-io/sisp.svg" alt="downloads"></a>
   <a href="https://github.com/akira-io/node-sisp/actions/workflows/ci.yml"><img src="https://github.com/akira-io/node-sisp/actions/workflows/ci.yml/badge.svg" alt="tests"></a>
   <img src="https://img.shields.io/npm/l/@akira-io/sisp.svg" alt="license">
@@ -14,7 +14,7 @@
 > [!WARNING]
 > Beta software. The API may change before `1.0.0`. `npm install @akira-io/sisp` resolves to the current beta until a stable release ships. Pin an exact version in production and review the [changelog](CHANGELOG.md) before upgrading.
 
-Framework-agnostic Node.js client for the SISP/Vinti4 payment gateway (Cabo Verde), ported from [akira-io/laravel-sisp](https://github.com/akira-io/laravel-sisp). Signed payment requests, callback validation, refunds, retries, reconciliation, a local sandbox gateway, and thin adapters for Express, Fastify, and NestJS, with byte-for-byte fingerprint parity against the PHP implementation. The bundled database schema is optional: run stateless against your own transaction tables, or let the package persist everything for you.
+Framework-agnostic Node.js client for the SISP/Vinti4 payment gateway (Cabo Verde), ported from [akira-io/laravel-sisp](https://github.com/akira-io/laravel-sisp). Signed payment requests, callback validation, local refund preparation, retries, reconciliation, a local sandbox gateway, and thin adapters for Express, Fastify, and NestJS, with byte-for-byte fingerprint parity against the PHP implementation. The bundled database schema is optional: run stateless against your own transaction tables, or let the package persist everything for you.
 
 ## Install
 
@@ -37,10 +37,11 @@ Add the database driver you use (`better-sqlite3`, `pg`, or `mysql2`) and the fr
 ```json
 {
   "dependencies": {
-    "@akira-io/sisp": "^0.1",
+    "@akira-io/sisp": "1.0.0-beta.6",
     "@fastify/formbody": "^8",
     "better-sqlite3": "^12",
-    "fastify": "^5"
+    "fastify": "^5",
+    "knex": "^3.1"
   }
 }
 ```
@@ -66,11 +67,10 @@ const app = Fastify();
 await app.register(sispFastifyPlugin, { sisp, prefix: '/sisp' });
 
 sisp.on('payment:completed', ({ transaction }) => {
-  fulfillOrder(transaction.merchant_ref, transaction.amount_cents);
+  fulfillOrder(transaction.merchant_ref, transaction.amount);
 });
 
 const request = sisp.payment().amount(1500).customerEmail('a@b.cv').build();
-await sisp.refund(transaction).full().reason('customer_request').process();
 
 await app.listen({ port: 3000 });
 ```
@@ -92,6 +92,7 @@ Already own transaction tables? `createStatelessSisp` runs the gateway protocol 
 - [Adapters](docs/06-adapters.md)
 - [Security](docs/07-security.md)
 - [Sandbox and Testing](docs/08-sandbox-testing.md)
+- [Production verification checklist](docs/08-sandbox-testing.md#production-verification-checklist)
 - [API Reference](docs/09-api-reference.md)
 - [Architecture](docs/10-architecture.md)
 - [Idempotency and Attempts](docs/11-idempotency.md)

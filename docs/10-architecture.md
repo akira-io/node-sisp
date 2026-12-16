@@ -67,11 +67,11 @@ The persistence layer sits behind an ORM-neutral port, `SispStorage`, defined in
 
 Three adapters ship with the package:
 
-- `KnexStorage` (`src/infrastructure/storage/knex/`) - the default, built from the `database` config. Handles migrations automatically. The main entry loads it through a dynamic import taken only when no `storage` is injected, so a consumer that brings its own adapter never evaluates the adapter or the `knex` package. In the ESM build the adapter is a separate chunk the entry never imports statically; the CJS build ships it inline in `dist/index.cjs`, still behind the same lazy branch. Import `knexOf` from `@akira-io/sisp/knex` for the typed instance and raw queries.
+- `KnexStorage` (`src/infrastructure/storage/knex/`) - the default, built from the `database` config. Can run the bundled migrations on startup when `database.autoMigrate` is enabled. The main entry loads it through a dynamic import taken only when no `storage` is injected, so a consumer that brings its own adapter never evaluates the adapter or the `knex` package. In the ESM build the adapter is a separate chunk the entry never imports statically; the CJS build ships it inline in `dist/index.cjs`, still behind the same lazy branch. Import `knexOf` from `@akira-io/sisp/knex` for the typed instance and raw queries.
 - `PrismaStorage` (`src/infrastructure/storage/prisma/`) - available at the `@akira-io/sisp/prisma` subpath. Injected via `createSisp({ storage: createPrismaStorage(prisma, tables, appKey, { provider }) })`. The core bundle never imports `@prisma/client`.
 - `DrizzleStorage` (`src/infrastructure/storage/drizzle/`) - available at the `@akira-io/sisp/drizzle` subpath. Injected via `createSisp({ storage: createDrizzleStorage(db, tables, appKey, { dialect }) })`. The core bundle never imports `drizzle-orm`. Its schema definitions, its DDL and its repositories all read one canonical table specification, so the three dialects cannot drift apart.
 
-All three adapters are validated by the shared contract suite `tests/storage/contract.ts`, which guarantees behavioral parity. See [Storage Adapters](12-storage-adapters.md) for the Prisma quick start and instructions for implementing custom adapters.
+All three adapters are validated by the shared contract suite `tests/storage/contract.ts`, which checks shared behavior on the dialects it actually runs against. See [Storage Adapters](12-storage-adapters.md) for the Prisma quick start and instructions for implementing custom adapters.
 
 The application layer runs every database transaction through `storage.transaction(tx => ...)` with locked reads via the repository `...ForUpdate` methods, so atomicity and locking are adapter-decided.
 

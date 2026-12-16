@@ -36,9 +36,9 @@ If you mount the HTTP routes, install the framework adapter peer as well. Fastif
 
 ## Migrations
 
-The schema ships inside the package and runs automatically the first time `createSisp` boots (`autoMigrate: true` by default). Progress is tracked in its own `sisp_migrations` control table, so repeated boots are no-ops.
+The bundled knex schema runs at startup only when `database.autoMigrate` is enabled. It defaults to the value of `sandbox`: on in sandbox mode, off otherwise. Progress is tracked in `sisp_migrations`, so repeated migration runs are no-ops.
 
-For production setups that forbid DDL at boot time, disable it and run the CLI instead:
+For production, run migrations as a separate deployment step before starting the application:
 
 ```ts
 const sisp = await createSisp({
