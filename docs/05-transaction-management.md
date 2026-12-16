@@ -88,7 +88,9 @@ const result = await sisp.reconcilePending({ limit: 50 });
 // { skipped: false, checked: 12, reconciled: 9 }
 ```
 
-`reconcilePending` targets pending transactions without a `messageType` older than `reconcileAfterMinutes`, oldest first, capped at `reconcileLimit`. Local state only changes when the gateway answers `result: true`. Schedule it from your own cron, or run the CLI:
+`reconcilePending` targets pending transactions without a `messageType` older than `reconcileAfterMinutes`, oldest first, capped at `reconcileLimit`. Local state only changes when the gateway answers `result: true`. On a confirmed transition to completed or failed, both reconciliation methods emit `transaction:reconciled` after the transaction and invoice changes commit. The event has no callback payload because it came from a status lookup. Subscribe to it alongside `payment:completed` if your app fulfills orders in response to SDK events. Fulfillment should be idempotent by merchant reference because a callback can still arrive later. Repeat status checks do not re-emit a reconciliation event for a finalized transaction.
+
+Events are in-process, not durable webhooks. If you use a separate CLI or cron process, its events do not reach listeners in your app process. Schedule reconciliation in the process with your listeners, or read the persisted status after the CLI runs:
 
 ```bash
 npx sisp reconcile-pending --older-than 5 --limit 50 --force

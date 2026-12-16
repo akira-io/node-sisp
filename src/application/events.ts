@@ -25,6 +25,10 @@ export interface TransactionRefundedEvent {
   reason: string;
 }
 
+export interface TransactionReconciledEvent {
+  transaction: TransactionRecord;
+}
+
 export interface SispEventMap {
   'payment:completed': PaymentEvent;
   'payment:failed': PaymentEvent;
@@ -33,6 +37,7 @@ export interface SispEventMap {
   'callback:rejected': CallbackEvent;
   'transaction:cancelled': TransactionCancelledEvent;
   'transaction:refunded': TransactionRefundedEvent;
+  'transaction:reconciled': TransactionReconciledEvent;
 }
 
 export type SispEventName = keyof SispEventMap;

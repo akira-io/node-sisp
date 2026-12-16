@@ -49,11 +49,7 @@ export function wireCredentialScopedServices(
     ]),
   );
 
-  const reconcileTransaction = new ReconcileTransactionStatusAction(
-    manager,
-    models.transactions,
-    updateInvoiceStatus,
-  );
+  const reconcileTransaction = new ReconcileTransactionStatusAction(manager, storage, events);
 
   return {
     manager,

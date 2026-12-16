@@ -10,11 +10,12 @@ import { requireKnex } from '../helpers/knex';
 const fetchMock = vi.fn();
 
 function gatewayResponds(body: Record<string, unknown>, status = 200) {
-  fetchMock.mockResolvedValue(
-    new Response(JSON.stringify(body), {
-      status,
-      headers: { 'content-type': 'application/json' },
-    }),
+  fetchMock.mockImplementation(
+    async () =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { 'content-type': 'application/json' },
+      }),
   );
 }
 
@@ -237,5 +238,75 @@ describe('TransactionStatusClient transport', () => {
       'SISP transaction status URL must be an absolute HTTPS URL.',
     );
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('transaction:reconciled', () => {
+  it('emits a reconciled result after saving the transaction and invoice', async () => {
+    const transaction = await createPendingTransaction();
+    await sisp.models.invoices.createForTransaction(transaction);
+    const event = vi.fn();
+    const callback = vi.fn();
+    sisp.on('transaction:reconciled', event);
+    sisp.on('payment:completed', callback);
+    gatewayResponds({ result: true, transactionSuccess: true });
+
+    await sisp.reconcilePending();
+
+    expect(event).toHaveBeenCalledExactlyOnceWith({
+      transaction: expect.objectContaining({ id: transaction.id, status: 'completed' }),
+    });
+    expect(await sisp.models.invoices.findByTransaction(transaction.id)).toMatchObject({
+      status: 'paid',
+    });
+    expect(callback).not.toHaveBeenCalled();
+  });
+
+  it('emits a failed result once even when stale pending records are reconciled concurrently', async () => {
+    const transaction = await createPendingTransaction();
+    const event = vi.fn();
+    sisp.on('transaction:reconciled', event);
+    gatewayResponds({ result: true, transactionSuccess: false });
+
+    const results = await Promise.all([
+      sisp.reconcileTransactionStatus(transaction),
+      sisp.reconcileTransactionStatus(transaction),
+    ]);
+
+    expect(results.map(({ status }) => status)).toEqual(['failed', 'failed']);
+    expect(event).toHaveBeenCalledExactlyOnceWith({
+      transaction: expect.objectContaining({ id: transaction.id, status: 'failed' }),
+    });
+  });
+
+  it('does not overwrite a final state saved while a status lookup is in progress', async () => {
+    const transaction = await createPendingTransaction();
+    const event = vi.fn();
+    sisp.on('transaction:reconciled', event);
+    fetchMock.mockImplementationOnce(async () => {
+      await sisp.models.transactions.update(transaction.id, { status: 'completed' });
+      return new Response(JSON.stringify({ result: true, transactionSuccess: false }), {
+        headers: { 'content-type': 'application/json' },
+      });
+    });
+
+    expect((await sisp.reconcileTransactionStatus(transaction)).status).toBe('completed');
+    expect(event).not.toHaveBeenCalled();
+  });
+
+  it('does not emit a result when the gateway cannot confirm a status', async () => {
+    const transaction = await createPendingTransaction();
+    const event = vi.fn();
+    sisp.on('transaction:reconciled', event);
+
+    for (const response of [
+      { result: false },
+      { result: true },
+      { result: true, transactionSuccess: 'false' },
+    ]) {
+      gatewayResponds(response);
+      expect((await sisp.reconcileTransactionStatus(transaction)).status).toBe('pending');
+    }
+    expect(event).not.toHaveBeenCalled();
   });
 });
