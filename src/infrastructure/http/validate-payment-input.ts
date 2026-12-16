@@ -4,6 +4,10 @@ import {
   type PaymentValidationConfig,
   resolvePaymentValidation,
 } from '../../domain/policies/payment-validation';
+import {
+  isServiceEntityCode,
+  isServiceReferenceNumber,
+} from '../../domain/service-payment-reference';
 import { toCents } from '../../support/sisp-amount';
 
 export interface PaymentValidationResult {
@@ -15,9 +19,6 @@ const DEFAULT_PAYMENT_VALIDATION = resolvePaymentValidation(undefined, '132');
 const DECIMAL_AMOUNT_PATTERN = /^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/;
 const MAX_AMOUNT_DIGITS = 15;
 const WHITESPACE_PATTERN = /\s/;
-const ENTITY_CODE_PATTERN = /^\d{5}$/;
-const REFERENCE_NUMBER_PATTERN = /^\d{9}$/;
-
 export function validatePaymentInput(
   body: Record<string, unknown>,
   options: PaymentValidationConfig = DEFAULT_PAYMENT_VALIDATION,
@@ -113,8 +114,8 @@ function validateServicePaymentFields(
     return;
   }
 
-  requireDigits(body.entityCode, errors, 'entityCode', ENTITY_CODE_PATTERN, 5);
-  requireDigits(body.referenceNumber, errors, 'referenceNumber', REFERENCE_NUMBER_PATTERN, 9);
+  requireDigits(body.entityCode, errors, 'entityCode', isServiceEntityCode, 5);
+  requireDigits(body.referenceNumber, errors, 'referenceNumber', isServiceReferenceNumber, 9);
 }
 
 function effectiveTransactionCode(
@@ -147,10 +148,10 @@ function requireDigits(
   value: unknown,
   errors: Record<string, string[]>,
   field: string,
-  pattern: RegExp,
+  accepts: (value: unknown) => boolean,
   length: number,
 ): void {
-  if (typeof value === 'string' && pattern.test(value)) {
+  if (accepts(value)) {
     return;
   }
 

@@ -136,4 +136,58 @@ describe('service payment', () => {
     expect(stored?.message_type).toBe('P');
     expect(stored?.merchant_response).toBe('C');
   });
+
+  it('posts the configured service code when the client sends a blank one', async () => {
+    const clientCoded = await createSisp({
+      posId: '90051',
+      posAutCode: POS_AUT_CODE,
+      sandbox: true,
+      appKey: 'app-key',
+      transactionCode: '2',
+      paymentValidation: { allowClientTransactionCode: true },
+      database: { client: 'better-sqlite3', connection: { filename: ':memory:' } },
+    });
+    const clientApp = express();
+    clientApp.use('/sisp', sispRoutes(clientCoded));
+
+    try {
+      const payment = await request(clientApp)
+        .post('/sisp/payment')
+        .type('form')
+        .send({ ...serviceBody, transactionCode: '' })
+        .expect(200);
+
+      expect(extractForm(payment.text).fields.transactionCode).toBe('2');
+    } finally {
+      await clientCoded.destroy();
+    }
+  });
+
+  it('keeps a purchase when the entity or reference is longer than the column', async () => {
+    const purchase = await createSisp({
+      posId: '90051',
+      posAutCode: POS_AUT_CODE,
+      sandbox: true,
+      appKey: 'app-key',
+      database: { client: 'better-sqlite3', connection: { filename: ':memory:' } },
+    });
+    const purchaseApp = express();
+    purchaseApp.use('/sisp', sispRoutes(purchase));
+
+    try {
+      const payment = await request(purchaseApp)
+        .post('/sisp/payment')
+        .type('form')
+        .send({ ...serviceBody, entityCode: '123456', referenceNumber: '1234567890' })
+        .expect(200);
+      const stored = await purchase.models.transactions.findByRef(
+        extractForm(payment.text).fields.merchantRef ?? '',
+      );
+
+      expect(stored?.entity_code).toBeNull();
+      expect(stored?.reference_number).toBeNull();
+    } finally {
+      await purchase.destroy();
+    }
+  });
 });
