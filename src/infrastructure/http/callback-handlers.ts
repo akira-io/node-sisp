@@ -24,6 +24,7 @@ import {
   type CallbackPayload,
   callbackPayloadFrom,
 } from '../../domain/value-objects/callback-payload';
+import { isTokenLifecycleCallback } from '../../domain/value-objects/is-token-lifecycle-callback';
 import type { UrlSigner } from '../../support/signed-url';
 import {
   cancellationPayloadFrom,
@@ -138,7 +139,10 @@ export class CallbackHandlers {
       return redirect(config.redirectUrl);
     }
 
-    if (await isAlreadyProcessed(transactions, attempts, payload)) {
+    if (
+      !isTokenLifecycleCallback(payload) &&
+      (await isAlreadyProcessed(transactions, attempts, payload))
+    ) {
       this.rejectCallback(payload, CallbackRejectionReasons.Replayed);
 
       return redirect(config.redirectUrl);
@@ -158,7 +162,11 @@ export class CallbackHandlers {
       throw error;
     }
 
-    if (outcome.replay || outcome.reason === CallbackRejectionReasons.InvalidFingerprint) {
+    if (
+      outcome.replay ||
+      outcome.reason === CallbackRejectionReasons.InvalidFingerprint ||
+      outcome.reason === CallbackRejectionReasons.UnsupportedTokenLifecycle
+    ) {
       return redirect(config.redirectUrl);
     }
 
