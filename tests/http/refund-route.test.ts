@@ -1,9 +1,9 @@
 import express from 'express';
-import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSisp } from '../../src/application/create-sisp';
 import type { Sisp } from '../../src/application/sisp';
 import { sispRoutes } from '../../src/presentation/express';
+import { request } from '../helpers/request';
 
 let sisp: Sisp;
 

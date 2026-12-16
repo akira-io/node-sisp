@@ -1,10 +1,10 @@
 import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import supertest from 'supertest';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createStatelessSisp } from '../../src/application/create-stateless-sisp';
 import { StatelessSispModule } from '../../src/presentation/nest';
+import { request as supertest } from '../helpers/request';
 import { InMemoryPaymentCorrelationStore } from './in-memory-correlation-store';
 
 let app: INestApplication | null = null;
