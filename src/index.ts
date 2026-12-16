@@ -157,6 +157,7 @@ export {
   type CallbackPayload,
   callbackPayloadFrom,
   callbackPayloadToFormFields,
+  type UnverifiedDccMetadata,
 } from './domain/value-objects/callback-payload';
 export {
   type PaymentRequest,

@@ -114,3 +114,16 @@ const { transaction } = await scoped.handleCallback(payload);
 The scoped facade shares the database and the event emitter but signs and validates everything with the given credentials.
 
 **Next:** [Adapters](06-adapters.md)
+
+### Dynamic Currency Conversion metadata
+
+Callbacks may carry optional Dynamic Currency Conversion (DCC) information.
+The SDK exposes it as `payload.dcc` in callback results and events. For a
+completed purchase, the stateful SDK retains it as `unverified_dcc` in the
+transaction payload. Missing or invalid fields on a selected conversion produce
+`status: 'incomplete'`; they do not change the payment verdict.
+
+DCC information always has `verified: false`: it is not covered by the callback
+fingerprint, even if the purchase callback itself is verified. Confirm the
+conversion through an authoritative source before using it on a receipt or as
+evidence of the cardholder's choice. Do not use it to calculate settlement.
