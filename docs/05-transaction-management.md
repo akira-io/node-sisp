@@ -72,7 +72,7 @@ await sisp.refund(transaction).full().reason('customer_request').process();
 await sisp.refund(transaction).amount(500).process();
 ```
 
-Only `completed` transactions can be refunded, and never beyond the locally tracked balance. Each refund builds a version 2 signed reversal request (total reversal `4`, partial `8`) that requires the `clearingPeriod` and `transactionID` captured from the original callback, and appends it to the refund history inside the encrypted payload. A full refund moves the status to `refunded`; partials keep it `completed` until the balance hits zero. Emits `transaction:refunded`.
+These methods **prepare and record a reversal locally**. They do not submit it to SISP or return funds. Only `completed` transactions are eligible, and prepared requests reserve the corresponding amount against the locally tracked balance. Each request uses a signed version 2 reversal (total operation `4`, partial `8`) and is kept in the encrypted payload with `submissionStatus: 'not_submitted'`. The original payment stays `completed`, its refund timestamp does not change, and `transaction:refund-prepared` replaces the previously misleading `transaction:refunded` notification for this path. The HTTP route returns `refundStatus: 'not_submitted'` and `success: false`: the local request was prepared, but the refund did not occur.
 
 Over HTTP, `POST /refund/:transaction` is denied unless the adapter receives an `authorizeRefund` hook, which runs after the per-IP rate limit so an unauthorized caller still spends from the bucket. `sisp.handlers.handleRefund` denies too when called without an `authorize` argument. The `amount` must be a plain decimal with at most two places; `reason` is capped at 255 characters.
 

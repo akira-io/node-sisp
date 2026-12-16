@@ -111,7 +111,11 @@ describe('nest sandbox end-to-end payment flow', () => {
       .send({ amount: '100' })
       .expect(200);
 
-    expect(response.body.transaction.status).toBe('refunded');
+    expect(response.body).toMatchObject({
+      success: false,
+      refundStatus: 'not_submitted',
+      transaction: { status: 'completed', refunded_at: null },
+    });
   });
 
   it('serves the country catalog', async () => {
