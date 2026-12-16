@@ -1,3 +1,4 @@
+import { TransactionCode } from '../../domain/enums/transaction-code';
 import {
   DEFAULT_MAX_PAYMENT_AMOUNT,
   type PaymentValidationConfig,
@@ -14,16 +15,20 @@ const DEFAULT_PAYMENT_VALIDATION = resolvePaymentValidation(undefined, '132');
 const DECIMAL_AMOUNT_PATTERN = /^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/;
 const MAX_AMOUNT_DIGITS = 15;
 const WHITESPACE_PATTERN = /\s/;
+const ENTITY_CODE_PATTERN = /^\d{5}$/;
+const REFERENCE_NUMBER_PATTERN = /^\d{9}$/;
 
 export function validatePaymentInput(
   body: Record<string, unknown>,
   options: PaymentValidationConfig = DEFAULT_PAYMENT_VALIDATION,
+  transactionCode: string = TransactionCode.Purchase,
 ): PaymentValidationResult {
   const errors: Record<string, string[]> = {};
 
   validateAmount(body.amount, errors, options);
   validateCurrency(body.currency, errors, options);
   validateClientControlledFields(body, errors, options);
+  validateServicePaymentFields(body, errors, options, transactionCode);
   validateItems(body.items, errors, options.maxAmount);
   validateCustomerFields(body, errors);
 
@@ -93,6 +98,63 @@ function validateClientControlledFields(
   if (!options.allowClientTransactionCode) {
     rejectSuppliedField(body, errors, 'transactionCode');
   }
+}
+
+function validateServicePaymentFields(
+  body: Record<string, unknown>,
+  errors: Record<string, string[]>,
+  options: PaymentValidationConfig,
+  configuredTransactionCode: string,
+): void {
+  if (
+    effectiveTransactionCode(body, options, configuredTransactionCode) !==
+    TransactionCode.ServicePayment
+  ) {
+    return;
+  }
+
+  requireDigits(body.entityCode, errors, 'entityCode', ENTITY_CODE_PATTERN, 5);
+  requireDigits(body.referenceNumber, errors, 'referenceNumber', REFERENCE_NUMBER_PATTERN, 9);
+}
+
+function effectiveTransactionCode(
+  body: Record<string, unknown>,
+  options: PaymentValidationConfig,
+  configuredTransactionCode: string,
+): string {
+  const supplied = suppliedTransactionCode(body.transactionCode);
+
+  if (!options.allowClientTransactionCode || supplied === null) {
+    return configuredTransactionCode;
+  }
+
+  return supplied;
+}
+
+function suppliedTransactionCode(value: unknown): string | null {
+  if (typeof value === 'string' && value !== '') {
+    return value;
+  }
+
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return String(value);
+  }
+
+  return null;
+}
+
+function requireDigits(
+  value: unknown,
+  errors: Record<string, string[]>,
+  field: string,
+  pattern: RegExp,
+  length: number,
+): void {
+  if (typeof value === 'string' && pattern.test(value)) {
+    return;
+  }
+
+  addError(errors, field, `The ${field} must be exactly ${length} digits.`);
 }
 
 function rejectSuppliedField(

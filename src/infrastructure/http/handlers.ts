@@ -45,7 +45,7 @@ import type { HttpRequestInfo } from './request-info';
 import { type HttpResult, html, json, redirect } from './results';
 import { SandboxHandlers } from './sandbox-handlers';
 import type { StatelessHttpHandlers } from './stateless-handlers';
-import { validatePaymentInput } from './validate-payment-input';
+import { type PaymentValidationResult, validatePaymentInput } from './validate-payment-input';
 
 export interface SispHandlersDeps {
   config: ResolvedSispConfig;
@@ -187,7 +187,7 @@ export class SispHttpHandlers implements StatelessHttpHandlers {
 
   async handlePayment(incoming: HttpRequestInfo): Promise<HttpResult> {
     const request = this.withClientIp(incoming);
-    const validation = validatePaymentInput(request.body, this.config.paymentValidation);
+    const validation = this.incomingPaymentValidation(request.body);
 
     if (!validation.valid) {
       return json({ message: 'The given data was invalid.', errors: validation.errors }, 422);
@@ -208,7 +208,7 @@ export class SispHttpHandlers implements StatelessHttpHandlers {
 
   async handlePaymentIntent(incoming: HttpRequestInfo): Promise<HttpResult> {
     const request = this.withClientIp(incoming);
-    const validation = validatePaymentInput(request.body, this.config.paymentValidation);
+    const validation = this.incomingPaymentValidation(request.body);
 
     if (!validation.valid) {
       return json({ message: 'The given data was invalid.', errors: validation.errors }, 422);
@@ -240,6 +240,11 @@ export class SispHttpHandlers implements StatelessHttpHandlers {
 
   handleCountries(): HttpResult {
     return this.sandboxHandlers.handleCountries();
+  }
+
+  private incomingPaymentValidation(body: Record<string, unknown>): PaymentValidationResult {
+    const { paymentValidation, transactionCode } = this.config;
+    return validatePaymentInput(body, paymentValidation, transactionCode);
   }
 
   private async isDuplicateSubmission(body: Record<string, unknown>): Promise<boolean> {
