@@ -1,5 +1,6 @@
 import type { CallbackPipe } from '../../../../core/contracts/pipes';
 import type { SispStorage, SispStorageTx } from '../../../../core/contracts/storage';
+import { MessageType } from '../../../../domain/enums/message-type';
 import { TransactionStatus } from '../../../../domain/enums/transaction-status';
 import { TransactionNotFoundError } from '../../../../domain/errors/exceptions';
 import type { CallbackPayload } from '../../../../domain/value-objects/callback-payload';
@@ -8,7 +9,10 @@ import {
   attemptChangesFromCallback,
   shouldPropagateAttemptToTransaction,
 } from '../../../../infrastructure/storage/knex/models/transaction-attempt';
-import type { TransactionAttemptRecord } from '../../../../infrastructure/storage/knex/records';
+import {
+  type TransactionAttemptRecord,
+  transactionPayloadRecord,
+} from '../../../../infrastructure/storage/knex/records';
 import { isUniqueConstraintError } from '../../../../support/database-errors';
 import { mapTransactionStatus } from '../../../actions/map-transaction-status';
 import type { CallbackContext } from '../callback-context';
@@ -77,6 +81,14 @@ export class ApplyTransactionStatus implements CallbackPipe {
           merchant_response: payload.merchantResponse,
           response_code: payload.merchantRespCp,
           fingerprint: payload.fingerprint,
+          ...(payload.messageType === MessageType.Purchase && payload.dcc !== undefined
+            ? {
+                payload: {
+                  ...transactionPayloadRecord(lockedTransaction),
+                  unverified_dcc: payload.dcc,
+                },
+              }
+            : {}),
           status,
         }),
       );
