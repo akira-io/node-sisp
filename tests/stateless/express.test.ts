@@ -1,8 +1,8 @@
 import express from 'express';
-import supertest from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createStatelessSisp } from '../../src/application/create-stateless-sisp';
 import { statelessSispRoutes } from '../../src/presentation/express';
+import { request as supertest } from '../helpers/request';
 import { InMemoryPaymentCorrelationStore } from './in-memory-correlation-store';
 
 const paymentBody = {

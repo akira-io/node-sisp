@@ -1,11 +1,11 @@
 import express from 'express';
-import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSisp } from '../../src/application/create-sisp';
 import type { Sisp } from '../../src/application/sisp';
 import { sispRoutes } from '../../src/presentation/express';
 import { extractForm } from '../helpers/auto-submit-form';
 import { requireKnex } from '../helpers/knex';
+import { request } from '../helpers/request';
 
 let sisp: Sisp;
 let app: express.Express;

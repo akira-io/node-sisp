@@ -1,12 +1,12 @@
 import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createSisp } from '../../src/application/create-sisp';
 import type { Sisp } from '../../src/application/sisp';
 import { SISP, SispModule } from '../../src/presentation/nest';
 import { extractForm } from '../helpers/auto-submit-form';
+import { request } from '../helpers/request';
 
 let sisp: Sisp;
 let app: INestApplication;
