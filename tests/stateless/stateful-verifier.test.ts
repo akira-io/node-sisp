@@ -4,13 +4,17 @@ import type { Sisp } from '../../src/application/sisp';
 import { CallbackRejectionReasons } from '../../src/domain/enums/callback-rejection-reason';
 import { TransactionStatus } from '../../src/domain/enums/transaction-status';
 import { callbackPayloadFrom } from '../../src/domain/value-objects/callback-payload';
+import { generateCallbackFingerprint } from '../../src/infrastructure/fingerprints/callback-fingerprint';
+import { computeToken } from '../../src/infrastructure/fingerprints/token';
 import type { HttpRequestInfo } from '../../src/infrastructure/http/request-info';
 import { extractForm } from '../helpers/auto-submit-form';
+import { requireKnex } from '../helpers/knex';
 
-async function statefulSisp(): Promise<Sisp> {
+async function statefulSisp(transactionCode = '1'): Promise<Sisp> {
   return createSisp({
     posId: '90000045',
     posAutCode: 'code',
+    transactionCode,
     sandbox: true,
     appKey: 'app-key',
     database: { client: 'better-sqlite3', connection: { filename: ':memory:' }, autoMigrate: true },
@@ -64,6 +68,45 @@ describe('stateful handleCallback', () => {
     expect(outcome.transaction.merchant_ref).toBe(merchantRef);
 
     await sisp.destroy();
+  });
+
+  it.each(['P', 'M'])('retains the signed provider receipt for callback type %s', async (type) => {
+    const code = type === 'P' ? '2' : '3';
+    const sisp = await statefulSisp(code);
+    try {
+      const { merchantRef, merchantSession } = await submitPayment(sisp);
+      const transaction = await sisp.models.transactions.findByRef(merchantRef);
+      if (!transaction) throw new Error('Payment transaction not found.');
+      await sisp.models.transactions.update(transaction.id, {
+        payload: { existing: 'kept' },
+      });
+      const draft = callbackPayloadFrom({
+        merchantRespMerchantRef: merchantRef,
+        merchantRespMerchantSession: merchantSession,
+        merchantRespPurchaseAmount: '1500',
+        merchantRespTid: 'TID-1',
+        messageType: type,
+        transactionCode: code,
+        merchantResp: 'C',
+        merchantRespClientReceipt: 'Synthetic provider receipt',
+      });
+      const outcome = await sisp.handleCallback({
+        ...draft,
+        fingerprint: generateCallbackFingerprint(computeToken('code'), draft),
+      });
+
+      expect(outcome.verified).toBe(true);
+      expect((await sisp.models.transactions.findById(transaction.id))?.payload).toEqual({
+        existing: 'kept',
+        client_receipt: 'Synthetic provider receipt',
+      });
+      const stored = await requireKnex(sisp)(sisp.config.tables.transactions)
+        .where({ id: transaction.id })
+        .first('payload');
+      expect(stored?.payload).not.toContain('Synthetic provider receipt');
+    } finally {
+      await sisp.destroy();
+    }
   });
 
   it('emits callback:verified in stateful mode too', async () => {
