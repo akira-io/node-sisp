@@ -74,6 +74,16 @@ const url = sisp.signedCancelUrl(transaction.merchant_ref);
 
 Allowed from `pending` and `failed`. Sets `cancelled_at`, records the reason, and emits `transaction:cancelled`. The signed route redirects to the result page.
 
+## Token lifecycle support
+
+Token enrollment (`messageType: 'A'`) and token cancellation (`messageType: 'C'`) are not payment outcomes. After fingerprint validation, the stateful and stateless payment callback pipelines reject them with `unsupported_token_lifecycle` (`verified: false`, `status: null`). They do not change transactions, attempts or invoices, emit payment or verified-callback events, or claim/consume a stateless payment correlation record. An invalid fingerprint still returns `invalid_callback_fingerprint` first. The stateful HTTP callback redirects to the configured `redirectUrl` without updating payment metadata or invoices.
+
+When supplied, `transactionCode: '5'` or `'7'` also causes this rejection, including for error callbacks. This optional field is not covered by the current callback fingerprint and is used only to reject an unsupported operation, never to authorize payment. `A` and `C` are rejected even when it is absent. A generic error without an operation discriminator continues to follow the existing payment error contract.
+
+`SUCCESS_MESSAGE_TYPES` and `isSuccessMessageType` describe protocol successes, including token operations; they are not proof of payment. `mapTransactionStatus('A')` and `mapTransactionStatus('C')` return `pending` because no payment outcome is established. This fallback does not authorize applying a token callback to an existing payment. Purchase, service, recharge and token-payment callbacks remain supported, including payment responses with `merchantResp: 'C'`, which is a separate field from `messageType`.
+
+This is a payment-state guard only. Enrollment/cancellation requests, token metadata persistence, expiry and usage-limit enforcement remain unimplemented. Existing incorrectly settled records are not repaired automatically. Full token lifecycle support remains tracked in [#111](https://github.com/akira-io/node-sisp/issues/111).
+
 ## Refund
 
 ```ts
@@ -97,7 +107,13 @@ const result = await sisp.reconcilePending({ limit: 50 });
 // { skipped: false, checked: 12, reconciled: 9 }
 ```
 
-`reconcilePending` targets pending transactions older than `reconcileAfterMinutes`, oldest first, capped at `reconcileLimit`. A pending transaction stays eligible even if an unrecognized callback `messageType` was recorded. The callback code is retained; the status lookup determines the outcome. Schedule it from your own cron, or run the CLI:
+`reconcilePending` targets pending transactions older than `reconcileAfterMinutes`, oldest first, capped at `reconcileLimit`. A pending transaction stays eligible even if an unrecognized callback `messageType` was recorded. The callback code is retained.
+
+The built-in status client confirms an outcome only when the gateway returns a boolean `transactionSuccess` and `result: true`. Missing or ambiguous responses leave the transaction pending. Custom drivers report confirmation through the typed `result` and `transactionSuccess` fields; their `raw` object is diagnostic data. The batch count includes only transitions that the batch saved, not transactions finalized by callbacks or another run during the lookup.
+
+On a confirmed transition to completed or failed, both reconciliation methods emit `transaction:reconciled` after the transaction and invoice changes commit. The event has no callback payload because it came from a status lookup. Subscribe to it alongside `payment:completed` if your app fulfills orders in response to SDK events. Fulfillment should be idempotent by merchant reference because a callback can still arrive later. Repeat status checks do not re-emit a reconciliation event for a finalized transaction.
+
+Events are in-process, not durable webhooks. If you use a separate CLI or cron process, its events do not reach listeners in your app process. Schedule reconciliation in the process with your listeners, or read the persisted status after the CLI runs:
 
 ```bash
 npx sisp reconcile-pending --older-than 5 --limit 50 --force
@@ -117,3 +133,16 @@ const { transaction } = await scoped.handleCallback(payload);
 The scoped facade shares the database and the event emitter but signs and validates everything with the given credentials.
 
 **Next:** [Adapters](06-adapters.md)
+
+### Dynamic Currency Conversion metadata
+
+Callbacks may carry optional Dynamic Currency Conversion (DCC) information.
+The SDK exposes it as `payload.dcc` in callback results and events. For a
+completed purchase, the stateful SDK retains it as `unverified_dcc` in the
+transaction payload. Missing or invalid fields on a selected conversion produce
+`status: 'incomplete'`; they do not change the payment verdict.
+
+DCC information always has `verified: false`: it is not covered by the callback
+fingerprint, even if the purchase callback itself is verified. Confirm the
+conversion through an authoritative source before using it on a receipt or as
+evidence of the cardholder's choice. Do not use it to calculate settlement.

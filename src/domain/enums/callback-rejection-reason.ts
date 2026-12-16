@@ -1,5 +1,6 @@
 export const CallbackRejectionReasons = {
   InvalidFingerprint: 'invalid_callback_fingerprint',
+  UnsupportedTokenLifecycle: 'unsupported_token_lifecycle',
   DetailsMismatch: 'callback_details_mismatch',
   Replayed: 'callback_replayed',
   UnknownTransaction: 'unknown_transaction',

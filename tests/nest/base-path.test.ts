@@ -1,13 +1,13 @@
 import 'reflect-metadata';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import request from 'supertest';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createSisp } from '../../src/application/create-sisp';
 import { createStatelessSisp } from '../../src/application/create-stateless-sisp';
 import type { Sisp } from '../../src/application/sisp';
 import { SispModule, StatelessSispModule } from '../../src/presentation/nest';
 import { extractForm } from '../helpers/auto-submit-form';
+import { request } from '../helpers/request';
 import { InMemoryPaymentCorrelationStore } from '../stateless/in-memory-correlation-store';
 
 let sisp: Sisp | null = null;

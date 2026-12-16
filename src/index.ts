@@ -35,6 +35,7 @@ export {
   type SispEventMap,
   type SispEventName,
   type TransactionCancelledEvent,
+  type TransactionReconciledEvent,
   type TransactionRefundedEvent,
 } from './application/events';
 export type { StatelessCallbackPipe } from './application/pipelines/callback/stateless/stateless-callback-pipeline';
@@ -156,6 +157,7 @@ export {
   type CallbackPayload,
   callbackPayloadFrom,
   callbackPayloadToFormFields,
+  type UnverifiedDccMetadata,
 } from './domain/value-objects/callback-payload';
 export {
   type PaymentRequest,

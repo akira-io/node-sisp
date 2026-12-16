@@ -19,7 +19,7 @@ const sisp = await createSisp({
 });
 ```
 
-`KnexStorage` handles migrations automatically (`autoMigrate: true` by default). The core bundle (`@akira-io/sisp`) never imports `knex` at the type level either, and it loads the adapter itself through a dynamic import taken only when no `storage` is injected. A consumer that brings its own adapter runs with `knex` absent from `node_modules` and never evaluates the adapter. For raw queries, import `knexOf` from the `@akira-io/sisp/knex` subpath:
+`KnexStorage` can run migrations at startup. `database.autoMigrate` defaults to the value of `sandbox`, so it is normally off in production. Run the [migration command](01-installation.md#migrations) before deployment. The core bundle (`@akira-io/sisp`) never imports `knex` at the type level either, and it loads the adapter itself through a dynamic import taken only when no `storage` is injected. A consumer that brings its own adapter runs with `knex` absent from `node_modules` and never evaluates the adapter. For raw queries, import `knexOf` from the `@akira-io/sisp/knex` subpath:
 
 ```ts
 import { knexOf } from '@akira-io/sisp/knex';

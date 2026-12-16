@@ -30,3 +30,7 @@ export function isSuccessMessageType(value: string): boolean {
 export function isErrorMessageType(value: string): boolean {
   return value === MessageType.Error;
 }
+
+export function isTokenLifecycleMessageType(value: string): boolean {
+  return value === MessageType.EnrollmentRequest || value === MessageType.TokenCancel;
+}

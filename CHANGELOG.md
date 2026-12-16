@@ -84,6 +84,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **prisma:** Add @akira-io/sisp/prisma subpath and reference schema ([a0c8299](https://github.com/akira-io/node-sisp/commit/a0c829969b4b9b611286cb5c132fea4a0f92bafb))
 
+## [1.0.0-beta.4](https://github.com/akira-io/node-sisp/compare/v1.0.0-beta.3...v1.0.0-beta.4) (2026-06-30)
+
+- Changed prerelease publishing to use the beta dist-tag ([98b6fd8](https://github.com/akira-io/node-sisp/commit/98b6fd8)).
+
 ## [1.0.0-beta.3](https://github.com/akira-io/node-sisp/compare/v1.0.0-beta.2...v1.0.0-beta.3) (2026-06-30)
 
 ### Bug Fixes
