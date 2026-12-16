@@ -196,16 +196,25 @@ describe('reconcilePending', () => {
     expect((await sisp.models.transactions.findByRef('R1'))?.status).toBe('pending');
   });
 
-  it('skips transactions that already have a messageType or are too recent', async () => {
+  it('reconciles a pending transaction with an unknown callback code, but skips recent rows', async () => {
     const withMessage = await createPendingTransaction('R4', 30);
     await sisp.models.transactions.update(withMessage.id, { message_type: 'Z' });
     await createPendingTransaction('R5', 1);
+    gatewayResponds({ result: false });
+
+    expect(await sisp.reconcilePending()).toEqual({ skipped: false, checked: 1, reconciled: 0 });
+    expect(await sisp.models.transactions.findByRef('R4')).toMatchObject({
+      status: 'pending',
+      message_type: 'Z',
+    });
+
     gatewayResponds({ result: true, transactionSuccess: true });
-
-    const result = await sisp.reconcilePending();
-
-    expect(result).toEqual({ skipped: false, checked: 0, reconciled: 0 });
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await sisp.reconcilePending()).toEqual({ skipped: false, checked: 1, reconciled: 1 });
+    expect(await sisp.models.transactions.findByRef('R4')).toMatchObject({
+      status: 'completed',
+      message_type: 'Z',
+    });
+    expect(await sisp.models.transactions.findByRef('R5')).toMatchObject({ status: 'pending' });
   });
 
   it('skips entirely when reconciliation is disabled and not forced', async () => {
