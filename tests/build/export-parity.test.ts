@@ -107,7 +107,9 @@ describe('the built bundles and their declarations export the same values', () =
       expect.arrayContaining([
         'callbackPayloadFrom',
         'callbackPayloadToFormFields',
+        'paymentAttemptOperation',
         'paymentRequestDataFrom',
+        'paymentRequestOperation',
         'paymentRequestToFormFields',
       ]),
     );

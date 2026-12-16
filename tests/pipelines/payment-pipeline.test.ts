@@ -15,10 +15,15 @@ import { EnsureIpIsNotBlacklisted } from '../../src/application/pipelines/paymen
 import { PersistTransaction } from '../../src/application/pipelines/payment/pipes/persist-transaction';
 import { ProcessPaymentPipeline } from '../../src/application/pipelines/payment/process-payment-pipeline';
 import { StaticCredentialsResolver } from '../../src/core/contracts/credentials-resolver';
+import { TransactionCode } from '../../src/domain/enums/transaction-code';
 import {
   BlacklistedIdentifierError,
   RateLimitExceededError,
 } from '../../src/domain/errors/exceptions';
+import {
+  paymentAttemptOperation,
+  paymentRequestOperation,
+} from '../../src/domain/value-objects/payment-operation';
 import type { HttpRequestInfo } from '../../src/infrastructure/http/request-info';
 import { runMigrations } from '../../src/infrastructure/storage/knex/auto-migrate';
 import { PayloadCipher } from '../../src/infrastructure/storage/knex/encryption';
@@ -142,6 +147,24 @@ describe('ProcessPaymentPipeline', () => {
     expect(requestMetadata).toHaveLength(1);
     expect(requestMetadata[0]?.is_mobile).toBe(true);
     expect(requestMetadata[0]?.device_type).toBe('mobile');
+  });
+
+  it.each([
+    [TransactionCode.TokenPurchase, 'example-token'],
+    [TransactionCode.ServicePayment, 'example-token'],
+    [TransactionCode.ServicePayment, ''],
+    [TransactionCode.PhoneRecharge, 'example-token'],
+    [TransactionCode.PhoneRecharge, ''],
+  ])('reports the original request operation for code %s (%j)', async (transactionCode, token) => {
+    const context = await pipeline.run(
+      new PaymentContext({ amount: 1500, transactionCode, token }, paymentRequest()),
+    );
+    const [attempt] = await attempts.listByTransaction(context.requireTransaction().id);
+    if (attempt === undefined) throw new Error('Stored payment attempt missing');
+
+    const expected = { transactionCode, tokenized: token !== '' };
+    expect(paymentAttemptOperation(attempt)).toEqual(expected);
+    expect(paymentRequestOperation(context.requirePaymentRequest())).toEqual(expected);
   });
 
   it('redacts sensitive headers in the captured metadata', async () => {
