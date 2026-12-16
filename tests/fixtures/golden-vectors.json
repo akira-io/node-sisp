@@ -245,7 +245,7 @@
         "merchantRespEntityCode": "10010",
         "merchantRespClientReceipt": "RECEIPT-XYZ",
         "merchantRespAdditionalErrorMessage": "",
-        "reloadCode": "",
+        "merchantRespReloadCode": "",
         "posID": "90051",
         "currency": "132",
         "transactionCode": "1"
@@ -269,7 +269,7 @@
         "merchantRespEntityCode": "7",
         "merchantRespClientReceipt": "receipt çãéü€",
         "merchantRespAdditionalErrorMessage": "erro",
-        "reloadCode": "RC"
+        "merchantRespReloadCode": "RC"
       },
       "fingerprint": "x6ODpyxCvP7SDrzRNp4HQrjwbLCFCI/CxwD3tQwAltbIxOT88zEOyu1Bw/oRWSoIywKPntqFYmzBMpLIcHX/Sg=="
     },

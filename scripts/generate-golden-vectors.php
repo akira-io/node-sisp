@@ -198,7 +198,7 @@ $callbackCases = [
             'merchantRespEntityCode' => '10010',
             'merchantRespClientReceipt' => 'RECEIPT-XYZ',
             'merchantRespAdditionalErrorMessage' => '',
-            'reloadCode' => '',
+            'merchantRespReloadCode' => '',
             'posID' => '90051',
             'currency' => '132',
             'transactionCode' => '1',
@@ -221,7 +221,7 @@ $callbackCases = [
             'merchantRespEntityCode' => '7',
             'merchantRespClientReceipt' => 'receipt çãéü€',
             'merchantRespAdditionalErrorMessage' => 'erro',
-            'reloadCode' => 'RC',
+            'merchantRespReloadCode' => 'RC',
         ],
     ],
     [

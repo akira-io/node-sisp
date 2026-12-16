@@ -75,7 +75,7 @@ export function callbackPayloadFrom(data: Record<string, unknown>): CallbackPayl
     language: text(data.languageMessages),
     fingerprintVersion: text(data.resultFingerPrintVersion),
     merchantRespCp: text(data.merchantRespCP),
-    reloadCode: text(data.reloadCode),
+    reloadCode: text(data.merchantRespReloadCode),
     amountProvided: 'merchantRespPurchaseAmount' in data,
     currencyProvided: 'currency' in data,
     transactionCodeProvided: 'transactionCode' in data,
@@ -112,7 +112,7 @@ export function callbackPayloadToFormFields(
     merchantRespScreenError: payload.screenError,
     languageMessages: payload.language,
     resultFingerPrintVersion: payload.fingerprintVersion,
-    reloadCode: payload.reloadCode,
+    merchantRespReloadCode: payload.reloadCode,
   };
 }
 
