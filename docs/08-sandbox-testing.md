@@ -92,4 +92,27 @@ it('completes sandbox payments', async () => {
 });
 ```
 
+## Production verification checklist
+
+The local sandbox tests your application without contacting the gateway. A green
+local run does not prove that a merchant's gateway credentials, callbacks, or
+enabled operations work in the official SISP test environment.
+
+1. Pin the exact package version and apply migrations before startup when using
+   stateful storage. Run CI against the database engine and adapter you plan to
+   deploy. See the [adapter test matrix](12-storage-adapters.md).
+2. Use credentials and URLs issued for the merchant's **official test environment**.
+   Turn off the package's local sandbox for this check. Keep test credentials
+   separate from production credentials. Confirm the callback can reach the app.
+3. Verify approved and declined checkouts, customer cancellation, repeated
+   callbacks, and a lost callback recovered by a provider status lookup.
+   Confirm fulfillment happens only once and that declines do not fulfill orders.
+4. Test any additional operations the merchant will expose. Local refund
+   preparation does not return money, and local history is not gateway refund
+   history. See [transaction management](05-transaction-management.md#refund).
+5. Verify which merchant checks SISP requires for go-live, including any
+   settlement file or receipt requirements that apply. Record the tested
+   package version, adapter, operations, and results without including
+   credentials or customer data.
+
 **Next:** [API Reference](09-api-reference.md)
