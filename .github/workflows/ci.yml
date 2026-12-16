@@ -59,4 +59,4 @@ jobs:
 
       - run: npm run build
 
-      - run: npm pack --dry-run
+      - run: node scripts/check-packed-sandbox.mjs

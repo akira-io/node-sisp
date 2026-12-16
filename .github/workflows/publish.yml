@@ -40,6 +40,9 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Verify the packed sandbox
+        run: node scripts/check-packed-sandbox.mjs
+
       - name: Check if version already published
         id: version_check
         run: |

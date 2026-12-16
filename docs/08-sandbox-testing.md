@@ -1,5 +1,9 @@
 # Sandbox and Testing
 
+> The hosted docs track the main branch. The outcome chooser and the
+> cancellation and tampered scenarios below are not in npm
+> version `1.0.0-beta.6`. Check the release notes for the version you install.
+
 ## Sandbox mode
 
 With `sandbox: true` (or `driver: 'sandbox'`) the payment form posts to the local `/sandbox` route instead of the real gateway. Because that route completes any pending transaction with a correctly signed callback, `createSisp` and `createStatelessSisp` refuse `sandbox: true` when `NODE_ENV` is `production` unless `allowSandboxInProduction: true` is set. Given a `status`, that route answers with an auto-submitting form carrying the callback for that outcome, so the whole flow (payment, gateway, callback, events, invoice) runs end to end with zero SISP credentials. Without one it asks which outcome to produce.
