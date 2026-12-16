@@ -87,6 +87,16 @@ describe('queryTransactionStatus', () => {
     });
   });
 
+  it.each([
+    { result: 'true', transactionSuccess: true },
+    { result: true, transactionSuccess: 'false' },
+    { result: true },
+  ])('reports an unconfirmed result for ambiguous gateway flags: %o', async (body) => {
+    gatewayResponds(body);
+
+    expect(await sisp.queryTransactionStatus('R1')).toMatchObject({ result: false, raw: body });
+  });
+
   it('retries retryable transport failures before returning the gateway response', async () => {
     fetchMock
       .mockRejectedValueOnce(Object.assign(new Error('timeout'), { name: 'TimeoutError' }))
@@ -169,6 +179,35 @@ describe('reconcileTransactionStatus', () => {
     expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
+  it.each([
+    { transactionSuccess: true, status: 'completed' },
+    { transactionSuccess: false, status: 'failed' },
+  ])('uses a custom driver’s typed outcome for $status without gateway flags in raw', async ({
+    transactionSuccess,
+    status,
+  }) => {
+    const transaction = await createPendingTransaction();
+    const event = vi.fn();
+    sisp.on('transaction:reconciled', event);
+    sisp.manager.extend('sandbox', () => ({
+      name: () => 'custom',
+      paymentEndpoint: () => 'https://example.test/pay',
+      queryTransactionStatus: async () => ({
+        result: true,
+        transactionSuccess,
+        transactionStatusDescription: '',
+        message: '',
+        raw: {},
+      }),
+    }));
+
+    expect(await sisp.reconcilePending()).toEqual({ skipped: false, checked: 1, reconciled: 1 });
+    expect(event).toHaveBeenCalledExactlyOnceWith({
+      transaction: expect.objectContaining({ id: transaction.id, status }),
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('ignores transactions that are not pending', async () => {
     const transaction = await createPendingTransaction();
     const completed = await sisp.models.transactions.update(transaction.id, {
@@ -197,16 +236,41 @@ describe('reconcilePending', () => {
     expect((await sisp.models.transactions.findByRef('R1'))?.status).toBe('pending');
   });
 
-  it('skips transactions that already have a messageType or are too recent', async () => {
+  it('reconciles a pending transaction with an unknown callback code, but skips recent rows', async () => {
     const withMessage = await createPendingTransaction('R4', 30);
     await sisp.models.transactions.update(withMessage.id, { message_type: 'Z' });
     await createPendingTransaction('R5', 1);
+    gatewayResponds({ result: false });
+
+    expect(await sisp.reconcilePending()).toEqual({ skipped: false, checked: 1, reconciled: 0 });
+    expect(await sisp.models.transactions.findByRef('R4')).toMatchObject({
+      status: 'pending',
+      message_type: 'Z',
+    });
+
     gatewayResponds({ result: true, transactionSuccess: true });
+    expect(await sisp.reconcilePending()).toEqual({ skipped: false, checked: 1, reconciled: 1 });
+    expect(await sisp.models.transactions.findByRef('R4')).toMatchObject({
+      status: 'completed',
+      message_type: 'Z',
+    });
+    expect(await sisp.models.transactions.findByRef('R5')).toMatchObject({ status: 'pending' });
+  });
 
-    const result = await sisp.reconcilePending();
+  it('does not count a transaction finalized elsewhere during the lookup', async () => {
+    const transaction = await createPendingTransaction();
+    const event = vi.fn();
+    sisp.on('transaction:reconciled', event);
+    fetchMock.mockImplementationOnce(async () => {
+      await sisp.models.transactions.update(transaction.id, { status: 'completed' });
+      return new Response(JSON.stringify({ result: true, transactionSuccess: false }));
+    });
 
-    expect(result).toEqual({ skipped: false, checked: 0, reconciled: 0 });
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await sisp.reconcilePending()).toEqual({ skipped: false, checked: 1, reconciled: 0 });
+    expect(await sisp.models.transactions.findById(transaction.id)).toMatchObject({
+      status: 'completed',
+    });
+    expect(event).not.toHaveBeenCalled();
   });
 
   it('skips entirely when reconciliation is disabled and not forced', async () => {

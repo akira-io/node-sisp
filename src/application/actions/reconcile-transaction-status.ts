@@ -14,6 +14,8 @@ import {
 import type { SispEventEmitter } from '../events';
 import { UpdateInvoiceStatusAction } from './update-invoice-status';
 
+type ReconciliationResult = { record: TransactionRecord; changed: boolean };
+
 export class ReconcileTransactionStatusAction {
   constructor(
     private readonly manager: SispManager,
@@ -22,8 +24,13 @@ export class ReconcileTransactionStatusAction {
   ) {}
 
   async handle(transaction: TransactionRecord): Promise<TransactionRecord> {
+    const { record } = await this.handleWithResult(transaction);
+    return record;
+  }
+
+  async handleWithResult(transaction: TransactionRecord): Promise<ReconciliationResult> {
     if (transaction.status !== TransactionStatus.Pending) {
-      return transaction;
+      return { record: transaction, changed: false };
     }
 
     let response: TransactionStatusResponse;
@@ -31,23 +38,22 @@ export class ReconcileTransactionStatusAction {
     try {
       response = await this.manager.driver().queryTransactionStatus(transaction.merchant_ref);
     } catch {
-      return transaction;
+      return { record: transaction, changed: false };
     }
 
     return this.applyResponse(transaction, response);
   }
 
-  async applyResponse(
+  private async applyResponse(
     transaction: TransactionRecord,
     response: TransactionStatusResponse,
-  ): Promise<TransactionRecord> {
-    // Do not treat absent or ambiguous provider flags as a confirmed result.
+  ): Promise<ReconciliationResult> {
     if (
       transaction.status !== TransactionStatus.Pending ||
-      response.raw.result !== true ||
-      typeof response.raw.transactionSuccess !== 'boolean'
+      response.result !== true ||
+      typeof response.transactionSuccess !== 'boolean'
     ) {
-      return transaction;
+      return { record: transaction, changed: false };
     }
 
     const { record, changed } = await this.storage.transaction(async (tx) => {
@@ -81,6 +87,6 @@ export class ReconcileTransactionStatusAction {
       this.events.emit('transaction:reconciled', { transaction: record });
     }
 
-    return record;
+    return { record, changed };
   }
 }

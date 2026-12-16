@@ -36,6 +36,7 @@ export interface SispEventMap {
   'callback:verified': CallbackEvent;
   'callback:rejected': CallbackEvent;
   'transaction:cancelled': TransactionCancelledEvent;
+  'transaction:refund-prepared': TransactionRefundedEvent;
   'transaction:refunded': TransactionRefundedEvent;
   'transaction:reconciled': TransactionReconciledEvent;
 }

@@ -123,7 +123,6 @@ export class Transaction {
   ): Promise<TransactionRecord[]> {
     const rows = await this.table()
       .where('status', 'pending')
-      .whereNull('message_type')
       .where('created_at', '<=', cutoffIso)
       .orderBy('created_at', 'asc')
       .limit(limit);

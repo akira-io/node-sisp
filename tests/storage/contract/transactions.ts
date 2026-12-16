@@ -76,6 +76,32 @@ export function runTransactionsContract(getSubject: GetContractSubject): void {
     });
   });
 
+  describe('transactions.listPendingForReconciliation', () => {
+    it('uses pending status regardless of the callback message type', async () => {
+      const { storage } = getSubject();
+      const pending = await storage.transactions.create({
+        merchantRef: 'reconcile-unknown-ref',
+        merchantSession: 'reconcile-unknown-session',
+        amount: 1000,
+      });
+      const finalized = await storage.transactions.create({
+        merchantRef: 'reconcile-final-ref',
+        merchantSession: 'reconcile-final-session',
+        amount: 1000,
+      });
+      await storage.transactions.update(pending.id, { message_type: 'Z' });
+      await storage.transactions.update(finalized.id, { status: 'completed' });
+
+      const now = Date.now();
+      const cutoff = new Date(now + 60000).toISOString();
+      const expired = new Date(now - 60000).toISOString();
+      expect(await storage.transactions.listPendingForReconciliation(cutoff, 1)).toMatchObject([
+        { id: pending.id, status: 'pending', message_type: 'Z' },
+      ]);
+      expect(await storage.transactions.listPendingForReconciliation(expired, 1)).toEqual([]);
+    });
+  });
+
   describe('transactions.findByIdForUpdate', () => {
     it('returns the row when it exists', async () => {
       const { storage } = getSubject();

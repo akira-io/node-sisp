@@ -72,7 +72,7 @@ await sisp.refund(transaction).full().reason('customer_request').process();
 await sisp.refund(transaction).amount(500).process();
 ```
 
-Only `completed` transactions can be refunded, and never beyond the locally tracked balance. Each refund builds a version 2 signed reversal request (total reversal `4`, partial `8`) that requires the `clearingPeriod` and `transactionID` captured from the original callback, and appends it to the refund history inside the encrypted payload. A full refund moves the status to `refunded`; partials keep it `completed` until the balance hits zero. Emits `transaction:refunded`.
+These methods **prepare and record a reversal locally**. They do not submit it to SISP or return funds. Only `completed` transactions are eligible, and prepared requests reserve the corresponding amount against the locally tracked balance. Each request uses a signed version 2 reversal (total operation `4`, partial `8`) and is kept in the encrypted payload with `submissionStatus: 'not_submitted'`. The original payment stays `completed`, its refund timestamp does not change, and `transaction:refund-prepared` replaces the previously misleading `transaction:refunded` notification for this path. The HTTP route returns `refundStatus: 'not_submitted'` and `success: false`: the local request was prepared, but the refund did not occur.
 
 Over HTTP, `POST /refund/:transaction` is denied unless the adapter receives an `authorizeRefund` hook, which runs after the per-IP rate limit so an unauthorized caller still spends from the bucket. `sisp.handlers.handleRefund` denies too when called without an `authorize` argument. The `amount` must be a plain decimal with at most two places; `reason` is capped at 255 characters.
 
@@ -88,7 +88,11 @@ const result = await sisp.reconcilePending({ limit: 50 });
 // { skipped: false, checked: 12, reconciled: 9 }
 ```
 
-`reconcilePending` targets pending transactions without a `messageType` older than `reconcileAfterMinutes`, oldest first, capped at `reconcileLimit`. Local state only changes when the gateway answers `result: true`. On a confirmed transition to completed or failed, both reconciliation methods emit `transaction:reconciled` after the transaction and invoice changes commit. The event has no callback payload because it came from a status lookup. Subscribe to it alongside `payment:completed` if your app fulfills orders in response to SDK events. Fulfillment should be idempotent by merchant reference because a callback can still arrive later. Repeat status checks do not re-emit a reconciliation event for a finalized transaction.
+`reconcilePending` targets pending transactions older than `reconcileAfterMinutes`, oldest first, capped at `reconcileLimit`. A pending transaction stays eligible even if an unrecognized callback `messageType` was recorded. The callback code is retained.
+
+The built-in status client confirms an outcome only when the gateway returns a boolean `transactionSuccess` and `result: true`. Missing or ambiguous responses leave the transaction pending. Custom drivers report confirmation through the typed `result` and `transactionSuccess` fields; their `raw` object is diagnostic data. The batch count includes only transitions that the batch saved, not transactions finalized by callbacks or another run during the lookup.
+
+On a confirmed transition to completed or failed, both reconciliation methods emit `transaction:reconciled` after the transaction and invoice changes commit. The event has no callback payload because it came from a status lookup. Subscribe to it alongside `payment:completed` if your app fulfills orders in response to SDK events. Fulfillment should be idempotent by merchant reference because a callback can still arrive later. Repeat status checks do not re-emit a reconciliation event for a finalized transaction.
 
 Events are in-process, not durable webhooks. If you use a separate CLI or cron process, its events do not reach listeners in your app process. Schedule reconciliation in the process with your listeners, or read the persisted status after the CLI runs:
 

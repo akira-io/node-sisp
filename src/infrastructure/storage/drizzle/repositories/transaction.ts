@@ -1,4 +1,4 @@
-import { and, eq, isNull, lte } from 'drizzle-orm';
+import { and, eq, lte } from 'drizzle-orm';
 import type { TransactionRepository } from '../../../../core/contracts/storage';
 import type { TransactionRecord } from '../../../../domain/records';
 import type {
@@ -225,7 +225,6 @@ export function makeTransactionRepository(context: RepositoryContext): Transacti
       const found = await table.all(
         and(
           eq(table.column('status'), 'pending'),
-          isNull(table.column('message_type')),
           lte(table.column('created_at'), table.timestampValue(cutoffIso)),
         ),
         { orderBy: [table.ascending('created_at')], limit },

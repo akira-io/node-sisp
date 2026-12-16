@@ -42,17 +42,20 @@ function payloadRefunds(payload: unknown): Array<Record<string, unknown>> {
 }
 
 describe('refund transaction', () => {
-  it('fully refunds a completed transaction with a signed total reversal request', async () => {
+  it('prepares a signed total reversal without recording a confirmed refund', async () => {
     const transaction = await createCompletedTransaction();
     const refunded = vi.fn();
+    const prepared = vi.fn();
     sisp.on('transaction:refunded', refunded);
+    sisp.on('transaction:refund-prepared', prepared);
 
     const result = await sisp.refund(transaction).full().reason('customer_request').process();
 
-    expect(result.status).toBe('refunded');
+    expect(result.status).toBe('completed');
     expect(result.merchant_response).toBe('Paid');
-    expect(result.refunded_at).not.toBeNull();
-    expect(refunded).toHaveBeenCalledWith({
+    expect(result.refunded_at).toBeNull();
+    expect(refunded).not.toHaveBeenCalled();
+    expect(prepared).toHaveBeenCalledWith({
       transaction: result,
       amount: 1500,
       reason: 'customer_request',
@@ -61,6 +64,7 @@ describe('refund transaction', () => {
     const refunds = payloadRefunds(result.payload);
 
     expect(refunds).toHaveLength(1);
+    expect(refunds[0]?.submissionStatus).toBe('not_submitted');
 
     const storedRequest = refunds[0]?.request as Record<string, string | number>;
 
@@ -88,7 +92,7 @@ describe('refund transaction', () => {
     expect(logs.at(-1)?.source).toBe('refund');
   });
 
-  it('keeps partial refunds completed until the balance reaches zero', async () => {
+  it('preserves completed status even when prepared partial reversals use the entire balance', async () => {
     const transaction = await createCompletedTransaction();
 
     const partial = await sisp.refund(transaction).amount(500).process();
@@ -98,7 +102,8 @@ describe('refund transaction', () => {
 
     const final = await sisp.refund(partial).amount(1000).process();
 
-    expect(final.status).toBe('refunded');
+    expect(final.status).toBe('completed');
+    expect(final.refunded_at).toBeNull();
     expect(final.merchant_response).toBe('Paid');
     expect(payloadRefunds(final.payload)).toHaveLength(2);
   });
