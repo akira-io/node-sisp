@@ -53,6 +53,7 @@
 | `callback:verified` / `callback:rejected` | both | `{ payload, status, reason }`, emitted in both stateless and stateful mode. `status` is `null` on `callback:rejected`, except on a `UserCancelled` request, where `cancelled` comes from the package rather than the payload. `callback:verified` fires for every authentic, matching callback, including declines - check `status`, not the event name, before fulfilling anything. For a `UserCancelled` request, `callback:rejected` fires only when the reference matches a payment the consumer recorded (see [Stateless mode](13-stateless-mode.md) for exact conditions in each mode). Both routes also reject with `callback_replayed` for a duplicate delivery and `unknown_transaction` for a reference nobody created |
 | `transaction:cancelled` | stateful only | `{ transaction, reason }` |
 | `transaction:refund-prepared` | stateful only (local preparation, not submitted) | `{ transaction, amount, reason }` |
+| `transaction:reconciled` | stateful only | `{ transaction }` after a confirmed status is saved |
 
 ### Utilities
 

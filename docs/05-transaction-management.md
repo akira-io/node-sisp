@@ -88,7 +88,13 @@ const result = await sisp.reconcilePending({ limit: 50 });
 // { skipped: false, checked: 12, reconciled: 9 }
 ```
 
-`reconcilePending` targets pending transactions older than `reconcileAfterMinutes`, oldest first, capped at `reconcileLimit`. A pending transaction stays eligible even if an unrecognized callback `messageType` was recorded. The callback code is retained; the status lookup determines the outcome. Schedule it from your own cron, or run the CLI:
+`reconcilePending` targets pending transactions older than `reconcileAfterMinutes`, oldest first, capped at `reconcileLimit`. A pending transaction stays eligible even if an unrecognized callback `messageType` was recorded. The callback code is retained.
+
+The built-in status client confirms an outcome only when the gateway returns a boolean `transactionSuccess` and `result: true`. Missing or ambiguous responses leave the transaction pending. Custom drivers report confirmation through the typed `result` and `transactionSuccess` fields; their `raw` object is diagnostic data. The batch count includes only transitions that the batch saved, not transactions finalized by callbacks or another run during the lookup.
+
+On a confirmed transition to completed or failed, both reconciliation methods emit `transaction:reconciled` after the transaction and invoice changes commit. The event has no callback payload because it came from a status lookup. Subscribe to it alongside `payment:completed` if your app fulfills orders in response to SDK events. Fulfillment should be idempotent by merchant reference because a callback can still arrive later. Repeat status checks do not re-emit a reconciliation event for a finalized transaction.
+
+Events are in-process, not durable webhooks. If you use a separate CLI or cron process, its events do not reach listeners in your app process. Schedule reconciliation in the process with your listeners, or read the persisted status after the CLI runs:
 
 ```bash
 npx sisp reconcile-pending --older-than 5 --limit 50 --force

@@ -1,5 +1,6 @@
-import type { TransactionRepository } from '../../core/contracts/storage';
+import type { SispStorage } from '../../core/contracts/storage';
 import { TransactionStatus } from '../../domain/enums/transaction-status';
+import { TransactionNotFoundError } from '../../domain/errors/exceptions';
 import {
   paymentStatusOf,
   type TransactionStatusResponse,
@@ -10,18 +11,26 @@ import {
   type TransactionRecord,
   transactionPayloadRecord,
 } from '../../infrastructure/storage/knex/records';
-import type { UpdateInvoiceStatusAction } from './update-invoice-status';
+import type { SispEventEmitter } from '../events';
+import { UpdateInvoiceStatusAction } from './update-invoice-status';
+
+type ReconciliationResult = { record: TransactionRecord; changed: boolean };
 
 export class ReconcileTransactionStatusAction {
   constructor(
     private readonly manager: SispManager,
-    private readonly transactions: TransactionRepository,
-    private readonly updateInvoiceStatus: UpdateInvoiceStatusAction,
+    private readonly storage: SispStorage,
+    private readonly events: SispEventEmitter,
   ) {}
 
   async handle(transaction: TransactionRecord): Promise<TransactionRecord> {
+    const { record } = await this.handleWithResult(transaction);
+    return record;
+  }
+
+  async handleWithResult(transaction: TransactionRecord): Promise<ReconciliationResult> {
     if (transaction.status !== TransactionStatus.Pending) {
-      return transaction;
+      return { record: transaction, changed: false };
     }
 
     let response: TransactionStatusResponse;
@@ -29,33 +38,55 @@ export class ReconcileTransactionStatusAction {
     try {
       response = await this.manager.driver().queryTransactionStatus(transaction.merchant_ref);
     } catch {
-      return transaction;
+      return { record: transaction, changed: false };
     }
 
     return this.applyResponse(transaction, response);
   }
 
-  async applyResponse(
+  private async applyResponse(
     transaction: TransactionRecord,
     response: TransactionStatusResponse,
-  ): Promise<TransactionRecord> {
-    if (transaction.status !== TransactionStatus.Pending || !response.result) {
-      return transaction;
+  ): Promise<ReconciliationResult> {
+    if (
+      transaction.status !== TransactionStatus.Pending ||
+      response.result !== true ||
+      typeof response.transactionSuccess !== 'boolean'
+    ) {
+      return { record: transaction, changed: false };
     }
 
-    const reconciled = await runWithLogSource('reconciliation', () =>
-      this.transactions.update(transaction.id, {
-        status: paymentStatusOf(response),
-        merchant_response: response.transactionStatusDescription || response.message,
-        payload: {
-          ...transactionPayloadRecord(transaction),
-          transaction_status_response: response.raw,
-        },
-      }),
-    );
+    const { record, changed } = await this.storage.transaction(async (tx) => {
+      const current = await tx.transactions.findByIdForUpdate(transaction.id);
+      if (current === null) {
+        throw new TransactionNotFoundError(`Transaction ${transaction.id} not found.`);
+      }
+      if (
+        current.status !== TransactionStatus.Pending ||
+        current.merchant_ref !== transaction.merchant_ref ||
+        current.merchant_session !== transaction.merchant_session
+      ) {
+        return { record: current, changed: false };
+      }
 
-    await this.updateInvoiceStatus.handle(reconciled);
+      const record = await runWithLogSource('reconciliation', () =>
+        tx.transactions.update(current.id, {
+          status: paymentStatusOf(response),
+          merchant_response: response.transactionStatusDescription || response.message,
+          payload: {
+            ...transactionPayloadRecord(current),
+            transaction_status_response: response.raw,
+          },
+        }),
+      );
+      await new UpdateInvoiceStatusAction(tx.invoices).handle(record);
+      return { record, changed: true };
+    });
 
-    return reconciled;
+    if (changed) {
+      this.events.emit('transaction:reconciled', { transaction: record });
+    }
+
+    return { record, changed };
   }
 }

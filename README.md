@@ -65,8 +65,15 @@ const sisp = await createSisp({
 const app = Fastify();
 await app.register(sispFastifyPlugin, { sisp, prefix: '/sisp' });
 
+// Make fulfillment idempotent by merchant reference for both event sources.
 sisp.on('payment:completed', ({ transaction }) => {
   fulfillOrder(transaction.merchant_ref, transaction.amount_cents);
+});
+
+sisp.on('transaction:reconciled', ({ transaction }) => {
+  if (transaction.status === 'completed') {
+    fulfillOrder(transaction.merchant_ref, transaction.amount_cents);
+  }
 });
 
 const request = sisp.payment().amount(1500).customerEmail('a@b.cv').build();

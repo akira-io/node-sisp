@@ -155,9 +155,9 @@ export class Sisp extends StatelessSisp {
     let reconciled = 0;
 
     for (const transaction of pending) {
-      const updated = await this.reconcileTransaction.handle(transaction);
+      const { changed } = await this.reconcileTransaction.handleWithResult(transaction);
 
-      if (updated.status !== transaction.status) {
+      if (changed) {
         reconciled += 1;
       }
     }
