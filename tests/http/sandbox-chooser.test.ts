@@ -4,7 +4,7 @@ import {
   resolveConfig,
   type SispConfig,
 } from '../../src/application/config';
-import { BuildSandboxPayloadAction } from '../../src/application/sandbox';
+import { BuildSandboxPayloadAction, type SandboxStatus } from '../../src/application/sandbox';
 import { StaticCredentialsResolver } from '../../src/core/contracts/credentials-resolver';
 import { callbackPayloadFrom } from '../../src/domain/value-objects/callback-payload';
 import { validateCallbackFingerprint } from '../../src/infrastructure/fingerprints/callback-fingerprint';
@@ -88,6 +88,32 @@ describe('sandbox outcome chooser', () => {
 
     expect(form.action).toBe('http://localhost:3000/sisp/callback');
     expect(form.fields.messageType).toBe('8');
+  });
+
+  it('keeps service payment available as an explicit sandbox status', async () => {
+    const result = await handlersFor().handleSandbox(
+      request({ ...identifiers, status: 'service-payment' }),
+    );
+
+    if (result.type !== 'html') {
+      throw new Error(`Expected html, got ${result.type}.`);
+    }
+
+    const payload = callbackPayloadFrom(extractForm(result.html).fields);
+
+    expect(payload.messageType).toBe('P');
+    expect(validateCallbackFingerprint(computeToken('TEST_POS_AUT_CODE'), payload)).toBe(true);
+  });
+
+  it.each([
+    { status: 'canceled' },
+    { status: 'invalid-signature' },
+    { status: ['failed', 'success'] },
+  ])('rejects an unsupported status instead of issuing a callback: $status', async ({ status }) => {
+    expect(await handlersFor().handleSandbox(request({ ...identifiers, status }))).toMatchObject({
+      type: 'json',
+      status: 400,
+    });
   });
 
   it('builds a cancellation with no message type and no fingerprint', async () => {
@@ -185,8 +211,14 @@ describe('sandbox payload statuses', () => {
   }
 
   it.each(['cancelled', 'tampered'])('refuses to build the %s outcome', (status) => {
-    expect(() => actionFor().handle({ amount: 100 }, status)).toThrow(
+    expect(() => actionFor().handle({ amount: 100 }, status as SandboxStatus)).toThrow(
       `The ${status} outcome is built by the sandbox route, not by a callback payload.`,
+    );
+  });
+
+  it.each(['canceled', 'invalid-signature', ''])('rejects an unsupported status: %s', (status) => {
+    expect(() => actionFor().handle({ amount: 100 }, status as SandboxStatus)).toThrow(
+      'Invalid sandbox status.',
     );
   });
 });

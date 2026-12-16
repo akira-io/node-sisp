@@ -17,7 +17,7 @@ the callback. Pass `status` explicitly to skip the screen, which is what automat
 | `failed` | `6` | failed, posted as a real error callback (`merchantRespErrorCode`, `merchantRespErrorDescription`, `merchantRespErrorDetail`, `merchantRespAdditionalErrorMessage`, `languageMessages`, no amount) |
 | `cancelled` | none | the gateway's cancellation post: `merchantRef`, `merchantSession`, `UserCancelled=true`, no message type and no fingerprint |
 | `tampered` | `8` | a purchase callback whose `resultFingerPrint` is invalid, so the verifier rejects it |
-| anything else | `P` | completed (service payment) |
+| `service-payment` | `P` | signed service payment callback; pass this status explicitly |
 
 The decline defaults to the only pair observed from the production gateway
 (`F` / `FALHA NA AUTENTICACAO CLIENTE`). Override any of `errorCode`, `errorDescription`,
@@ -28,6 +28,10 @@ codes, so nothing else is invented here.
 `cancelled` and `tampered` are outcomes of the route, not callback payloads: a cancellation has
 nothing to sign and a tampered callback is a broken signature over a normal one. Asking
 `generateSandboxPayload` for either throws rather than returning a successful payment.
+
+An unknown status now returns HTTP 400 from `/sandbox` and throws in
+`generateSandboxPayload`. If a test relied on the old fallback to a successful service
+payment, pass `service-payment` explicitly. This does not change how real callbacks are handled.
 
 Suites written against an earlier version post to `/sandbox` without a status and expect the callback
 to be submitted for them. Add `status: 'success'` to keep that behaviour.

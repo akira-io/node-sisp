@@ -96,6 +96,25 @@ describe('sandbox outcomes end to end', () => {
     expect(rejected).toHaveBeenCalledTimes(1);
   });
 
+  it('leaves the transaction pending when the sandbox status is unknown', async () => {
+    const completed = vi.fn();
+    sisp.on('payment:completed', completed);
+
+    const form = await paymentForm();
+    const response = await request(app)
+      .post(form.action)
+      .type('form')
+      .send({ ...form.fields, status: 'canceled' })
+      .expect(400);
+
+    expect(response.body.message).toContain('Invalid sandbox status.');
+    expect(response.text).not.toContain('<form');
+    const transaction = await sisp.models.transactions.findByRef(form.fields.merchantRef as string);
+
+    expect(transaction?.status).toBe('pending');
+    expect(completed).not.toHaveBeenCalled();
+  });
+
   it('completes the payment when the chooser form is submitted', async () => {
     const completed = vi.fn();
     sisp.on('payment:completed', completed);

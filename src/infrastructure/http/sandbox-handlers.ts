@@ -1,8 +1,10 @@
 import { type ResolvedSharedConfig, routeUrl } from '../../application/config';
 import {
   type BuildSandboxPayloadAction,
+  isSandboxStatus,
   OBSERVED_SANDBOX_DECLINE,
   type SandboxErrorOverrides,
+  type SandboxStatus,
 } from '../../application/sandbox';
 import { callbackPayloadToFormFields } from '../../domain/value-objects/callback-payload';
 import { paymentRequestDataFrom } from '../../domain/value-objects/payment-request-data';
@@ -30,9 +32,9 @@ export class SandboxHandlers {
     }
 
     const input = { ...request.query, ...request.body } as Record<string, unknown>;
-    const status = typeof input.status === 'string' ? input.status.trim() : '';
+    const status = typeof input.status === 'string' ? input.status.trim() : input.status;
 
-    if (status === '') {
+    if (status === undefined || status === '') {
       return html(
         renderSandboxChooser(
           routeUrl(config, 'sandbox'),
@@ -54,6 +56,16 @@ export class SandboxHandlers {
       );
     }
 
+    if (status !== 'tampered' && !isSandboxStatus(status)) {
+      return json(
+        {
+          message:
+            'Invalid sandbox status. Expected success, failed, cancelled, tampered, or service-payment.',
+        },
+        400,
+      );
+    }
+
     return html(
       renderAutoSubmitForm(
         callbackUrl,
@@ -69,7 +81,7 @@ export class SandboxHandlers {
 
   private callbackFields(
     input: Record<string, unknown>,
-    status: string,
+    status: SandboxStatus | 'tampered',
   ): Record<string, string | number> {
     const payload = this.deps.buildSandboxPayload.handle(
       paymentRequestDataFrom({ ...input, amount: input.amount ?? '0' }),

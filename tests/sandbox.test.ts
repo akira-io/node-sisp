@@ -33,17 +33,20 @@ describe('BuildSandboxPayloadAction', () => {
     expect(validateCallbackFingerprint(computeToken('TEST_POS_AUT_CODE'), payload)).toBe(true);
   });
 
-  it('builds failed and pending payloads on demand', () => {
+  it('builds signed decline and service payment callbacks on demand', () => {
     const failed = actionFor().handle({ amount: 100 }, 'failed');
-    const pending = actionFor().handle({ amount: 100 }, 'whatever');
+    const servicePayment = actionFor().handle({ amount: 100 }, 'service-payment');
 
     expect(failed.messageType).toBe('6');
     expect(failed.errorCode).toBe('F');
     expect(failed.errorDescription).toBe('FALHA NA AUTENTICACAO CLIENTE');
     expect(failed.additionalErrorMessage).toBe('FALHA NA AUTENTICACAO CLIENTE');
     expect(failed.amountProvided).toBe(false);
-    expect(pending.messageType).toBe('P');
+    expect(servicePayment.messageType).toBe('P');
     expect(validateCallbackFingerprint(computeToken('TEST_POS_AUT_CODE'), failed)).toBe(true);
+    expect(validateCallbackFingerprint(computeToken('TEST_POS_AUT_CODE'), servicePayment)).toBe(
+      true,
+    );
   });
 
   it('fills refs and timestamps from the generators when omitted', () => {

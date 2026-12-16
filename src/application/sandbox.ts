@@ -12,9 +12,13 @@ import type { ResolvedSharedConfig } from './config';
 
 type ResolvedCredentials = ReturnType<CredentialsResolver['resolve']>;
 
-export type SandboxStatus = 'success' | 'failed' | (string & {});
+export type SandboxStatus = 'success' | 'failed' | 'service-payment';
 
 const ROUTE_ONLY_STATUSES = ['cancelled', 'tampered'];
+
+export function isSandboxStatus(status: unknown): status is SandboxStatus {
+  return status === 'success' || status === 'failed' || status === 'service-payment';
+}
 
 export interface SandboxErrorOverrides {
   readonly errorCode?: string;
@@ -53,6 +57,10 @@ export class BuildSandboxPayloadAction {
       );
     }
 
+    if (!isSandboxStatus(status)) {
+      throw new Error('Invalid sandbox status. Expected success, failed, or service-payment.');
+    }
+
     const identifiers: CallbackIdentifiers = {
       merchantRef: data.merchantRef ?? this.config.generators.merchantReference(),
       merchantSession: data.merchantSession ?? this.config.generators.merchantSession(),
@@ -62,7 +70,13 @@ export class BuildSandboxPayloadAction {
     const post =
       status === 'failed'
         ? errorPost(identifiers, credentials.fingerprintVersion, errorOverrides)
-        : successPost(identifiers, data, credentials, this.config, successMessageTypeFor(status));
+        : successPost(
+            identifiers,
+            data,
+            credentials,
+            this.config,
+            status === 'service-payment' ? MessageType.ServicePayment : MessageType.Purchase,
+          );
 
     const fingerprint = generateCallbackFingerprint(
       computeToken(credentials.posAutCode),
@@ -77,10 +91,6 @@ interface CallbackIdentifiers {
   merchantRef: string;
   merchantSession: string;
   timeStamp: string;
-}
-
-function successMessageTypeFor(status: SandboxStatus): string {
-  return status === 'success' ? MessageType.Purchase : MessageType.ServicePayment;
 }
 
 function errorPost(
