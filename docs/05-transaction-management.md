@@ -88,7 +88,7 @@ const result = await sisp.reconcilePending({ limit: 50 });
 // { skipped: false, checked: 12, reconciled: 9 }
 ```
 
-`reconcilePending` targets pending transactions without a `messageType` older than `reconcileAfterMinutes`, oldest first, capped at `reconcileLimit`. Local state only changes when the gateway answers `result: true`. Schedule it from your own cron, or run the CLI:
+`reconcilePending` targets pending transactions older than `reconcileAfterMinutes`, oldest first, capped at `reconcileLimit`. A pending transaction stays eligible even if an unrecognized callback `messageType` was recorded. The callback code is retained; the status lookup determines the outcome. Schedule it from your own cron, or run the CLI:
 
 ```bash
 npx sisp reconcile-pending --older-than 5 --limit 50 --force

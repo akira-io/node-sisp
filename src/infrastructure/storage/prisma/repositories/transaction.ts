@@ -159,7 +159,6 @@ export function makeTransactionRepository(
       const rows = await model().findMany({
         where: {
           status: 'pending',
-          messageType: null,
           createdAt: { lte: new Date(cutoffIso) },
         },
         orderBy: { createdAt: 'asc' },
