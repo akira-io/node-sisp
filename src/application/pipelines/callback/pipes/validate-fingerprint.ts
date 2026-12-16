@@ -1,6 +1,7 @@
 import type { CredentialsResolver } from '../../../../core/contracts/credentials-resolver';
 import type { CallbackPipe } from '../../../../core/contracts/pipes';
 import { CallbackRejectionReasons } from '../../../../domain/enums/callback-rejection-reason';
+import { isTokenLifecycleCallback } from '../../../../domain/value-objects/is-token-lifecycle-callback';
 import { validateCallbackFingerprint } from '../../../../infrastructure/fingerprints/callback-fingerprint';
 import { computeToken } from '../../../../infrastructure/fingerprints/token';
 import type { CallbackContext } from '../callback-context';
@@ -12,6 +13,13 @@ export class ValidateFingerprint implements CallbackPipe {
     const token = computeToken(this.credentialsResolver.resolve().posAutCode);
 
     if (validateCallbackFingerprint(token, context.payload)) {
+      if (isTokenLifecycleCallback(context.payload)) {
+        context.transactionStatusPropagated = false;
+        context.fail(CallbackRejectionReasons.UnsupportedTokenLifecycle);
+
+        return;
+      }
+
       await next();
 
       return;

@@ -65,6 +65,16 @@ const url = sisp.signedCancelUrl(transaction.merchant_ref);
 
 Allowed from `pending` and `failed`. Sets `cancelled_at`, records the reason, and emits `transaction:cancelled`. The signed route redirects to the result page.
 
+## Token lifecycle support
+
+Token enrollment (`messageType: 'A'`) and token cancellation (`messageType: 'C'`) are not payment outcomes. After fingerprint validation, the stateful and stateless payment callback pipelines reject them with `unsupported_token_lifecycle` (`verified: false`, `status: null`). They do not change transactions, attempts or invoices, emit payment or verified-callback events, or claim/consume a stateless payment correlation record. An invalid fingerprint still returns `invalid_callback_fingerprint` first. The stateful HTTP callback redirects to the configured `redirectUrl` without updating payment metadata or invoices.
+
+When supplied, `transactionCode: '5'` or `'7'` also causes this rejection, including for error callbacks. This optional field is not covered by the current callback fingerprint and is used only to reject an unsupported operation, never to authorize payment. `A` and `C` are rejected even when it is absent. A generic error without an operation discriminator continues to follow the existing payment error contract.
+
+`SUCCESS_MESSAGE_TYPES` and `isSuccessMessageType` describe protocol successes, including token operations; they are not proof of payment. `mapTransactionStatus('A')` and `mapTransactionStatus('C')` return `pending` because no payment outcome is established. This fallback does not authorize applying a token callback to an existing payment. Purchase, service, recharge and token-payment callbacks remain supported, including payment responses with `merchantResp: 'C'`, which is a separate field from `messageType`.
+
+This is a payment-state guard only. Enrollment/cancellation requests, token metadata persistence, expiry and usage-limit enforcement remain unimplemented. Existing incorrectly settled records are not repaired automatically. Full token lifecycle support remains tracked in [#111](https://github.com/akira-io/node-sisp/issues/111).
+
 ## Refund
 
 ```ts
