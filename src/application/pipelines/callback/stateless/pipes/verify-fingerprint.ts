@@ -1,5 +1,6 @@
 import type { CredentialsResolver } from '../../../../../core/contracts/credentials-resolver';
 import { CallbackRejectionReasons } from '../../../../../domain/enums/callback-rejection-reason';
+import { isReversalCallback } from '../../../../../domain/value-objects/is-reversal-callback';
 import { validateCallbackFingerprint } from '../../../../../infrastructure/fingerprints/callback-fingerprint';
 import { computeToken } from '../../../../../infrastructure/fingerprints/token';
 import type { StatelessCallbackContext } from '../stateless-callback-context';
@@ -13,6 +14,12 @@ export class VerifyFingerprint implements StatelessCallbackPipe {
 
     if (!validateCallbackFingerprint(token, context.payload)) {
       context.fail(CallbackRejectionReasons.InvalidFingerprint);
+
+      return;
+    }
+
+    if (isReversalCallback(context.payload)) {
+      context.fail(CallbackRejectionReasons.UnsupportedReversal);
 
       return;
     }

@@ -1,0 +1,15 @@
+import { expect, it } from 'vitest';
+import { isReversalCallback } from '../../src/domain/value-objects/is-reversal-callback';
+
+it.each([
+  ['10', '1', false, true],
+  ['10', '4', true, true],
+  ['6', '4', true, true],
+  ['6', '8', true, true],
+  ['8', '1', true, false],
+  ['P', '2', true, false],
+] as const)('classifies callback type %s and operation %s', (messageType, transactionCode, transactionCodeProvided, expected) => {
+  expect(isReversalCallback({ messageType, transactionCode, transactionCodeProvided })).toBe(
+    expected,
+  );
+});
