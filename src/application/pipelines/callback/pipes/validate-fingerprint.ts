@@ -2,6 +2,7 @@ import type { CredentialsResolver } from '../../../../core/contracts/credentials
 import type { CallbackPipe } from '../../../../core/contracts/pipes';
 import { CallbackRejectionReasons } from '../../../../domain/enums/callback-rejection-reason';
 import { isReversalCallback } from '../../../../domain/value-objects/is-reversal-callback';
+import { isTokenLifecycleCallback } from '../../../../domain/value-objects/is-token-lifecycle-callback';
 import { validateCallbackFingerprint } from '../../../../infrastructure/fingerprints/callback-fingerprint';
 import { computeToken } from '../../../../infrastructure/fingerprints/token';
 import type { CallbackContext } from '../callback-context';
@@ -18,6 +19,13 @@ export class ValidateFingerprint implements CallbackPipe {
       if (isReversalCallback(context.payload)) {
         context.transactionStatusPropagated = false;
         context.fail(CallbackRejectionReasons.UnsupportedReversal);
+
+        return;
+      }
+
+      if (isTokenLifecycleCallback(context.payload)) {
+        context.transactionStatusPropagated = false;
+        context.fail(CallbackRejectionReasons.UnsupportedTokenLifecycle);
 
         return;
       }

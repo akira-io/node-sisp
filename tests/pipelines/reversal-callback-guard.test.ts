@@ -18,8 +18,9 @@ const credentials = new StaticCredentialsResolver(
 
 it.each([
   { messageType: '10', transactionCode: '4' },
+  { messageType: '?' },
   { messageType: '6', transactionCode: '8' },
-])('stops authenticated reversal results before payment state handling ($transactionCode)', async (fields) => {
+])('stops authenticated reversal results before payment state handling ($messageType)', async (fields) => {
   const payload = callbackPayloadFrom(fields);
   const next = vi.fn(async () => {});
   const stateful = new CallbackContext(payload);

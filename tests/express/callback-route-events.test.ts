@@ -1,5 +1,4 @@
 import express from 'express';
-import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import { createSisp } from '../../src/application/create-sisp';
 import { createStatelessSisp } from '../../src/application/create-stateless-sisp';
@@ -7,6 +6,7 @@ import type { CallbackEvent } from '../../src/application/events';
 import type { StatelessSisp } from '../../src/application/stateless-sisp';
 import { sispRoutes, statelessSispRoutes } from '../../src/presentation/express';
 import { extractForm } from '../helpers/auto-submit-form';
+import { request } from '../helpers/request';
 import { InMemoryPaymentCorrelationStore } from '../stateless/in-memory-correlation-store';
 
 const paymentBody = {

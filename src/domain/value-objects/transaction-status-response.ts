@@ -12,8 +12,8 @@ export function transactionStatusResponseFrom(
   data: Record<string, unknown>,
 ): TransactionStatusResponse {
   return Object.freeze({
-    result: Boolean(data.result ?? false),
-    transactionSuccess: Boolean(data.transactionSuccess ?? false),
+    result: data.result === true && typeof data.transactionSuccess === 'boolean',
+    transactionSuccess: data.transactionSuccess === true,
     transactionStatusDescription: String(data.transactionStatusDescription ?? ''),
     message: String(data.msg ?? ''),
     raw: Object.freeze({ ...data }),

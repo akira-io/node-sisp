@@ -1,3 +1,14 @@
+export type UnverifiedDccMetadata =
+  | { readonly verified: false; readonly status: 'not-selected' | 'incomplete' }
+  | {
+      readonly verified: false;
+      readonly status: 'selected';
+      readonly amount: string;
+      readonly currency: string;
+      readonly markup: string;
+      readonly rate: string;
+    };
+
 export interface CallbackPayload {
   readonly merchantRef: string;
   readonly merchantSession: string;
@@ -30,10 +41,14 @@ export interface CallbackPayload {
   readonly currencyProvided: boolean;
   readonly transactionCodeProvided: boolean;
   readonly posIDProvided: boolean;
+  readonly dcc?: UnverifiedDccMetadata;
 }
 
 export function callbackPayloadFrom(data: Record<string, unknown>): CallbackPayload {
+  const dcc = readDccMetadata(data);
+
   return Object.freeze({
+    ...(dcc === undefined ? {} : { dcc }),
     merchantRef: text(data.merchantRespMerchantRef),
     merchantSession: text(data.merchantRespMerchantSession),
     timeStamp: text(data.merchantRespTimeStamp),
@@ -60,7 +75,7 @@ export function callbackPayloadFrom(data: Record<string, unknown>): CallbackPayl
     language: text(data.languageMessages),
     fingerprintVersion: text(data.resultFingerPrintVersion),
     merchantRespCp: text(data.merchantRespCP),
-    reloadCode: text(data.reloadCode),
+    reloadCode: text(data.merchantRespReloadCode),
     amountProvided: 'merchantRespPurchaseAmount' in data,
     currencyProvided: 'currency' in data,
     transactionCodeProvided: 'transactionCode' in data,
@@ -72,6 +87,7 @@ export function callbackPayloadToFormFields(
   payload: CallbackPayload,
 ): Record<string, string | number> {
   return {
+    ...dccFormFields(payload.dcc),
     ...(payload.amountProvided ? { merchantRespPurchaseAmount: payload.amount } : {}),
     ...(payload.currencyProvided ? { currency: payload.currency } : {}),
     ...(payload.transactionCodeProvided ? { transactionCode: payload.transactionCode } : {}),
@@ -96,8 +112,53 @@ export function callbackPayloadToFormFields(
     merchantRespScreenError: payload.screenError,
     languageMessages: payload.language,
     resultFingerPrintVersion: payload.fingerprintVersion,
-    reloadCode: payload.reloadCode,
+    merchantRespReloadCode: payload.reloadCode,
   };
+}
+
+function readDccMetadata(data: Record<string, unknown>): UnverifiedDccMetadata | undefined {
+  if (data.dcc === 'N') {
+    return Object.freeze({ verified: false, status: 'not-selected' });
+  }
+
+  if (data.dcc !== 'Y') {
+    return undefined;
+  }
+
+  const amount = text(data.dccAmount).trim();
+  const currency = text(data.dccCurrency).trim();
+  const markup = text(data.dccMarkup).trim();
+  const rate = text(data.dccRate).trim();
+  const decimal = /^\d{1,13}(?:\.\d{1,12})?$/;
+
+  if (
+    !decimal.test(amount) ||
+    !/^[A-Z]{3}$/.test(currency) ||
+    !decimal.test(markup) ||
+    !decimal.test(rate)
+  ) {
+    return Object.freeze({ verified: false, status: 'incomplete' });
+  }
+
+  return Object.freeze({ verified: false, status: 'selected', amount, currency, markup, rate });
+}
+
+function dccFormFields(dcc: UnverifiedDccMetadata | undefined): Record<string, string> {
+  if (dcc === undefined) {
+    return {};
+  }
+
+  if (dcc.status === 'selected') {
+    return {
+      dcc: 'Y',
+      dccAmount: dcc.amount,
+      dccCurrency: dcc.currency,
+      dccMarkup: dcc.markup,
+      dccRate: dcc.rate,
+    };
+  }
+
+  return { dcc: dcc.status === 'not-selected' ? 'N' : 'Y' };
 }
 
 function text(value: unknown): string {

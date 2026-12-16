@@ -1,8 +1,12 @@
-import { isErrorMessageType, isSuccessMessageType } from '../../domain/enums/message-type';
+import {
+  isErrorMessageType,
+  isSuccessMessageType,
+  isTokenLifecycleMessageType,
+} from '../../domain/enums/message-type';
 import { TransactionStatus } from '../../domain/enums/transaction-status';
 
 export function mapTransactionStatus(messageType: string | null | undefined): TransactionStatus {
-  if (messageType == null) {
+  if (messageType == null || isTokenLifecycleMessageType(messageType)) {
     return TransactionStatus.Pending;
   }
 
