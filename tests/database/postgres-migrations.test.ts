@@ -1,5 +1,5 @@
 import knexFactory, { type Knex } from 'knex';
-import { afterAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DEFAULT_TABLES } from '../../src/application/config';
 import {
   MIGRATIONS_TABLE,
@@ -23,7 +23,7 @@ describe.skipIf(connectionString === undefined)('postgres migrations', () => {
     }
   }, POSTGRES_TIMEOUT);
 
-  afterAll(async () => {
+  afterEach(async () => {
     await db?.destroy();
   });
 
@@ -35,6 +35,31 @@ describe.skipIf(connectionString === undefined)('postgres migrations', () => {
       expect(ran.length).toBeGreaterThan(0);
       expect(await db.schema.hasTable(DEFAULT_TABLES.transactions)).toBe(true);
       expect(await db.schema.hasTable(DEFAULT_TABLES.rateLimits)).toBe(true);
+    },
+    POSTGRES_TIMEOUT,
+  );
+
+  it(
+    'adds the nullable request hash and POS ID columns',
+    async () => {
+      const ran = await runMigrations(db, DEFAULT_TABLES);
+
+      expect(ran).toEqual(
+        expect.arrayContaining([
+          '0006_add_payment_intent_request_hash',
+          '0007_add_transaction_pos_id',
+        ]),
+      );
+      expect(await db(DEFAULT_TABLES.paymentIntents).columnInfo('request_hash')).toMatchObject({
+        type: 'character varying',
+        maxLength: 64,
+        nullable: true,
+      });
+      expect(await db(DEFAULT_TABLES.transactions).columnInfo('pos_id')).toMatchObject({
+        type: 'character varying',
+        maxLength: 32,
+        nullable: true,
+      });
     },
     POSTGRES_TIMEOUT,
   );
