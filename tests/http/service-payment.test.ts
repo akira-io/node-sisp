@@ -1,0 +1,139 @@
+import express from 'express';
+import request from 'supertest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createSisp } from '../../src/application/create-sisp';
+import type { Sisp } from '../../src/application/sisp';
+import {
+  callbackPayloadFrom,
+  callbackPayloadToFormFields,
+} from '../../src/domain/value-objects/callback-payload';
+import { generateCallbackFingerprint } from '../../src/infrastructure/fingerprints/callback-fingerprint';
+import { computeToken } from '../../src/infrastructure/fingerprints/token';
+import { sispRoutes } from '../../src/presentation/express';
+import { extractForm } from '../helpers/auto-submit-form';
+
+const POS_AUT_CODE = 'TEST_POS_AUT_CODE';
+
+const serviceBody = {
+  amount: '1500',
+  entityCode: '10010',
+  referenceNumber: '123456789',
+  'items[0][product_name]': 'Factura',
+  'items[0][quantity]': '1',
+  'items[0][unit_price]': '1500',
+  'items[0][total_price]': '1500',
+};
+
+function signedServiceCallback(fields: Record<string, string>): Record<string, string | number> {
+  const post = {
+    messageType: 'P',
+    merchantResp: 'C',
+    merchantRespCP: '01',
+    merchantRespTid: 'TID-SERVICE',
+    merchantRespMerchantRef: fields.merchantRef,
+    merchantRespMerchantSession: fields.merchantSession,
+    merchantRespPurchaseAmount: fields.amount,
+    merchantRespMessageID: 'MSG-SERVICE',
+    merchantRespPan: '****-****-****-1234',
+    merchantRespTimeStamp: '2026-06-12 10:00:05',
+    merchantRespReferenceNumber: '999999999',
+    merchantRespEntityCode: '99999',
+    merchantRespClientReceipt: 'RECEIPT-SERVICE',
+    merchantRespAdditionalErrorMessage: '',
+    merchantRespReloadCode: '',
+    posID: fields.posID,
+    currency: fields.currency,
+    transactionCode: fields.transactionCode,
+  };
+  const fingerprint = generateCallbackFingerprint(
+    computeToken(POS_AUT_CODE),
+    callbackPayloadFrom(post),
+  );
+
+  return callbackPayloadToFormFields(
+    callbackPayloadFrom({ ...post, resultFingerPrint: fingerprint }),
+  );
+}
+
+describe('service payment', () => {
+  let sisp: Sisp;
+  let app: express.Express;
+
+  beforeEach(async () => {
+    sisp = await createSisp({
+      posId: '90051',
+      posAutCode: POS_AUT_CODE,
+      sandbox: true,
+      appKey: 'app-key',
+      transactionCode: '2',
+      database: { client: 'better-sqlite3', connection: { filename: ':memory:' } },
+    });
+    app = express();
+    app.use('/sisp', sispRoutes(sisp));
+  });
+
+  afterEach(async () => {
+    await sisp.destroy();
+  });
+
+  it('rejects a service payment whose entity or reference has the wrong length or shape', async () => {
+    const shortEntity = await request(app)
+      .post('/sisp/payment')
+      .type('form')
+      .send({ ...serviceBody, entityCode: '1001' })
+      .expect(422);
+    const longReference = await request(app)
+      .post('/sisp/payment')
+      .type('form')
+      .send({ ...serviceBody, referenceNumber: '1234567890' })
+      .expect(422);
+    const letters = await request(app)
+      .post('/sisp/payment')
+      .type('form')
+      .send({ ...serviceBody, entityCode: '1001A', referenceNumber: '12345678B' })
+      .expect(422);
+
+    expect(shortEntity.body.errors.entityCode).toEqual([
+      'The entityCode must be exactly 5 digits.',
+    ]);
+    expect(longReference.body.errors.referenceNumber).toEqual([
+      'The referenceNumber must be exactly 9 digits.',
+    ]);
+    expect(letters.body.errors.entityCode).toEqual(['The entityCode must be exactly 5 digits.']);
+    expect(letters.body.errors.referenceNumber).toEqual([
+      'The referenceNumber must be exactly 9 digits.',
+    ]);
+  });
+
+  it('stores the request reference and completes on a messageType P callback', async () => {
+    const payment = await request(app)
+      .post('/sisp/payment')
+      .type('form')
+      .send(serviceBody)
+      .expect(200);
+    const form = extractForm(payment.text);
+
+    expect(form.fields.transactionCode).toBe('2');
+    expect(form.fields.entityCode).toBe('10010');
+    expect(form.fields.referenceNumber).toBe('123456789');
+
+    const callback = await request(app)
+      .post('/sisp/callback')
+      .type('form')
+      .send(signedServiceCallback(form.fields))
+      .expect(302);
+    const location = callback.headers.location as string;
+    const result = await request(app).get(location).expect(200);
+    const stored = await sisp.models.transactions.findByRef(form.fields.merchantRef ?? '');
+
+    expect(result.body.transaction.status).toBe('completed');
+    expect(result.body.transaction.message_type).toBe('P');
+    expect(result.body.transaction.entity_code).toBe('10010');
+    expect(result.body.transaction.reference_number).toBe('123456789');
+    expect(result.body.error).toBeNull();
+    expect(stored?.entity_code).toBe('10010');
+    expect(stored?.reference_number).toBe('123456789');
+    expect(stored?.message_type).toBe('P');
+    expect(stored?.merchant_response).toBe('C');
+  });
+});

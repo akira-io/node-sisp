@@ -30,6 +30,7 @@ describe('runMigrations', () => {
       '0006_add_payment_intent_request_hash',
       '0007_add_transaction_pos_id',
       '0008_add_request_metadata_created_at_index',
+      '0009_add_transaction_service_payment_reference',
     ]);
 
     for (const table of Object.values(DEFAULT_TABLES)) {
@@ -47,7 +48,7 @@ describe('runMigrations', () => {
 
     const rows = await db(MIGRATIONS_TABLE).select('name');
 
-    expect(rows).toHaveLength(8);
+    expect(rows).toHaveLength(9);
   });
 
   it('serializes concurrent migration runs', async () => {
@@ -66,8 +67,9 @@ describe('runMigrations', () => {
       '0006_add_payment_intent_request_hash',
       '0007_add_transaction_pos_id',
       '0008_add_request_metadata_created_at_index',
+      '0009_add_transaction_service_payment_reference',
     ]);
-    expect(await db(MIGRATIONS_TABLE).select('name')).toHaveLength(8);
+    expect(await db(MIGRATIONS_TABLE).select('name')).toHaveLength(9);
   });
 
   it('survives a lost control table when the schema already exists', async () => {
@@ -85,6 +87,7 @@ describe('runMigrations', () => {
       '0006_add_payment_intent_request_hash',
       '0007_add_transaction_pos_id',
       '0008_add_request_metadata_created_at_index',
+      '0009_add_transaction_service_payment_reference',
     ]);
     expect(await db.schema.hasTable(DEFAULT_TABLES.transactions)).toBe(true);
   });
@@ -138,6 +141,8 @@ describe('runMigrations', () => {
       'payload',
       'customer_email',
       'locale',
+      'entity_code',
+      'reference_number',
       'cancelled_at',
       'refunded_at',
       'created_at',

@@ -138,6 +138,20 @@ export function runTransactionsContract(getSubject: GetContractSubject): void {
 
       expect((await storage.transactions.findById(created.id))?.pos_id).toBe('90051');
 
+      const service = await storage.transactions.create({
+        merchantRef: 'REF-CONTRACT-SERVICE',
+        merchantSession: 'SES-CONTRACT-SERVICE',
+        amount: 800,
+        transactionCode: '2',
+        entityCode: '10010',
+        referenceNumber: '123456789',
+      });
+
+      expect(service.entity_code).toBe('10010');
+      expect(service.reference_number).toBe('123456789');
+      expect((await storage.transactions.findById(service.id))?.entity_code).toBe('10010');
+      expect((await storage.transactions.findById(service.id))?.reference_number).toBe('123456789');
+
       await storage.requestMetadata.create({
         transaction_id: created.id,
         ip_address: '203.0.113.7',

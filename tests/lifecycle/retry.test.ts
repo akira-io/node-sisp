@@ -44,6 +44,27 @@ async function createFailedTransaction() {
 }
 
 describe('retry payment', () => {
+  it('sends the stored service reference on the retried form', async () => {
+    const created = await sisp.models.transactions.create({
+      merchantRef: 'R-SERVICE',
+      merchantSession: 'S-SERVICE',
+      amount: 1500,
+      transactionCode: '2',
+      entityCode: '10010',
+      referenceNumber: '123456789',
+    });
+    const transaction = await sisp.models.transactions.update(created.id, {
+      status: 'failed',
+      transaction_id: 'TID-1',
+      message_type: '6',
+    });
+
+    const response = await request(app).post(sisp.signedRetryUrl(transaction.id)).expect(200);
+
+    expect(response.text).toContain("name='entityCode' value='10010'");
+    expect(response.text).toContain("name='referenceNumber' value='123456789'");
+  });
+
   it('resets the transaction to pending with a rotated session on POST', async () => {
     const transaction = await createFailedTransaction();
 

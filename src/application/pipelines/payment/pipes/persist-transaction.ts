@@ -75,6 +75,8 @@ export class PersistTransaction implements PaymentPipe {
         amount: paymentRequest.amount,
         currency: paymentRequest.currency,
         transactionCode: paymentRequest.transactionCode,
+        entityCode: blankToNull(paymentRequest.entityCode),
+        referenceNumber: blankToNull(paymentRequest.referenceNumber),
         payload: paymentRequestToFormFields(paymentRequest),
         locale: paymentRequest.locale,
       });
@@ -100,4 +102,8 @@ export class PersistTransaction implements PaymentPipe {
 
 function itemsFromBody(body: Record<string, unknown>): readonly unknown[] {
   return Array.isArray(body.items) ? body.items : [];
+}
+
+function blankToNull(value: string): string | null {
+  return value === '' ? null : value;
 }
