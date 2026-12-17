@@ -20,6 +20,7 @@ import type {
   NewTransaction,
   RateLimitHit,
   TokenChanges,
+  TokenUsage,
   TransactionAttemptChanges,
   TransactionChanges,
 } from '../../domain/storage-types';
@@ -43,6 +44,7 @@ export interface TransactionRepository {
   findByGatewayTransactionId(transactionId: string): Promise<TransactionRecord | null>;
   list(options?: ListTransactionsOptions): Promise<TransactionRecord[]>;
   listPendingForReconciliation(cutoffIso: string, limit: number): Promise<TransactionRecord[]>;
+  tokenUsage(tokenId: number): Promise<TokenUsage>;
   update(id: number, changes: TransactionChanges): Promise<TransactionRecord>;
 }
 

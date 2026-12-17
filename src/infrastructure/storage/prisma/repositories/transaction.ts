@@ -4,6 +4,7 @@ import type { TransactionRecord } from '../../../../domain/records';
 import type {
   ListTransactionsOptions,
   NewTransaction,
+  TokenUsage,
   TransactionChanges,
 } from '../../../../domain/storage-types';
 import type { PayloadCipher } from '../../knex/encryption';
@@ -166,6 +167,19 @@ export function makeTransactionRepository(
       });
 
       return rows.map((row) => mapTransaction(row, cipher));
+    },
+
+    async tokenUsage(tokenId: number): Promise<TokenUsage> {
+      const usage = await model().aggregate({
+        where: { tokenId: BigInt(tokenId), status: 'completed' },
+        _count: { _all: true },
+        _sum: { amountCents: true },
+      });
+
+      return {
+        count: Number((usage._count as Record<string, unknown> | undefined)?._all ?? 0),
+        totalCents: Number((usage._sum as Record<string, unknown> | undefined)?.amountCents ?? 0),
+      };
     },
 
     async update(id: number, changes: TransactionChanges): Promise<TransactionRecord> {

@@ -3,6 +3,7 @@ import type { SispTables } from '../../../../application/config';
 import type {
   ListTransactionsOptions,
   NewTransaction,
+  TokenUsage,
   TransactionChanges,
 } from '../../../../domain/storage-types';
 import { fromCents, toCents } from '../../../../support/sisp-amount';
@@ -12,7 +13,8 @@ import { lockForUpdate } from '../locking';
 import { currentLogSource } from '../log-context';
 import { mysqlTemporalField, mysqlTimestamp, nowIso, type TransactionRecord } from '../records';
 import { pruneTransactionLogs } from '../transaction-log-pruning';
-import { amountCentsFromRow, extractId, stableStringify } from './transaction-row';
+import { amountCentsFromRow, extractId, stableStringify, tokenIdFromRow } from './transaction-row';
+import { completedTokenUsage } from './transaction-token-usage';
 
 export type {
   ListTransactionsOptions,
@@ -46,6 +48,7 @@ export class Transaction {
         entity_code: data.entityCode ?? null,
         reference_number: data.referenceNumber ?? null,
         tokenized: data.tokenized ?? false,
+        token_id: data.tokenId ?? null,
         payload: this.cipher.store(data.payload ?? null),
         locale: data.locale ?? 'pt',
         created_at: timestamp,
@@ -131,6 +134,10 @@ export class Transaction {
       .limit(limit);
 
     return rows.map((row: Record<string, unknown>) => this.map(row));
+  }
+
+  async tokenUsage(tokenId: number): Promise<TokenUsage> {
+    return completedTokenUsage(this.table(), tokenId);
   }
 
   async update(id: number, changes: TransactionChanges): Promise<TransactionRecord> {
@@ -273,6 +280,7 @@ export class Transaction {
       amount: fromCents(amountCents),
       amount_cents: amountCents,
       tokenized: Boolean(row.tokenized),
+      token_id: tokenIdFromRow(row),
       payload: this.cipher.read(row.payload),
     };
   }

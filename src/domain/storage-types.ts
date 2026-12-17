@@ -26,8 +26,14 @@ export interface NewTransaction {
   entityCode?: string | null;
   referenceNumber?: string | null;
   tokenized?: boolean;
+  tokenId?: number | null;
   payload?: unknown;
   locale?: string | null;
+}
+
+export interface TokenUsage {
+  count: number;
+  totalCents: number;
 }
 
 export interface TransactionChanges {

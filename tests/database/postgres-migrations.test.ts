@@ -166,6 +166,33 @@ describe.skipIf(connectionString === undefined)('postgres migrations', () => {
   );
 
   it(
+    'adds token_id as an indexed nullable bigint without a foreign key',
+    async () => {
+      const ran = await runMigrations(db, DEFAULT_TABLES);
+      expect(ran).toContain('0012_add_transaction_token_id');
+      expect(await db(DEFAULT_TABLES.transactions).columnInfo('token_id')).toMatchObject({
+        type: 'bigint',
+        nullable: true,
+        defaultValue: null,
+      });
+
+      const indexes = await db.raw('select indexdef from pg_indexes where tablename = ?', [
+        DEFAULT_TABLES.transactions,
+      ]);
+      const foreignKeys = await db.raw(
+        `select conname from pg_constraint where conrelid = ?::regclass and contype = 'f'`,
+        [DEFAULT_TABLES.transactions],
+      );
+
+      expect(indexes.rows.map((row: { indexdef: string }) => row.indexdef)).toContain(
+        `CREATE INDEX ${DEFAULT_TABLES.transactions}_token_id_index ON public.${DEFAULT_TABLES.transactions} USING btree (token_id)`,
+      );
+      expect(foreignKeys.rows).toEqual([]);
+    },
+    POSTGRES_TIMEOUT,
+  );
+
+  it(
     'creates the tokens table with the sealed token and its lookup columns',
     async () => {
       const ran = await runMigrations(db, DEFAULT_TABLES);

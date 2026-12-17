@@ -26,6 +26,7 @@ const transactions: TableSpec = {
     { name: 'entity_code', type: { kind: 'string', length: 5 } },
     { name: 'reference_number', type: { kind: 'string', length: 9 } },
     { name: 'tokenized', type: { kind: 'boolean' }, notNull: true, default: false },
+    { name: 'token_id', type: { kind: 'bigint' } },
     { name: 'transaction_id', type: { kind: 'string' } },
     { name: 'message_type', type: { kind: 'string' } },
     { name: 'response_code', type: { kind: 'string' } },
@@ -44,6 +45,7 @@ const transactions: TableSpec = {
     ['transaction_id'],
     ['customer_email'],
     ['pos_id'],
+    ['token_id'],
   ],
 };
 

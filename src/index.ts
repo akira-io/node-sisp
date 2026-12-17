@@ -173,6 +173,7 @@ export type {
   NewTransaction,
   RateLimitHit,
   TokenChanges,
+  TokenUsage,
   TransactionAttemptChanges,
   TransactionChanges,
 } from './domain/storage-types';

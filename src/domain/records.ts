@@ -15,6 +15,7 @@ export interface TransactionRecord {
   entity_code: string | null;
   reference_number: string | null;
   tokenized: boolean;
+  token_id: number | null;
   transaction_id: string | null;
   message_type: string | null;
   response_code: string | null;

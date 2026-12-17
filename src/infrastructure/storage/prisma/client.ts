@@ -32,6 +32,8 @@ export interface PrismaDelegate {
   aggregate(args: {
     where?: Record<string, unknown>;
     _max?: Record<string, true>;
+    _sum?: Record<string, true>;
+    _count?: Record<string, true>;
   }): Promise<Record<string, unknown>>;
 }
 
