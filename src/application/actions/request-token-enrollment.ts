@@ -2,12 +2,17 @@ import type { CredentialsResolver } from '../../core/contracts/credentials-resol
 import type { TokenRepository } from '../../core/contracts/storage';
 import { TokenStatus } from '../../domain/enums/token-status';
 import { TransactionCode } from '../../domain/enums/transaction-code';
-import { InvalidTokenEnrollmentError } from '../../domain/errors/exceptions';
+import {
+  InvalidTokenEnrollmentError,
+  UnableToGenerateUniquePaymentIdentifiersError,
+} from '../../domain/errors/exceptions';
 import type { PaymentRequest } from '../../domain/value-objects/payment-request';
+import type { SispCredentials } from '../../domain/value-objects/sisp-credentials';
 import { TOKEN_OWNER_REFERENCE_MAX_LENGTH } from '../../domain/value-objects/token-summary';
 import { parseDecimalAmount } from '../../infrastructure/http/validate-payment-input';
+import { isUniqueConstraintError, sleep } from '../../support/database-errors';
 import { fromCents, toCents } from '../../support/sisp-amount';
-import { type ResolvedSharedConfig, routeUrl } from '../config';
+import { type ResolvedSispConfig, routeUrl } from '../config';
 import type { TokenVault } from '../tokens/token-vault';
 import { signGatewayRequest } from './sign-gateway-request';
 
@@ -18,7 +23,7 @@ export interface TokenEnrollmentInput {
 
 export class RequestTokenEnrollmentAction {
   constructor(
-    private readonly config: ResolvedSharedConfig,
+    private readonly config: ResolvedSispConfig,
     private readonly credentialsResolver: CredentialsResolver,
     private readonly tokens: TokenRepository,
     private readonly vault: TokenVault,
@@ -27,12 +32,41 @@ export class RequestTokenEnrollmentAction {
   async handle(input: TokenEnrollmentInput): Promise<PaymentRequest> {
     this.vault.assertCurrentKey();
 
-    const { ownerReference, minimumAmountCents } = validatedEnrollment(
-      input,
-      this.config.paymentValidation.maxAmount,
-    );
+    const enrollment = validatedEnrollment(input, this.config.paymentValidation.maxAmount);
     const credentials = this.credentialsResolver.resolve();
-    const request = signGatewayRequest(this.config, credentials, {
+    const { maxAttempts, collisionRetrySleepMs } = this.config.identifierGeneration;
+    const attempts = Math.max(1, maxAttempts);
+
+    for (let attempt = 1; ; attempt++) {
+      const request = this.signedRequest(credentials, enrollment.minimumAmountCents);
+
+      try {
+        await this.tokens.create({
+          pos_id: credentials.posId,
+          owner_reference: enrollment.ownerReference,
+          minimum_amount_cents: enrollment.minimumAmountCents,
+          status: TokenStatus.Pending,
+          enrollment_merchant_ref: request.merchantRef,
+          enrollment_merchant_session: request.merchantSession,
+        });
+
+        return request;
+      } catch (error) {
+        if (!isUniqueConstraintError(error)) {
+          throw error;
+        }
+
+        if (attempt >= attempts) {
+          throw new UnableToGenerateUniquePaymentIdentifiersError(attempts);
+        }
+
+        await sleep(collisionRetrySleepMs);
+      }
+    }
+  }
+
+  private signedRequest(credentials: SispCredentials, minimumAmountCents: number): PaymentRequest {
+    return signGatewayRequest(this.config, credentials, {
       amount: fromCents(minimumAmountCents),
       currency: credentials.currency,
       transactionCode: TransactionCode.EnrollmentRequest,
@@ -43,17 +77,6 @@ export class RequestTokenEnrollmentAction {
       purchaseRequest: '',
       urlMerchantResponse: routeUrl(this.config, 'tokens/callback'),
     });
-
-    await this.tokens.create({
-      pos_id: credentials.posId,
-      owner_reference: ownerReference,
-      minimum_amount_cents: minimumAmountCents,
-      status: TokenStatus.Pending,
-      enrollment_merchant_ref: request.merchantRef,
-      enrollment_merchant_session: request.merchantSession,
-    });
-
-    return request;
   }
 }
 
