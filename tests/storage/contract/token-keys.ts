@@ -1,12 +1,14 @@
-import { inspect } from 'node:util';
 import { describe, expect, it } from 'vitest';
 import { TokenVault } from '../../../src/application/tokens/token-vault';
 import { deriveSispKey } from '../../../src/support/key-derivation';
 import { tokenVaultFor } from '../../helpers/token-vault';
+import { findInObjectGraph } from './find-in-object-graph';
 import { CONTRACT_TOKEN } from './token-fixtures';
 import { CONTRACT_APP_KEY, type GetContractSubject } from './types';
 
 const NEXT_KEY = 'contract-token-next-key';
+const STORAGE_GRAPH_DEPTH = 8;
+const PORT_GRAPH_DEPTH = Number.POSITIVE_INFINITY;
 
 export function runTokenKeysContract(getSubject: GetContractSubject): void {
   describe('tokenCrypto', () => {
@@ -39,13 +41,10 @@ export function runTokenKeysContract(getSubject: GetContractSubject): void {
         previous: [CONTRACT_APP_KEY],
       });
 
-      for (const exposed of [
-        inspect(rotated, { depth: 8, showHidden: true }),
-        inspect(rotated.tokenCrypto(), { depth: Infinity, showHidden: true }),
-      ]) {
-        expect(exposed).not.toContain(NEXT_KEY);
-        expect(exposed).not.toContain(CONTRACT_APP_KEY);
-      }
+      const masterKeys = [NEXT_KEY, CONTRACT_APP_KEY];
+
+      expect(findInObjectGraph(rotated, masterKeys, STORAGE_GRAPH_DEPTH)).toBeNull();
+      expect(findInObjectGraph(rotated.tokenCrypto(), masterKeys, PORT_GRAPH_DEPTH)).toBeNull();
     });
   });
 }
