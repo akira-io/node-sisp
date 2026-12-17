@@ -23,8 +23,8 @@ Open an issue at https://github.com/akira-io/node-sisp/issues. Include:
 
 ## Conventions
 
-Rules marked CI fail the `conventions` or `test` check and block the pull
-request. The others are checked in review.
+Rules marked CI fail the `conventions` check or the `test` matrix. The
+others are checked in review.
 
 - Conventional Commits on every commit: `type(scope): subject`, with type
   one of `feat`, `fix`, `perf`, `refactor`, `docs`, `style`, `test`, `ci`,
