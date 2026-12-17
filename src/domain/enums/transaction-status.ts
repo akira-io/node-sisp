@@ -13,3 +13,7 @@ const ALL_TRANSACTION_STATUSES: readonly string[] = Object.values(TransactionSta
 export function isTransactionStatus(value: unknown): value is TransactionStatus {
   return typeof value === 'string' && ALL_TRANSACTION_STATUSES.includes(value);
 }
+
+export function isSettledTransactionStatus(status: TransactionStatus): boolean {
+  return status === TransactionStatus.Completed || status === TransactionStatus.Refunded;
+}

@@ -1,7 +1,10 @@
 import type { CallbackPipe } from '../../../../core/contracts/pipes';
 import type { SispStorage, SispStorageTx } from '../../../../core/contracts/storage';
 import { MessageType } from '../../../../domain/enums/message-type';
-import { TransactionStatus } from '../../../../domain/enums/transaction-status';
+import {
+  isSettledTransactionStatus,
+  TransactionStatus,
+} from '../../../../domain/enums/transaction-status';
 import { TransactionNotFoundError } from '../../../../domain/errors/exceptions';
 import type { CallbackPayload } from '../../../../domain/value-objects/callback-payload';
 import { runWithLogSource } from '../../../../infrastructure/storage/knex/log-context';
@@ -155,10 +158,7 @@ function isReplayCallback(
     return false;
   }
 
-  if (
-    attempt.status === TransactionStatus.Completed ||
-    attempt.status === TransactionStatus.Refunded
-  ) {
+  if (isSettledTransactionStatus(attempt.status)) {
     return true;
   }
 
