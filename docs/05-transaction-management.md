@@ -55,23 +55,49 @@ Late callbacks are matched to attempts, not only to the parent transaction. A co
 
 ### Reporting the requested payment operation
 
-`paymentAttemptOperation(attempt)` reads the original request for that attempt. It returns the
-outbound `transactionCode` and a `tokenized` flag, but never returns the token. Use both fields
-when two requests share a transaction code.
+A service payment (`transactionCode` `2`) and a phone recharge (`transactionCode` `3`) share
+their codes with the tokenised variants. The code alone does not name the operation.
+`resolvePaymentOperation(transactionCode, tokenPresent)` uses both: token presence selects the
+token purchase (`6`), the token service payment (`2`), or the token recharge (`3`). It returns a
+`PaymentOperationKind` value, or `null` when the pair names no payment operation: code `6`
+without a token, code `1` with one, or any other code. Each helper below returns a
+`PaymentOperation` with that value in `kind`.
+
+The transaction row stores `tokenized`, a boolean that is `true` when the original request
+carried a token. The token value itself is never written to a plaintext column: it stays inside
+the encrypted request payload, where a retry reads it back. `transactionPaymentOperation(transaction)`
+reads the stored code and the flag, and returns `null` when the row has no transaction code.
+Rows written before migration `0010_add_transaction_tokenized` keep `tokenized: false` even when
+their request carried a token, and SQL cannot backfill them because the token sits in the
+encrypted payload. For those rows `transactionPaymentOperation` also recognises a non-empty
+`token` on the stored request payload, so prefer it over filtering the column when older rows
+matter.
+`paymentAttemptOperation(attempt)` reads the original request saved on that attempt.
+`paymentRequestOperation(request)` does the same for a request that has not been stored yet.
+None of the three returns the token value.
 
 ```ts
-import { paymentAttemptOperation, paymentRequestOperation } from '@akira-io/sisp';
+import {
+  paymentAttemptOperation,
+  paymentRequestOperation,
+  resolvePaymentOperation,
+  transactionPaymentOperation,
+} from '@akira-io/sisp';
 
-const operations = attempts.map(paymentAttemptOperation);
+resolvePaymentOperation('2', true); // 'token-service-payment'
+resolvePaymentOperation('2', false); // 'service-payment'
+
+const operation = transactionPaymentOperation(transaction);
+const attemptOperations = attempts.map(paymentAttemptOperation);
 
 // In stateless mode, save this summary when you build the outbound request.
-const operation = paymentRequestOperation(paymentRequest);
+const requested = paymentRequestOperation(paymentRequest);
 ```
 
-The attempt helper returns `null` if the original request details are unavailable. That is
-different from `tokenized: false`, which means the stored request had an empty token field.
-These helpers describe what the merchant requested. They do not verify a callback, prove
-settlement, create tokens, or change what the SDK stores.
+`paymentAttemptOperation` returns `null` when the original request details are unavailable. That
+is different from `tokenized: false`, which means the stored request had an empty token field.
+These helpers describe what the merchant requested. They do not verify a callback or settle a
+payment.
 
 ## Retry
 
@@ -102,7 +128,7 @@ When supplied, `transactionCode: '5'` or `'7'` also causes this rejection, inclu
 
 `SUCCESS_MESSAGE_TYPES` and `isSuccessMessageType` describe protocol successes, including token operations; they are not proof of payment. `mapTransactionStatus('A')` and `mapTransactionStatus('C')` return `pending` because no payment outcome is established. This fallback does not authorize applying a token callback to an existing payment. Purchase, service, recharge and token-payment callbacks remain supported, including payment responses with `merchantResp: 'C'`, which is a separate field from `messageType`.
 
-This is a payment-state guard only. Enrollment/cancellation requests, token metadata persistence, expiry and usage-limit enforcement remain unimplemented. Existing incorrectly settled records are not repaired automatically. Full token lifecycle support remains tracked in [#111](https://github.com/akira-io/node-sisp/issues/111).
+This is a payment-state guard only. Enrollment/cancellation requests, token lifecycle metadata (expiry, usage limits) and their enforcement remain unimplemented; the `tokenized` flag above only records whether a payment request carried a token. Existing incorrectly settled records are not repaired automatically. Full token lifecycle support remains tracked in [#111](https://github.com/akira-io/node-sisp/issues/111).
 
 ## Refund
 

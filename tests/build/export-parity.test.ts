@@ -37,6 +37,7 @@ const PACKAGE_ROOT_EXPORTS = [
   'OBSERVED_SANDBOX_DECLINE',
   'PaymentBuilder',
   'PaymentIntentAlreadyProcessingError',
+  'PaymentOperationKind',
   'PaymentRetryLimitExceededError',
   'RateLimitExceededError',
   'RefundTransactionCode',
@@ -87,6 +88,7 @@ const PACKAGE_ROOT_EXPORTS = [
   'paymentRequestToFormFields',
   'readStatelessResult',
   'resolveConfig',
+  'resolvePaymentOperation',
   'resolveStatelessConfig',
   'routeUrl',
   'signStatelessResult',
@@ -95,6 +97,7 @@ const PACKAGE_ROOT_EXPORTS = [
   'structuredErrorFrom',
   'toCents',
   'toThousandths',
+  'transactionPaymentOperation',
   'validateCallbackFingerprint',
   'validatePaymentInput',
 ];
@@ -196,6 +199,8 @@ describe('the built bundles and their declarations export the same values', () =
         'paymentRequestDataFrom',
         'paymentRequestOperation',
         'paymentRequestToFormFields',
+        'resolvePaymentOperation',
+        'transactionPaymentOperation',
       ]),
     );
   }, 30_000);

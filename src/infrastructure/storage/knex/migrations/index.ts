@@ -5,6 +5,7 @@ import { addRateLimitUniqueIndex } from './add-rate-limit-unique-index';
 import { addRequestMetadataCreatedAtIndex } from './add-request-metadata-created-at-index';
 import { addTransactionPosId } from './add-transaction-pos-id';
 import { addTransactionServicePaymentReference } from './add-transaction-service-payment-reference';
+import { addTransactionTokenized } from './add-transaction-tokenized';
 import { createPaymentIntentsTable } from './create-payment-intents-table';
 import { createSispTables } from './create-sisp-tables';
 import { createTransactionAttemptsTable } from './create-transaction-attempts-table';
@@ -31,4 +32,5 @@ export const SISP_MIGRATIONS: readonly SispMigration[] = [
     name: '0009_add_transaction_service_payment_reference',
     up: addTransactionServicePaymentReference,
   },
+  { name: '0010_add_transaction_tokenized', up: addTransactionTokenized },
 ];

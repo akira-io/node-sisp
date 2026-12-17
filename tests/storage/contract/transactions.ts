@@ -149,8 +149,30 @@ export function runTransactionsContract(getSubject: GetContractSubject): void {
 
       expect(service.entity_code).toBe('10010');
       expect(service.reference_number).toBe('123456789');
+      expect(service.tokenized).toBe(false);
       expect((await storage.transactions.findById(service.id))?.entity_code).toBe('10010');
       expect((await storage.transactions.findById(service.id))?.reference_number).toBe('123456789');
+
+      const tokenized = await storage.transactions.create({
+        merchantRef: 'REF-CONTRACT-TOKEN',
+        merchantSession: 'SES-CONTRACT-TOKEN',
+        amount: 800,
+        transactionCode: '2',
+        tokenized: true,
+      });
+      const card = await storage.transactions.create({
+        merchantRef: 'REF-CONTRACT-CARD',
+        merchantSession: 'SES-CONTRACT-CARD',
+        amount: 800,
+        transactionCode: '2',
+        tokenized: false,
+      });
+
+      expect(tokenized.transaction_code).toBe(card.transaction_code);
+      expect(tokenized.tokenized).toBe(true);
+      expect(card.tokenized).toBe(false);
+      expect((await storage.transactions.findById(tokenized.id))?.tokenized).toBe(true);
+      expect((await storage.transactions.findById(card.id))?.tokenized).toBe(false);
 
       await storage.requestMetadata.create({
         transaction_id: created.id,

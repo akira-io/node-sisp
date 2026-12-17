@@ -162,8 +162,11 @@ export {
 } from './domain/value-objects/callback-payload';
 export {
   type PaymentOperation,
+  PaymentOperationKind,
   paymentAttemptOperation,
   paymentRequestOperation,
+  resolvePaymentOperation,
+  transactionPaymentOperation,
 } from './domain/value-objects/payment-operation';
 export {
   type PaymentRequest,

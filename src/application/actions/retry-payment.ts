@@ -1,6 +1,7 @@
 import { serviceEntityCode, serviceReferenceNumber } from '../../domain/service-payment-reference';
 import type { PaymentRequest } from '../../domain/value-objects/payment-request';
 import type { PaymentRequestData } from '../../domain/value-objects/payment-request-data';
+import { storedRequestToken } from '../../domain/value-objects/stored-request-token';
 import type { TransactionRecord } from '../../infrastructure/storage/knex/records';
 import type { BuildRequestPayloadAction } from './build-request-payload';
 
@@ -24,7 +25,7 @@ export class RetryPaymentAction {
       timeStamp: null,
       currency: transaction.currency,
       transactionCode: transaction.transaction_code,
-      token: '',
+      token: storedRequestToken(transaction.payload),
       entityCode:
         transaction.entity_code ?? serviceEntityCode(storedField(transaction, 'entityCode')) ?? '',
       referenceNumber:

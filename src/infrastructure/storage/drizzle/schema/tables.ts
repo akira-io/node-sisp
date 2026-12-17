@@ -28,6 +28,7 @@ const transactions: TableSpec = {
     { name: 'transaction_code', type: { kind: 'string' } },
     { name: 'entity_code', type: { kind: 'string', length: 5 } },
     { name: 'reference_number', type: { kind: 'string', length: 9 } },
+    { name: 'tokenized', type: { kind: 'boolean' }, notNull: true, default: false },
     { name: 'transaction_id', type: { kind: 'string' } },
     { name: 'message_type', type: { kind: 'string' } },
     { name: 'response_code', type: { kind: 'string' } },

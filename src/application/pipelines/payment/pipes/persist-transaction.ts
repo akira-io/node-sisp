@@ -12,6 +12,7 @@ import {
   customerDataFrom,
   customerDataToRecord,
 } from '../../../../domain/value-objects/customer-data';
+import { paymentRequestOperation } from '../../../../domain/value-objects/payment-operation';
 import { paymentRequestToFormFields } from '../../../../domain/value-objects/payment-request';
 import { transactionItemCollection } from '../../../../domain/value-objects/transaction-item-data';
 import { runWithLogSource } from '../../../../infrastructure/storage/knex/log-context';
@@ -81,6 +82,7 @@ export class PersistTransaction implements PaymentPipe {
         transactionCode: paymentRequest.transactionCode,
         entityCode: serviceEntityCode(paymentRequest.entityCode),
         referenceNumber: serviceReferenceNumber(paymentRequest.referenceNumber),
+        tokenized: paymentRequestOperation(paymentRequest).tokenized,
         payload: paymentRequestToFormFields(paymentRequest),
         locale: paymentRequest.locale,
       });

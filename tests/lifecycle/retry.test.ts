@@ -65,6 +65,36 @@ describe('retry payment', () => {
     expect(response.text).toContain("name='referenceNumber' value='123456789'");
   });
 
+  it.each([
+    { stored: 'with the tokenized flag', tokenized: true, token: 'service-token' },
+    { stored: 'before the tokenized flag', tokenized: false, token: 'legacy-token' },
+    { stored: 'for a card payment', tokenized: false, token: '' },
+  ])('sends the token of a row stored $stored on the retried form', async ({
+    tokenized,
+    token,
+  }) => {
+    const created = await sisp.models.transactions.create({
+      merchantRef: `R-TOKEN-${token}`,
+      merchantSession: `S-TOKEN-${token}`,
+      amount: 1500,
+      transactionCode: token === '' ? '1' : '6',
+      tokenized,
+      payload: { token },
+    });
+    const transaction = await sisp.models.transactions.update(created.id, {
+      status: 'failed',
+      transaction_id: 'TID-1',
+      message_type: '6',
+    });
+
+    const response = await request(app).post(sisp.signedRetryUrl(transaction.id)).expect(200);
+    const [retried] = await sisp.models.transactionAttempts.listByTransaction(transaction.id);
+
+    expect(transaction.tokenized).toBe(tokenized);
+    expect(response.text).toContain(`name='token' value='${token}'`);
+    expect(retried?.payload).toMatchObject({ token });
+  });
+
   it('recovers the service reference from the stored request of a row created before migration 0009', async () => {
     const created = await sisp.models.transactions.create({
       merchantRef: 'R-LEGACY',

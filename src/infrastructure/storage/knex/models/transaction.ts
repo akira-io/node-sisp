@@ -45,6 +45,7 @@ export class Transaction {
         transaction_code: data.transactionCode ?? '1',
         entity_code: data.entityCode ?? null,
         reference_number: data.referenceNumber ?? null,
+        tokenized: data.tokenized ?? false,
         payload: this.cipher.store(data.payload ?? null),
         locale: data.locale ?? 'pt',
         created_at: timestamp,
@@ -271,6 +272,7 @@ export class Transaction {
       id: Number(row.id),
       amount: fromCents(amountCents),
       amount_cents: amountCents,
+      tokenized: Boolean(row.tokenized),
       payload: this.cipher.read(row.payload),
     };
   }

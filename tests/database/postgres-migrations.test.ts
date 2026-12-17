@@ -84,6 +84,21 @@ describe.skipIf(connectionString === undefined)('postgres migrations', () => {
   );
 
   it(
+    'adds the tokenized flag as a non-null boolean defaulting to false',
+    async () => {
+      const ran = await runMigrations(db, DEFAULT_TABLES);
+      expect(ran).toContain('0010_add_transaction_tokenized');
+      expect(await db(DEFAULT_TABLES.transactions).columnInfo('tokenized')).toMatchObject({
+        type: 'boolean',
+        nullable: false,
+        defaultValue: 'false',
+      });
+      expect(await db.schema.hasColumn(DEFAULT_TABLES.transactions, 'token')).toBe(false);
+    },
+    POSTGRES_TIMEOUT,
+  );
+
+  it(
     'leaves the shared transaction usable when a migration re-adds an existing constraint',
     async () => {
       const ran = await runMigrations(db, DEFAULT_TABLES);
