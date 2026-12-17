@@ -6,7 +6,11 @@ import { StoredTokenUnavailableError } from '../../domain/errors/exceptions';
 import type { PaymentRequest } from '../../domain/value-objects/payment-request';
 import type { SispCredentials } from '../../domain/value-objects/sisp-credentials';
 import type { ResolvedSispConfig } from '../config';
-import { signTokenRequest, withFreshIdentifiersOnCollision } from '../tokens/token-request';
+import {
+  signTokenRequest,
+  TokenRequestIdentifiersTakenError,
+  withFreshIdentifiersOnCollision,
+} from '../tokens/token-request';
 import type { TokenVault } from '../tokens/token-vault';
 
 export class RequestTokenCancellationAction {
@@ -51,6 +55,12 @@ export class RequestTokenCancellationAction {
       transactionCode: TransactionCode.TokenCancel,
       token: vault.open(locked.token),
     });
+
+    if (
+      (await tokens.findByEnrollmentRequest(request.merchantRef, request.merchantSession)) !== null
+    ) {
+      throw new TokenRequestIdentifiersTakenError();
+    }
 
     await tokens.update(locked.id, {
       status: TokenStatus.Cancelling,

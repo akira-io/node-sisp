@@ -53,6 +53,40 @@ describe('token cancellation identifier collisions', () => {
     });
   });
 
+  it('signs again when the generated pair is the enrollment pair of another row', async () => {
+    const instance = await sispWithQueuedIdentifiers();
+    const first = await activeToken(instance, 'customer-1', '111111111');
+    const second = await activeToken(instance, 'customer-2', '222222222');
+    const enrolled = await instance.storage.tokens.findById(first);
+    queuedReferences.push(enrolled?.enrollment_merchant_ref ?? '', 'RFRESH');
+    queuedSessions.push(enrolled?.enrollment_merchant_session ?? '', 'SFRESH');
+
+    const request = await instance.tokens.cancel(second);
+
+    expect(request).toMatchObject({ merchantRef: 'RFRESH', merchantSession: 'SFRESH' });
+    expect(await instance.storage.tokens.findById(second)).toMatchObject({
+      status: TokenStatus.Cancelling,
+      cancellation_merchant_ref: 'RFRESH',
+      cancellation_merchant_session: 'SFRESH',
+    });
+  });
+
+  it('gives up when every generated pair is an enrollment pair', async () => {
+    const instance = await sispWithQueuedIdentifiers();
+    const id = await activeToken(instance, 'customer-1', '111111111');
+    const enrolled = await instance.storage.tokens.findById(id);
+    queuedReferences.push(...Array(3).fill(enrolled?.enrollment_merchant_ref ?? ''));
+    queuedSessions.push(...Array(3).fill(enrolled?.enrollment_merchant_session ?? ''));
+
+    await expect(instance.tokens.cancel(id)).rejects.toBeInstanceOf(
+      UnableToGenerateUniquePaymentIdentifiersError,
+    );
+    expect(await instance.storage.tokens.findById(id)).toMatchObject({
+      status: TokenStatus.Active,
+      cancellation_merchant_ref: null,
+    });
+  });
+
   it('gives up after the configured attempts and leaves the token active', async () => {
     const instance = await sispWithQueuedIdentifiers();
     const first = await activeToken(instance, 'customer-1', '111111111');

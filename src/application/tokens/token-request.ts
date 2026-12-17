@@ -5,6 +5,12 @@ import { isUniqueConstraintError, sleep } from '../../support/database-errors';
 import { type GatewayRequestFields, signGatewayRequest } from '../actions/sign-gateway-request';
 import { type IdentifierGenerationConfig, type ResolvedSispConfig, routeUrl } from '../config';
 
+export class TokenRequestIdentifiersTakenError extends Error {
+  constructor() {
+    super('The generated token request identifiers already belong to another token request.');
+  }
+}
+
 export function signTokenRequest(
   config: ResolvedSispConfig,
   credentials: SispCredentials,
@@ -34,7 +40,10 @@ export async function withFreshIdentifiersOnCollision<T>(
     try {
       return await work();
     } catch (error) {
-      if (!isUniqueConstraintError(error)) {
+      if (
+        !isUniqueConstraintError(error) &&
+        !(error instanceof TokenRequestIdentifiersTakenError)
+      ) {
         throw error;
       }
 
