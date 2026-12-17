@@ -141,6 +141,8 @@ identifierGeneration: {
 
 Token requests need an exact width, not just the limit: for `sisp.tokens.enroll` and `sisp.tokens.cancel`, both generators must return exactly 15 characters with no leading or trailing spaces. The fingerprints of the SISP `A` and `C` responses join `merchantRef` and `merchantSession` with no separator, so with variable widths the pairs `('1', '23')` and `('12', '3')` would be signed as the same string. `enroll` refuses any other width with `InvalidTokenEnrollmentError` and `cancel` with `InvalidTokenCancellationError`, before either signs or stores anything. The built-in generators always return 15 characters.
 
+Custom generators must also produce unique, high-entropy pairs. A token enrollment and a token cancellation are stored under separate uniqueness constraints, so two requests signed at the same moment can still receive the same `merchantRef` and `merchantSession` from a low-entropy generator, such as one based on the current second. SISP answers both with the same pair: an error response (`messageType` `6`) to the cancellation can then be resolved against the unrelated enrollment and fail it, and the token being cancelled stays `cancelling` until `tokens.staleCancellationMinutes` lets `sisp.tokens.cancel` sign it again. The built-in generators combine the time in milliseconds with random characters and do not collide in practice.
+
 ## Extension points
 
 | Key | Description |
