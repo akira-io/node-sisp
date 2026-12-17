@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { UnableToGenerateUniquePaymentIdentifiersError } from '../../src';
 import { createSisp } from '../../src/application/create-sisp';
 import type { Sisp } from '../../src/application/sisp';
+import { TokenStatus } from '../../src/domain/enums/token-status';
 
 let sisp: Sisp | undefined;
 
@@ -27,6 +28,23 @@ async function sispGenerating(references: string[], sessions: string[]): Promise
   });
 
   return sisp;
+}
+
+async function sispWithCancellationPair(references: string[], sessions: string[]): Promise<Sisp> {
+  const instance = await sispGenerating(references, sessions);
+
+  await instance.storage.tokens.create({
+    pos_id: '90051',
+    owner_reference: 'customer-1',
+    minimum_amount_cents: 100,
+    status: TokenStatus.Cancelling,
+    enrollment_merchant_ref: 'RENROLLED',
+    enrollment_merchant_session: 'SENROLLED',
+    cancellation_merchant_ref: 'RCANCELPAIR',
+    cancellation_merchant_session: 'SCANCELPAIR',
+  });
+
+  return instance;
 }
 
 afterEach(async () => {
@@ -57,6 +75,32 @@ describe('token enrollment identifier collisions', () => {
     expect(
       await instance.storage.tokens.findByEnrollmentRequest('RFRESH000000001', 'SFRESH000000001'),
     ).toMatchObject({ owner_reference: 'customer-2' });
+  });
+
+  it('signs again when the pair is the cancellation pair of another row', async () => {
+    const instance = await sispWithCancellationPair(
+      ['RCANCELPAIR', 'RFRESH'],
+      ['SCANCELPAIR', 'SFRESH'],
+    );
+
+    const request = await instance.tokens.enroll({
+      ownerReference: 'customer-2',
+      minimumAmount: 1,
+    });
+
+    expect(request).toMatchObject({ merchantRef: 'RFRESH', merchantSession: 'SFRESH' });
+    expect(await instance.storage.tokens.findByEnrollmentRequest('RFRESH', 'SFRESH')).toMatchObject(
+      { owner_reference: 'customer-2' },
+    );
+  });
+
+  it('gives up when every pair is a cancellation pair', async () => {
+    const instance = await sispWithCancellationPair(['RCANCELPAIR'], ['SCANCELPAIR']);
+
+    await expect(
+      instance.tokens.enroll({ ownerReference: 'customer-2', minimumAmount: 1 }),
+    ).rejects.toBeInstanceOf(UnableToGenerateUniquePaymentIdentifiersError);
+    expect(await instance.storage.tokens.listByOwner('90051', 'customer-2')).toEqual([]);
   });
 
   it('gives up after the configured number of attempts', async () => {

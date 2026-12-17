@@ -9,7 +9,11 @@ import { parseDecimalAmount } from '../../infrastructure/http/validate-payment-i
 import { MERCHANT_IDENTIFIER_MAX_LENGTH } from '../../support/generators';
 import { fromCents, toCents } from '../../support/sisp-amount';
 import type { ResolvedSispConfig, SispGenerators } from '../config';
-import { signTokenRequest, withFreshIdentifiersOnCollision } from '../tokens/token-request';
+import {
+  signTokenRequest,
+  TokenRequestIdentifiersTakenError,
+  withFreshIdentifiersOnCollision,
+} from '../tokens/token-request';
 import type { TokenVault } from '../tokens/token-vault';
 
 export interface TokenEnrollmentInput {
@@ -38,6 +42,15 @@ export class RequestTokenEnrollmentAction {
         transactionCode: TransactionCode.EnrollmentRequest,
         token: '',
       });
+
+      if (
+        (await this.tokens.findByCancellationRequest(
+          request.merchantRef,
+          request.merchantSession,
+        )) !== null
+      ) {
+        throw new TokenRequestIdentifiersTakenError();
+      }
 
       await this.tokens.create({
         pos_id: credentials.posId,
