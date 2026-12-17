@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
   StoredTokenUnavailableError,
+  TokenCredentialsError,
   TokenEncryptionKeyMissingError,
-  TokenEnrollmentCredentialsError,
 } from '../../src';
 import type { Sisp } from '../../src/application/sisp';
 import { TokenStatus } from '../../src/domain/enums/token-status';
@@ -191,7 +191,7 @@ describe('sisp.tokens.cancel', () => {
     const scoped = sisp.forCredentials({ posId: '70001', posAutCode: 'MERCHANT_TWO_CODE' });
 
     await expect(scoped.tokens.cancel(id, 'customer-42')).rejects.toBeInstanceOf(
-      TokenEnrollmentCredentialsError,
+      TokenCredentialsError,
     );
     expect((await sisp.storage.tokens.findById(id))?.status).toBe(TokenStatus.Active);
   });

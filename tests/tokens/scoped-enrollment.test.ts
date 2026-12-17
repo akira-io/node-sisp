@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Sisp } from '../../src';
-import { TokenEnrollmentCredentialsError } from '../../src';
+import { TokenCredentialsError } from '../../src';
 import {
   createTokenSisp,
   TOKEN_POS_AUT_CODE,
@@ -23,7 +23,7 @@ describe('enrolling through forCredentials', () => {
 
     await expect(
       scoped.tokens.enroll({ ownerReference: 'customer-42', minimumAmount: '1.00' }),
-    ).rejects.toBeInstanceOf(TokenEnrollmentCredentialsError);
+    ).rejects.toBeInstanceOf(TokenCredentialsError);
     expect(await scoped.tokens.listByOwner('customer-42')).toEqual([]);
   });
 
@@ -32,7 +32,7 @@ describe('enrolling through forCredentials', () => {
 
     await expect(
       scoped.tokens.enroll({ ownerReference: 'customer-42', minimumAmount: '1.00' }),
-    ).rejects.toBeInstanceOf(TokenEnrollmentCredentialsError);
+    ).rejects.toBeInstanceOf(TokenCredentialsError);
   });
 
   it('enrolls with credentials equal to the defaults', async () => {

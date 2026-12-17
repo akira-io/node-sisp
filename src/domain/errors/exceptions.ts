@@ -31,7 +31,7 @@ export class InvalidTokenCancellationError extends SispError {
   }
 }
 
-export class TokenEnrollmentCredentialsError extends SispError {
+export class TokenCredentialsError extends SispError {
   constructor() {
     super(
       'Token enrollment and cancellation require the default credentials: the token callback verifies with them. Use the default Sisp instance.',

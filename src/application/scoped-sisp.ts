@@ -1,7 +1,7 @@
 import type { StoredCallbackOutcome } from '../core/contracts/callback-verifier';
 import { StaticCredentialsResolver } from '../core/contracts/credentials-resolver';
 import type { SispStorage } from '../core/contracts/storage';
-import { TokenEnrollmentCredentialsError } from '../domain/errors/exceptions';
+import { TokenCredentialsError } from '../domain/errors/exceptions';
 import type { CallbackPayload } from '../domain/value-objects/callback-payload';
 import type { PaymentRequest } from '../domain/value-objects/payment-request';
 import type { PaymentRequestData } from '../domain/value-objects/payment-request-data';
@@ -43,7 +43,7 @@ export class ScopedSisp {
           credentials.posId !== defaults.posId ||
           credentials.posAutCode !== defaults.posAutCode
         ) {
-          throw new TokenEnrollmentCredentialsError();
+          throw new TokenCredentialsError();
         }
       },
     );
