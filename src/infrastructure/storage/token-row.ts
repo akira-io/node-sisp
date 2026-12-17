@@ -1,6 +1,7 @@
 import type { TokenStatus } from '../../domain/enums/token-status';
 import type { TokenRecord } from '../../domain/records';
 import type { NewTokenRecord, TokenChanges } from '../../domain/storage-types';
+import { looksLikeEnvelope } from './knex/encryption';
 
 type TokenRow = Record<string, unknown>;
 
@@ -35,6 +36,8 @@ export function tokenInsertValues(input: NewTokenRecord, timestamp: string): Tok
     values[column] = input[column as keyof NewTokenRecord] ?? null;
   }
 
+  assertSealedToken(values.token);
+
   return { ...values, created_at: timestamp, updated_at: timestamp };
 }
 
@@ -47,7 +50,19 @@ export function tokenUpdateValues(changes: TokenChanges, timestamp: string): Tok
     }
   }
 
+  assertSealedToken(values.token);
+
   return { ...values, updated_at: changes.updated_at ?? timestamp };
+}
+
+function assertSealedToken(token: unknown): void {
+  if (token === null || token === undefined) {
+    return;
+  }
+
+  if (typeof token !== 'string' || !looksLikeEnvelope(token)) {
+    throw new Error('The tokens repository only stores a sealed vinti4 token.');
+  }
 }
 
 export function tokenRecordFromRow(row: TokenRow): TokenRecord {

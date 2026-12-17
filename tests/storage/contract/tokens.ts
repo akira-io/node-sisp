@@ -76,6 +76,36 @@ export function runTokensContract(getSubject: GetContractSubject): void {
       await expect(storage.tokens.create(newToken('TWICE'))).rejects.toThrow();
     });
 
+    it('refuses a second cancellation with the same ref and session', async () => {
+      const { storage } = getSubject();
+      const cancellation = {
+        status: TokenStatus.Cancelling,
+        cancellation_merchant_ref: 'R-CANCEL-DUP',
+        cancellation_merchant_session: 'S-CANCEL-DUP',
+      };
+      const first = await activated(storage, 'CANCEL-1');
+      const second = await activated(storage, 'CANCEL-2', '223456789');
+
+      await storage.tokens.update(first.id, cancellation);
+
+      await expect(storage.tokens.update(second.id, cancellation)).rejects.toThrow();
+      expect((await storage.tokens.findById(second.id))?.cancellation_merchant_ref).toBeNull();
+    });
+
+    it('refuses to store a token that is not sealed', async () => {
+      const { storage } = getSubject();
+      const created = await storage.tokens.create(newToken('PLAIN-1'));
+
+      await expect(
+        storage.tokens.create(newToken('PLAIN-2', { token: CONTRACT_TOKEN })),
+      ).rejects.toThrow(/sealed/);
+      await expect(storage.tokens.update(created.id, { token: CONTRACT_TOKEN })).rejects.toThrow(
+        /sealed/,
+      );
+      expect(await storage.tokens.findByEnrollmentRequest('R-PLAIN-2', 'S-PLAIN-2')).toBeNull();
+      expect((await storage.tokens.findById(created.id))?.token).toBeNull();
+    });
+
     it('lists the tokens of one owner on one terminal in creation order', async () => {
       const { storage } = getSubject();
       const first = await storage.tokens.create(newToken('LIST-1', { owner_reference: 'alice' }));
