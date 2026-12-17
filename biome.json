@@ -69,7 +69,7 @@
       }
     },
     {
-      "includes": ["src/**/*.generated.ts"],
+      "includes": ["**/*.generated.ts"],
       "formatter": {
         "enabled": false
       },

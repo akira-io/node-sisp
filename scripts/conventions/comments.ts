@@ -1,10 +1,11 @@
 import { extname } from 'node:path';
 import ts from 'typescript';
 import type { Finding } from './finding.ts';
+import { isGeneratedPath } from './generated.ts';
 
 const CHECKED_DIRECTORIES = ['src/', 'tests/', 'scripts/'];
 const CHECKED_EXTENSION = /\.(?:[cm]?[jt]s|[jt]sx)$/;
-const EXCLUDED_PATHS = [/\.generated\.[cm]?[jt]sx?$/, /(?:^|\/)(?:dist|node_modules)\//];
+const BUILD_OUTPUT = /(?:^|\/)(?:dist|node_modules)\//;
 const ALLOWED_COMMENT = /^\/[/*]\s*(?:TODO:|FIXME:|biome-ignore\b|@ts-expect-error\b|@ts-ignore\b)/;
 
 const SCRIPT_KINDS: Record<string, ts.ScriptKind> = {
@@ -19,7 +20,8 @@ export function isCommentCheckedPath(path: string): boolean {
   return (
     CHECKED_DIRECTORIES.some((directory) => path.startsWith(directory)) &&
     CHECKED_EXTENSION.test(path) &&
-    !EXCLUDED_PATHS.some((pattern) => pattern.test(path))
+    !isGeneratedPath(path) &&
+    !BUILD_OUTPUT.test(path)
   );
 }
 

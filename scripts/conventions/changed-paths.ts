@@ -1,10 +1,9 @@
 import type { Finding } from './finding.ts';
-
-const GENERATED_SOURCE = /\.generated\.[cm]?[jt]sx?$/;
+import { isGeneratedPath } from './generated.ts';
 
 export function findUntestedSourceChanges(changedPaths: readonly string[]): Finding[] {
   const changesSource = changedPaths.some(
-    (path) => path.startsWith('src/') && !GENERATED_SOURCE.test(path),
+    (path) => path.startsWith('src/') && !isGeneratedPath(path),
   );
   const changesTests = changedPaths.some((path) => path.startsWith('tests/'));
 
