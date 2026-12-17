@@ -118,6 +118,11 @@ describe('TokenVault', () => {
     expect(() => vault.open(sealed)).toThrow(TokenEncryptionKeyMissingError);
     expect(() => vault.hash(TOKEN)).toThrow(TokenEncryptionKeyMissingError);
     expect(() => vault.lookupHashes(TOKEN)).toThrow(TokenEncryptionKeyMissingError);
+    expect(() => vault.assertCurrentKey()).toThrow(TokenEncryptionKeyMissingError);
+  });
+
+  it('accepts a vault that holds a current appKey', () => {
+    expect(() => new TokenVault({ current: APP_KEY }).assertCurrentKey()).not.toThrow();
   });
 
   it('reports the missing key as a SISP error', () => {

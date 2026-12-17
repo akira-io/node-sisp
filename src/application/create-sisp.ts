@@ -139,6 +139,7 @@ export async function createSisp(config: SispConfig): Promise<Sisp> {
     services.reconcileTransaction,
     urlSigner,
     statefulVerifier,
+    services.tokens,
   );
 }
 

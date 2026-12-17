@@ -14,11 +14,13 @@ import type { ResolvedSispConfig } from './config';
 import type { SispEventEmitter } from './events';
 import type { SandboxErrorOverrides, SandboxStatus } from './sandbox';
 import type { SispModels } from './sisp';
+import type { SispTokens } from './tokens/sisp-tokens';
 import { StatefulCallbackVerifier } from './verifiers/stateful-callback-verifier';
 import { type CredentialScopedServices, wireCredentialScopedServices } from './wiring';
 
 export class ScopedSisp {
   private readonly services: CredentialScopedServices;
+  readonly tokens: SispTokens;
 
   constructor(
     storage: SispStorage,
@@ -34,6 +36,7 @@ export class ScopedSisp {
       models,
       new StaticCredentialsResolver(credentials),
     );
+    this.tokens = this.services.tokens;
   }
 
   payment(): PaymentBuilder {

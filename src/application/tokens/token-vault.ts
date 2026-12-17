@@ -63,7 +63,7 @@ export class TokenVault {
     return [...new Set(this.lookupKeys.map((key) => lookupHash(key, digits)))];
   }
 
-  private assertCurrentKey(): void {
+  assertCurrentKey(): void {
     if (!this.hasCurrentKey) {
       throw new TokenEncryptionKeyMissingError();
     }

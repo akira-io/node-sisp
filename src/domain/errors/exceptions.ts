@@ -1,5 +1,6 @@
 import { UNSUPPORTED_TOKEN_LIFECYCLE_PAYMENT_MESSAGE } from '../enums/transaction-code';
 import { SERVICE_REFERENCE_LENGTHS } from '../service-payment-reference';
+import { TOKEN_OWNER_REFERENCE_MAX_LENGTH } from '../value-objects/token-summary';
 
 export class SispError extends Error {}
 
@@ -20,6 +21,14 @@ export class UnsupportedTokenLifecyclePaymentError extends TransactionStateError
 export class TokenEncryptionKeyMissingError extends SispError {
   constructor() {
     super('Storing vinti4 tokens requires an appKey in the configuration.');
+  }
+}
+
+export class InvalidTokenEnrollmentError extends SispError {
+  constructor(readonly invalidFields: readonly string[]) {
+    super(
+      `Token enrollment requires an ownerReference of 1 to ${TOKEN_OWNER_REFERENCE_MAX_LENGTH} characters and a minimumAmount of at least 0.01. Invalid fields: ${invalidFields.join(', ')}.`,
+    );
   }
 }
 

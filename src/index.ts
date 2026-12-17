@@ -1,4 +1,5 @@
 export { mapTransactionStatus } from './application/actions/map-transaction-status';
+export type { TokenEnrollmentInput } from './application/actions/request-token-enrollment';
 export type {
   RotateEncryptionKeyFailure,
   RotateEncryptionKeyOptions,
@@ -65,6 +66,7 @@ export type {
 } from './application/stateless-config';
 export { resolveStatelessConfig } from './application/stateless-config';
 export { StatelessSisp } from './application/stateless-sisp';
+export { SispTokens } from './application/tokens/sisp-tokens';
 export type {
   CallbackOutcome,
   CallbackVerifier,
@@ -126,6 +128,7 @@ export {
   DuplicatePaymentIdentifierError,
   IdempotencyKeyReusedError,
   InvalidServicePaymentReferenceError,
+  InvalidTokenEnrollmentError,
   MissingThreeDSecureDataError,
   PaymentIntentAlreadyProcessingError,
   PaymentRetryLimitExceededError,
@@ -187,6 +190,7 @@ export {
   paymentRequestDataFrom,
 } from './domain/value-objects/payment-request-data';
 export { type SispCredentials, sispCredentials } from './domain/value-objects/sisp-credentials';
+export type { TokenSummary } from './domain/value-objects/token-summary';
 export type { TransactionItemData } from './domain/value-objects/transaction-item-data';
 export { SispManager } from './infrastructure/drivers/sisp-manager';
 export {

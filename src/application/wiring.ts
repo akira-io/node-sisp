@@ -5,6 +5,7 @@ import { createSispManager, type SispManager } from '../infrastructure/drivers/s
 import { BuildRequestPayloadAction } from './actions/build-request-payload';
 import { FailTransactionAction } from './actions/fail-transaction';
 import { ReconcileTransactionStatusAction } from './actions/reconcile-transaction-status';
+import { RequestTokenEnrollmentAction } from './actions/request-token-enrollment';
 import { UpdateInvoiceStatusAction } from './actions/update-invoice-status';
 import type { ResolvedSispConfig } from './config';
 import type { SispEventEmitter } from './events';
@@ -17,6 +18,8 @@ import { SettleTotalReversal } from './pipelines/callback/pipes/settle-total-rev
 import { ValidateFingerprint } from './pipelines/callback/pipes/validate-fingerprint';
 import { BuildSandboxPayloadAction } from './sandbox';
 import type { SispModels } from './sisp';
+import { SispTokens } from './tokens/sisp-tokens';
+import { TokenVault } from './tokens/token-vault';
 
 export interface CredentialScopedServices {
   manager: SispManager;
@@ -25,6 +28,7 @@ export interface CredentialScopedServices {
   callbackPipeline: HandleCallbackPipeline;
   updateInvoiceStatus: UpdateInvoiceStatusAction;
   reconcileTransaction: ReconcileTransactionStatusAction;
+  tokens: SispTokens;
 }
 
 export function wireCredentialScopedServices(
@@ -52,6 +56,12 @@ export function wireCredentialScopedServices(
   );
 
   const reconcileTransaction = new ReconcileTransactionStatusAction(manager, storage, events);
+  const tokenVault = new TokenVault({ current: config.appKey, previous: config.previousAppKeys });
+  const tokens = new SispTokens(
+    new RequestTokenEnrollmentAction(config, credentialsResolver, storage.tokens, tokenVault),
+    storage.tokens,
+    credentialsResolver,
+  );
 
   return {
     manager,
@@ -60,6 +70,7 @@ export function wireCredentialScopedServices(
     callbackPipeline,
     updateInvoiceStatus,
     reconcileTransaction,
+    tokens,
   };
 }
 

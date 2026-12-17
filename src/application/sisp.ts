@@ -34,6 +34,7 @@ import { resolveBatch, resolveRetentionDays } from './options';
 import type { BuildSandboxPayloadAction } from './sandbox';
 import { ScopedSisp } from './scoped-sisp';
 import { StatelessSisp } from './stateless-sisp';
+import type { SispTokens } from './tokens/sisp-tokens';
 
 const CANCEL_URL_TTL_MINUTES = 30;
 
@@ -91,6 +92,7 @@ export class Sisp extends StatelessSisp {
     private readonly reconcileTransaction: ReconcileTransactionStatusAction,
     private readonly urlSigner: UrlSigner,
     statefulVerifier: CallbackVerifier<StoredCallbackOutcome>,
+    readonly tokens: SispTokens,
   ) {
     super(
       config,
