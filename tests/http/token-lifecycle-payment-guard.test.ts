@@ -6,7 +6,9 @@ import {
   TransactionStateError,
   UnsupportedTokenLifecyclePaymentError,
 } from '../../src/domain/errors/exceptions';
+import { resolvePaymentValidation } from '../../src/domain/policies/payment-validation';
 import { guardErrorResult } from '../../src/infrastructure/http/guard-error-result';
+import { validatePaymentInput } from '../../src/infrastructure/http/validate-payment-input';
 
 const retry = new CanRetryPaymentAction(
   resolveConfig({
@@ -25,7 +27,22 @@ const failed = {
   customer_address: null,
 };
 
+const validBody = {
+  amount: 1500,
+  items: [{ product_name: 'Plano Pro', quantity: 2, unit_price: 750, total_price: 1500 }],
+};
+
 describe('token lifecycle payment guard', () => {
+  it.each(['5', '7'])('rejects unsupported token lifecycle operation %s', (code) => {
+    const opts = resolvePaymentValidation({ allowClientTransactionCode: true }, '132');
+    const message = ['Token enrollment and cancellation are not supported by payment requests.'];
+    expect(validatePaymentInput(validBody, opts, code).errors.transactionCode).toEqual(message);
+    expect(
+      validatePaymentInput({ ...validBody, transactionCode: Number(code) }, opts).errors
+        .transactionCode,
+    ).toEqual(message);
+  });
+
   it.each(['5', '7'])('rejects retry eligibility for unsupported operation %s', (code) => {
     expect(retry.handle({ ...failed, transaction_code: code })).toBe(false);
   });

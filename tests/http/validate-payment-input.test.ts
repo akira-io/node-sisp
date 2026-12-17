@@ -131,16 +131,6 @@ describe('validatePaymentInput', () => {
     expect(result.valid).toBe(true);
   });
 
-  it.each(['5', '7'])('rejects unsupported token lifecycle operation %s', (code) => {
-    const opts = resolvePaymentValidation({ allowClientTransactionCode: true }, '132');
-    const message = ['Token enrollment and cancellation are not supported by payment requests.'];
-    expect(validatePaymentInput(validBody, opts, code).errors.transactionCode).toEqual(message);
-    expect(
-      validatePaymentInput({ ...validBody, transactionCode: Number(code) }, opts).errors
-        .transactionCode,
-    ).toEqual(message);
-  });
-
   it('rejects half-cent item values before total comparison', () => {
     const result = validatePaymentInput({
       amount: '1.00',
