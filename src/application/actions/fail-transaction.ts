@@ -1,5 +1,9 @@
 import type { SispStorage } from '../../core/contracts/storage';
-import { TransactionStatus } from '../../domain/enums/transaction-status';
+import {
+  isSettledTransactionStatus,
+  TransactionStatus,
+} from '../../domain/enums/transaction-status';
+import { TransactionNotFoundError } from '../../domain/errors/exceptions';
 import type { CallbackPayload } from '../../domain/value-objects/callback-payload';
 import { runWithLogSource } from '../../infrastructure/storage/knex/log-context';
 import {
@@ -26,6 +30,18 @@ export class FailTransactionAction {
     attempt: TransactionAttemptRecord | null = null,
   ): Promise<FailedTransactionResult> {
     return this.storage.transaction(async (tx) => {
+      const locked = await tx.transactions.findByIdForUpdate(transaction.id);
+
+      if (locked === null) {
+        throw new TransactionNotFoundError(`Transaction ${transaction.id} not found.`);
+      }
+
+      if (isSettledTransactionStatus(locked.status)) {
+        return { transaction: locked, propagated: false };
+      }
+
+      transaction = locked;
+
       if (attempt !== null) {
         const updatedAttempt = await tx.transactionAttempts.update(
           attempt.id,
