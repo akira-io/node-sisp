@@ -3,7 +3,11 @@ import { UnableToGenerateUniquePaymentIdentifiersError } from '../../src';
 import type { Sisp } from '../../src/application/sisp';
 import { TokenStatus } from '../../src/domain/enums/token-status';
 import { activeToken } from '../helpers/token-cancellation-callback';
-import { createTokenSisp } from '../helpers/token-enrollment-callback';
+import {
+  createTokenSisp,
+  signedErrorBody,
+  tokenCallbackRequest,
+} from '../helpers/token-enrollment-callback';
 
 let sisp: Sisp | undefined;
 const queuedReferences: string[] = [];
@@ -112,6 +116,31 @@ describe('token cancellation identifier collisions', () => {
     expect(await instance.storage.tokens.findById(second)).toMatchObject({
       status: TokenStatus.Active,
       cancellation_merchant_ref: null,
+    });
+  });
+
+  it('signs again when the generated pair is the previous cancellation pair of the same token', async () => {
+    const instance = await sispWithQueuedIdentifiers();
+    const id = await activeToken(instance, 'customer-1', '111111111');
+    const previous = { merchantRef: 'RPREVIOUS000001', merchantSession: 'SPREVIOUS000001' };
+    queuedReferences.push(previous.merchantRef);
+    queuedSessions.push(previous.merchantSession);
+    await instance.tokens.cancel(id, 'customer-1');
+    await instance.handlers.handleTokenCallback(tokenCallbackRequest(signedErrorBody(previous)));
+    queuedReferences.push(previous.merchantRef, 'RFRESH000000001');
+    queuedSessions.push(previous.merchantSession, 'SFRESH000000001');
+
+    const request = await instance.tokens.cancel(id, 'customer-1');
+    await instance.handlers.handleTokenCallback(tokenCallbackRequest(signedErrorBody(previous)));
+
+    expect(request).toMatchObject({
+      merchantRef: 'RFRESH000000001',
+      merchantSession: 'SFRESH000000001',
+    });
+    expect(await instance.storage.tokens.findById(id)).toMatchObject({
+      status: TokenStatus.Cancelling,
+      cancellation_merchant_ref: 'RFRESH000000001',
+      cancellation_merchant_session: 'SFRESH000000001',
     });
   });
 });

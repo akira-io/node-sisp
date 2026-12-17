@@ -29,6 +29,16 @@ function ownerReferenceOf(target: CancellationTarget): string | null {
   return trimmed === '' ? null : trimmed;
 }
 
+function isPreviousCancellationPair(
+  locked: TokenRecord,
+  identifiers: { merchantRef: string; merchantSession: string },
+): boolean {
+  return (
+    locked.cancellation_merchant_ref === identifiers.merchantRef &&
+    locked.cancellation_merchant_session === identifiers.merchantSession
+  );
+}
+
 export class RequestTokenCancellationAction {
   constructor(
     private readonly config: ResolvedSispConfig,
@@ -69,21 +79,27 @@ export class RequestTokenCancellationAction {
       throw new StoredTokenUnavailableError(target.tokenId);
     }
 
+    const identifiers = fixedWidthIdentifiers(
+      this.config.generators,
+      (invalidFields) => new InvalidTokenCancellationError(invalidFields),
+    );
+
+    if (
+      isPreviousCancellationPair(locked, identifiers) ||
+      (await tokens.findByEnrollmentRequest(
+        identifiers.merchantRef,
+        identifiers.merchantSession,
+      )) !== null
+    ) {
+      throw new TokenRequestIdentifiersTakenError();
+    }
+
     const request = signTokenRequest(this.config, credentials, {
-      ...fixedWidthIdentifiers(
-        this.config.generators,
-        (invalidFields) => new InvalidTokenCancellationError(invalidFields),
-      ),
+      ...identifiers,
       amount: 0,
       transactionCode: TransactionCode.TokenCancel,
       token: vault.open(locked.token),
     });
-
-    if (
-      (await tokens.findByEnrollmentRequest(request.merchantRef, request.merchantSession)) !== null
-    ) {
-      throw new TokenRequestIdentifiersTakenError();
-    }
 
     await tokens.update(locked.id, {
       status: TokenStatus.Cancelling,
