@@ -24,15 +24,14 @@ describe('generators', () => {
     expect(session.length).toBe(MERCHANT_IDENTIFIER_MAX_LENGTH);
   });
 
-  it('never exceeds the limit for far-future dates', () => {
-    const farFuture = new Date(2058, 11, 31, 23, 59, 59);
-
-    expect(generateMerchantReference(farFuture).length).toBeLessThanOrEqual(
-      MERCHANT_IDENTIFIER_MAX_LENGTH,
-    );
-    expect(generateMerchantSession(farFuture).length).toBeLessThanOrEqual(
-      MERCHANT_IDENTIFIER_MAX_LENGTH,
-    );
+  it.each([
+    new Date(2001, 0, 1, 0, 0, 0),
+    new Date(2058, 11, 31, 23, 59, 59),
+    new Date(2059, 6, 1, 0, 0, 0),
+    new Date(2500, 0, 1, 0, 0, 0),
+  ])('keeps identifiers at exactly the 15-character width on %s', (date) => {
+    expect(generateMerchantReference(date)).toHaveLength(MERCHANT_IDENTIFIER_MAX_LENGTH);
+    expect(generateMerchantSession(date)).toHaveLength(MERCHANT_IDENTIFIER_MAX_LENGTH);
   });
 
   it('adds entropy for identifiers generated in the same second', () => {

@@ -1,3 +1,4 @@
+import { MERCHANT_IDENTIFIER_MAX_LENGTH } from '../../support/generators';
 import { UNSUPPORTED_TOKEN_LIFECYCLE_PAYMENT_MESSAGE } from '../enums/transaction-code';
 import { SERVICE_REFERENCE_LENGTHS } from '../service-payment-reference';
 import { TOKEN_OWNER_REFERENCE_MAX_LENGTH } from '../value-objects/token-summary';
@@ -35,7 +36,7 @@ export class TokenEnrollmentCredentialsError extends SispError {
 export class InvalidTokenEnrollmentError extends SispError {
   constructor(readonly invalidFields: readonly string[]) {
     super(
-      `Token enrollment requires an ownerReference of 1 to ${TOKEN_OWNER_REFERENCE_MAX_LENGTH} characters and a minimumAmount between 0.01 and the configured maximum payment amount. Invalid fields: ${invalidFields.join(', ')}.`,
+      `Token enrollment requires an ownerReference of 1 to ${TOKEN_OWNER_REFERENCE_MAX_LENGTH} characters, a minimumAmount between 0.01 and the configured maximum payment amount, and a generated merchantRef and merchantSession of exactly ${MERCHANT_IDENTIFIER_MAX_LENGTH} characters each. Invalid fields: ${invalidFields.join(', ')}.`,
     );
   }
 }

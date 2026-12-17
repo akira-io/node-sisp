@@ -37,8 +37,8 @@ afterEach(async () => {
 describe('token enrollment identifier collisions', () => {
   it('generates new identifiers and signs again when the pair is already taken', async () => {
     const instance = await sispGenerating(
-      ['RTAKEN', 'RTAKEN', 'RFRESH'],
-      ['STAKEN', 'STAKEN', 'SFRESH'],
+      ['RTAKEN000000001', 'RTAKEN000000001', 'RFRESH000000001'],
+      ['STAKEN000000001', 'STAKEN000000001', 'SFRESH000000001'],
     );
     await instance.tokens.enroll({ ownerReference: 'customer-1', minimumAmount: 1 });
 
@@ -48,19 +48,19 @@ describe('token enrollment identifier collisions', () => {
     });
     const [row] = await instance.storage.tokens.listByOwner('90051', 'customer-2');
 
-    expect(request.merchantRef).toBe('RFRESH');
-    expect(request.merchantSession).toBe('SFRESH');
+    expect(request.merchantRef).toBe('RFRESH000000001');
+    expect(request.merchantSession).toBe('SFRESH000000001');
     expect(row).toMatchObject({
-      enrollment_merchant_ref: 'RFRESH',
-      enrollment_merchant_session: 'SFRESH',
+      enrollment_merchant_ref: 'RFRESH000000001',
+      enrollment_merchant_session: 'SFRESH000000001',
     });
-    expect(await instance.storage.tokens.findByEnrollmentRequest('RFRESH', 'SFRESH')).toMatchObject(
-      { owner_reference: 'customer-2' },
-    );
+    expect(
+      await instance.storage.tokens.findByEnrollmentRequest('RFRESH000000001', 'SFRESH000000001'),
+    ).toMatchObject({ owner_reference: 'customer-2' });
   });
 
   it('gives up after the configured number of attempts', async () => {
-    const instance = await sispGenerating(['RTAKEN'], ['STAKEN']);
+    const instance = await sispGenerating(['RTAKEN000000001'], ['STAKEN000000001']);
     await instance.tokens.enroll({ ownerReference: 'customer-1', minimumAmount: 1 });
 
     const enrolling = instance.tokens.enroll({ ownerReference: 'customer-2', minimumAmount: 1 });

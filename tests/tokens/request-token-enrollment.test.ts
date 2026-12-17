@@ -22,8 +22,8 @@ async function sispWith(overrides: Partial<SispConfig> = {}): Promise<Sisp> {
     baseUrl: 'https://shop.test',
     database: { client: 'better-sqlite3', connection: { filename: ':memory:' } },
     generators: {
-      merchantReference: () => 'RTOKEN0000001',
-      merchantSession: () => 'STOKEN0000001',
+      merchantReference: () => 'RTOKEN000000001',
+      merchantSession: () => 'STOKEN000000001',
       timeStamp: () => '2026-12-17 10:00:00',
     },
     ...overrides,
@@ -66,8 +66,8 @@ describe('sisp.tokens.enroll', () => {
       generatePaymentFingerprint(computeToken('TEST_POS_AUT_CODE'), {
         amount: 1,
         timeStamp: '2026-12-17 10:00:00',
-        merchantRef: 'RTOKEN0000001',
-        merchantSession: 'STOKEN0000001',
+        merchantRef: 'RTOKEN000000001',
+        merchantSession: 'STOKEN000000001',
         posID: '90051',
         currency: '132',
         transactionCode: '5',
@@ -110,8 +110,8 @@ describe('sisp.tokens.enroll', () => {
       owner_reference: 'customer-42',
       minimum_amount_cents: 15050,
       status: TokenStatus.Pending,
-      enrollment_merchant_ref: 'RTOKEN0000001',
-      enrollment_merchant_session: 'STOKEN0000001',
+      enrollment_merchant_ref: 'RTOKEN000000001',
+      enrollment_merchant_session: 'STOKEN000000001',
       token: null,
       token_hash: null,
     });

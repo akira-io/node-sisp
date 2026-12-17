@@ -11,8 +11,9 @@ import type { SispCredentials } from '../../domain/value-objects/sisp-credential
 import { TOKEN_OWNER_REFERENCE_MAX_LENGTH } from '../../domain/value-objects/token-summary';
 import { parseDecimalAmount } from '../../infrastructure/http/validate-payment-input';
 import { isUniqueConstraintError, sleep } from '../../support/database-errors';
+import { MERCHANT_IDENTIFIER_MAX_LENGTH } from '../../support/generators';
 import { fromCents, toCents } from '../../support/sisp-amount';
-import { type ResolvedSispConfig, routeUrl } from '../config';
+import { type ResolvedSispConfig, routeUrl, type SispGenerators } from '../config';
 import type { TokenVault } from '../tokens/token-vault';
 import { signGatewayRequest } from './sign-gateway-request';
 
@@ -67,6 +68,7 @@ export class RequestTokenEnrollmentAction {
 
   private signedRequest(credentials: SispCredentials, minimumAmountCents: number): PaymentRequest {
     return signGatewayRequest(this.config, credentials, {
+      ...fixedWidthIdentifiers(this.config.generators),
       amount: fromCents(minimumAmountCents),
       currency: credentials.currency,
       transactionCode: TransactionCode.EnrollmentRequest,
@@ -97,6 +99,32 @@ function validatedEnrollment(input: TokenEnrollmentInput, maxAmount: number): Va
   }
 
   return { ownerReference, minimumAmountCents };
+}
+
+function fixedWidthIdentifiers(generators: SispGenerators): {
+  merchantRef: string;
+  merchantSession: string;
+} {
+  const merchantRef = generators.merchantReference();
+  const merchantSession = generators.merchantSession();
+  const invalidFields = [
+    ...(isFixedWidth(merchantRef) ? [] : ['merchantRef']),
+    ...(isFixedWidth(merchantSession) ? [] : ['merchantSession']),
+  ];
+
+  if (invalidFields.length > 0) {
+    throw new InvalidTokenEnrollmentError(invalidFields);
+  }
+
+  return { merchantRef, merchantSession };
+}
+
+function isFixedWidth(identifier: unknown): boolean {
+  return (
+    typeof identifier === 'string' &&
+    identifier.length === MERCHANT_IDENTIFIER_MAX_LENGTH &&
+    identifier.trim() === identifier
+  );
 }
 
 function validOwnerReference(ownerReference: unknown): string | null {
