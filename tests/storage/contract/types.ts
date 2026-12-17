@@ -1,5 +1,6 @@
 import type { SispStorage } from '../../../src/core/contracts/storage';
 import type { PayloadCipherKeys } from '../../../src/infrastructure/storage/knex/encryption';
+import type { RowLockOutcome } from './lock-window';
 
 export const CONTRACT_APP_KEY = 'app-key';
 
@@ -11,11 +12,6 @@ export type StoredJsonType =
   | 'boolean'
   | 'json-null'
   | 'sql-null';
-
-export interface RowLockOutcome<T> {
-  settledWhileLocked: boolean;
-  result: T;
-}
 
 export interface ContractSubject {
   storage: SispStorage;
