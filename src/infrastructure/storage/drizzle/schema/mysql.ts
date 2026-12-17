@@ -14,9 +14,9 @@ import {
   varchar,
 } from 'drizzle-orm/mysql-core';
 import type { SispTables } from '../../../../application/config';
+import { MYSQL_IDENTIFIER_LIMIT } from '../../index-naming';
 import type { ColumnReference, DialectSchemaBuilder } from './define';
 import { defineSispSchema } from './define';
-import { MYSQL_IDENTIFIER_LIMIT } from './naming';
 import type { ColumnSpec } from './spec';
 import { DEFAULT_STRING_LENGTH } from './spec';
 import type { SispDrizzleSchema } from './types';

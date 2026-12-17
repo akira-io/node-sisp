@@ -3,8 +3,8 @@ import { resolve } from 'node:path';
 import type { Knex } from 'knex';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { DEFAULT_TABLES } from '../../../src/application/config';
-import { MYSQL_IDENTIFIER_LIMIT } from '../../../src/infrastructure/storage/drizzle/schema/naming';
 import { SISP_TABLE_SPECS } from '../../../src/infrastructure/storage/drizzle/schema/spec';
+import { MYSQL_IDENTIFIER_LIMIT } from '../../../src/infrastructure/storage/index-naming';
 import { runMigrations } from '../../../src/infrastructure/storage/knex/auto-migrate';
 import { createKnexInstance } from '../../../src/infrastructure/storage/knex/create-knex';
 import {

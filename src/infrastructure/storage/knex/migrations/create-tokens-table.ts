@@ -1,6 +1,6 @@
 import type { Knex } from 'knex';
 import type { SispTables } from '../../../../application/config';
-import { MYSQL_IDENTIFIER_LIMIT, uniqueName } from '../../drizzle/schema/naming';
+import { MYSQL_IDENTIFIER_LIMIT, uniqueName } from '../../index-naming';
 
 const UNIQUES = [
   ['pos_id', 'token_hash'],
