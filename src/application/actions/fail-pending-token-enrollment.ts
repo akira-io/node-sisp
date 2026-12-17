@@ -2,18 +2,9 @@ import type { CredentialsResolver } from '../../core/contracts/credentials-resol
 import type { SispStorage } from '../../core/contracts/storage';
 import { TokenStatus } from '../../domain/enums/token-status';
 import type { TokenRecord } from '../../domain/records';
-import type { TokenChanges } from '../../domain/storage-types';
 import { tokenSummaryFrom } from '../../domain/value-objects/token-summary';
 import type { SispEventEmitter } from '../events';
-
-export function failedTokenChanges(enrollmentMessageId: string | null): TokenChanges {
-  return {
-    status: TokenStatus.Failed,
-    token: null,
-    token_hash: null,
-    ...(enrollmentMessageId === null ? {} : { enrollment_message_id: enrollmentMessageId }),
-  };
-}
+import { failedTokenChanges } from '../tokens/failed-token-changes';
 
 export class FailPendingTokenEnrollmentAction {
   constructor(

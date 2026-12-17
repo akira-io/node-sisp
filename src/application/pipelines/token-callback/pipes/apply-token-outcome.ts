@@ -10,7 +10,7 @@ import type { TokenEnrollmentResponse } from '../../../../domain/value-objects/t
 import { nowIso } from '../../../../infrastructure/storage/knex/records';
 import { isUniqueConstraintError } from '../../../../support/database-errors';
 import { toCents } from '../../../../support/sisp-amount';
-import { failedTokenChanges } from '../../../actions/fail-pending-token-enrollment';
+import { failedTokenChanges } from '../../../tokens/failed-token-changes';
 import type { TokenVault } from '../../../tokens/token-vault';
 import type { TokenCallbackContext, TokenOutcome } from '../token-callback-context';
 
