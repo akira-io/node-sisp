@@ -131,6 +131,23 @@ describe('total reversal guards', () => {
     expect(events.completed).not.toHaveBeenCalled();
   });
 
+  it('rejects a reversal whose prepared request names another POS', async () => {
+    sisp = await createSisp(sideEffectConfig(vi.fn()));
+    const prepared = await preparedTotalRefund(sisp);
+    const [entry] = refundEntriesOf(prepared.payload);
+    const request = { ...(entry?.request as object), posID: '99999' };
+    await sisp.models.transactions.update(prepared.id, {
+      payload: { ...(prepared.payload as object), refunds: [{ ...entry, request }] },
+    });
+    const events = listenToSettlement(sisp);
+
+    const outcome = await sisp.handleCallback(totalReversal({}, ['posID']));
+
+    expect(prepared.pos_id).toBeNull();
+    expect(outcome.reason).toBe(CallbackRejectionReasons.DetailsMismatch);
+    expect(events.refunded).not.toHaveBeenCalled();
+  });
+
   it('keeps a refunded payment refunded when an earlier attempt reports success late', async () => {
     sisp = await createSisp(baseConfig());
     const retried = await retryFailedTransaction(sisp);
@@ -154,5 +171,30 @@ describe('total reversal guards', () => {
     expect(stored?.status).toBe('refunded');
     expect(stored?.merchant_session).toBe(current.merchant_session);
     expect(events.completed).not.toHaveBeenCalled();
+  });
+
+  it('stops a re-cut payment callback for a refunded legacy row before the pipeline', async () => {
+    sisp = await createSisp(sideEffectConfig(vi.fn()));
+    const legacy = await sisp.models.transactions.create({
+      merchantRef: reversalRef,
+      merchantSession: reversalSession,
+      amount: 1500,
+      currency: '132',
+      transactionCode: '1',
+    });
+    await sisp.models.transactions.update(legacy.id, {
+      status: 'refunded',
+      transaction_id: 'TID-12345',
+      response_code: '01',
+      message_type: '8',
+    });
+    const recut = signedCallback({ merchantRespCP: '0', merchantRespTid: '1TID-12345' });
+
+    const response = await sisp.handlers.handleCallback(
+      callbackRequest(callbackPayloadToFormFields(recut)),
+    );
+
+    expect(response).toEqual({ type: 'redirect', location: sisp.config.redirectUrl });
+    expect(await sisp.models.transactionAttempts.listByTransaction(legacy.id)).toEqual([]);
   });
 });
