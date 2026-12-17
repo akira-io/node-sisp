@@ -18,10 +18,9 @@ import {
   missingThreeDSecureFields,
   type PaymentRequestData,
 } from '../../domain/value-objects/payment-request-data';
-import { generatePaymentFingerprint } from '../../infrastructure/fingerprints/payment-fingerprint';
-import { computeToken } from '../../infrastructure/fingerprints/token';
 import { type ResolvedSharedConfig, routeUrl } from '../config';
 import { buildPurchaseRequest } from './build-purchase-request';
+import { type GatewayRequestFields, signGatewayRequest } from './sign-gateway-request';
 
 export class BuildRequestPayloadAction {
   constructor(
@@ -35,39 +34,25 @@ export class BuildRequestPayloadAction {
       throw new UnsupportedTokenLifecyclePaymentError();
     }
     const credentials = this.credentialsResolver.resolve();
-
-    const request: Omit<PaymentRequest, 'fingerprint'> = {
-      posID: credentials.posId,
-      merchantRef: data.merchantRef ?? this.config.generators.merchantReference(),
-      merchantSession: data.merchantSession ?? this.config.generators.merchantSession(),
+    const purchaseRequest = this.buildPurchaseRequestIfNeeded(data, credentials.is3DSec);
+    const fields: GatewayRequestFields = {
+      merchantRef: data.merchantRef,
+      merchantSession: data.merchantSession,
       amount: data.amount,
       currency: data.currency ?? credentials.currency,
-      is3DSec: credentials.is3DSec,
-      urlMerchantResponse: credentials.urlMerchantResponse ?? routeUrl(this.config, 'callback'),
-      languageMessages: credentials.languageMessages,
-      timeStamp: data.timeStamp ?? this.config.generators.timeStamp(),
-      fingerprintversion: credentials.fingerprintVersion,
+      timeStamp: data.timeStamp,
       transactionCode,
       token: data.token ?? '',
       entityCode: data.entityCode ?? '',
       referenceNumber: data.referenceNumber ?? '',
       locale: data.locale ?? 'pt_PT',
-      purchaseRequest: this.buildPurchaseRequestIfNeeded(data, credentials.is3DSec),
+      purchaseRequest,
+      urlMerchantResponse: credentials.urlMerchantResponse ?? routeUrl(this.config, 'callback'),
     };
 
-    ensureServicePaymentReference(request);
+    ensureServicePaymentReference(fields);
 
-    const fingerprint = generatePaymentFingerprint(computeToken(credentials.posAutCode), {
-      amount: request.amount,
-      timeStamp: request.timeStamp,
-      merchantRef: request.merchantRef,
-      merchantSession: request.merchantSession,
-      posID: request.posID,
-      currency: request.currency,
-      transactionCode: request.transactionCode,
-    });
-
-    return Object.freeze({ ...request, fingerprint });
+    return signGatewayRequest(this.config, credentials, fields);
   }
 
   private buildPurchaseRequestIfNeeded(data: PaymentRequestData, is3DSec: string): string {
@@ -91,7 +76,7 @@ export class BuildRequestPayloadAction {
 }
 
 function ensureServicePaymentReference(
-  request: Pick<PaymentRequest, 'transactionCode' | 'entityCode' | 'referenceNumber'>,
+  request: Pick<GatewayRequestFields, 'transactionCode' | 'entityCode' | 'referenceNumber'>,
 ): void {
   if (request.transactionCode !== TransactionCode.ServicePayment) {
     return;
