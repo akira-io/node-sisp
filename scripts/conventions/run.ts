@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { findUntestedSourceChanges } from './changed-paths.ts';
 import { findDisallowedComments, isCommentCheckedPath } from './comments.ts';
@@ -15,13 +15,17 @@ export interface ConventionsOptions {
   pullRequestBody?: string;
 }
 
+function isRegularFile(path: string): boolean {
+  return lstatSync(path, { throwIfNoEntry: false })?.isFile() === true;
+}
+
 export function checkTree(root: string): Finding[] {
   return trackedFiles(root)
-    .filter((path) => existsSync(join(root, path)))
+    .filter((path) => isRegularFile(join(root, path)))
     .flatMap((path) => {
       const content = readFileSync(join(root, path));
 
-      if (containsBinaryData(content)) {
+      if (containsBinaryData(content) && !isCommentCheckedPath(path)) {
         return [];
       }
 

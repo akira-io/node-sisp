@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -11,6 +11,10 @@ import {
 
 let repository: string;
 
+const isolatedEnvironment = Object.fromEntries(
+  Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')),
+);
+
 function git(...args: string[]): string {
   return execFileSync(
     'git',
@@ -19,7 +23,7 @@ function git(...args: string[]): string {
       cwd: repository,
       encoding: 'utf8',
       env: {
-        ...process.env,
+        ...isolatedEnvironment,
         GIT_AUTHOR_NAME: 'Contributor',
         GIT_AUTHOR_EMAIL: 'contributor@example.test',
         GIT_COMMITTER_NAME: 'Contributor',
@@ -87,6 +91,17 @@ describe('checkConventions', () => {
       'changed files: src/ changes without any change under tests/',
       'pull request title:1: emoji not allowed',
     ]);
+  });
+
+  it('skips symlinks and still checks code files that contain null bytes', () => {
+    symlinkSync('../docs', join(repository, 'src/docs-link'));
+    commitFiles('test: cover binary-looking sources', {
+      'docs/refunds.md': 'Refunds\n',
+      'src/refund.ts': '// Refunds.\nexport const refund = "\0";\n',
+      'tests/refund.test.ts': "export const covered = 'yes';\n",
+    });
+
+    expect(formatFindings(check())).toBe('src/refund.ts:1: comment not allowed: // Refunds.');
   });
 
   it('ignores merge commits from the base branch', () => {
