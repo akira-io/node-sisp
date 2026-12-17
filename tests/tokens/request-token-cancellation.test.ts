@@ -222,3 +222,17 @@ describe('sisp.tokens.cancel without a current encryption key', () => {
     }
   });
 });
+
+describe('sisp.tokens.cancel of an unknown id without a current encryption key', () => {
+  it('reports the missing key rather than the missing token', async () => {
+    const keyless = await createTokenSisp({ appKey: undefined });
+
+    try {
+      await expect(keyless.tokens.cancel(999, 'customer-42')).rejects.toBeInstanceOf(
+        TokenEncryptionKeyMissingError,
+      );
+    } finally {
+      await keyless.destroy();
+    }
+  });
+});
