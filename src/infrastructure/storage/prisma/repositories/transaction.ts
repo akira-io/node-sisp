@@ -1,5 +1,6 @@
 import type { SispTables } from '../../../../application/config';
 import type { TransactionRepository } from '../../../../core/contracts/storage';
+import { TOKEN_USAGE_STATUSES } from '../../../../domain/enums/transaction-status';
 import type { TransactionRecord } from '../../../../domain/records';
 import type {
   ListTransactionsOptions,
@@ -171,7 +172,7 @@ export function makeTransactionRepository(
 
     async tokenUsage(tokenId: number): Promise<TokenUsage> {
       const usage = await model().aggregate({
-        where: { tokenId: BigInt(tokenId), status: 'completed' },
+        where: { tokenId: BigInt(tokenId), status: { in: [...TOKEN_USAGE_STATUSES] } },
         _count: { _all: true },
         _sum: { amountCents: true },
       });

@@ -17,3 +17,8 @@ export function isTransactionStatus(value: unknown): value is TransactionStatus 
 export function isSettledTransactionStatus(status: TransactionStatus): boolean {
   return status === TransactionStatus.Completed || status === TransactionStatus.Refunded;
 }
+
+export const TOKEN_USAGE_STATUSES: readonly TransactionStatus[] = [
+  TransactionStatus.Completed,
+  TransactionStatus.Refunded,
+];

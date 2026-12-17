@@ -1,5 +1,6 @@
-import { and, eq, lte } from 'drizzle-orm';
+import { and, eq, inArray, lte } from 'drizzle-orm';
 import type { TransactionRepository } from '../../../../core/contracts/storage';
+import { TOKEN_USAGE_STATUSES } from '../../../../domain/enums/transaction-status';
 import type { TransactionRecord } from '../../../../domain/records';
 import type {
   ListTransactionsOptions,
@@ -246,7 +247,10 @@ export function makeTransactionRepository(context: RepositoryContext): Transacti
       const table = rows();
       const usage = await table.countAndSum(
         'amount_cents',
-        and(eq(table.column('token_id'), tokenId), eq(table.column('status'), 'completed')),
+        and(
+          eq(table.column('token_id'), tokenId),
+          inArray(table.column('status'), [...TOKEN_USAGE_STATUSES]),
+        ),
       );
 
       return tokenUsageFromRow(usage);

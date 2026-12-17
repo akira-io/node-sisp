@@ -64,26 +64,30 @@ export function runTransactionTokensContract(getSubject: GetContractSubject): vo
   });
 
   describe('transactions.tokenUsage', () => {
-    it('counts and sums only the completed payments of each token', async () => {
+    it('counts and sums only the completed and refunded payments of each token', async () => {
       const { storage } = getSubject();
 
       await payment(storage, 'A1', 1, 1000, 'completed');
       await payment(storage, 'A2', 1, '250.55', 'completed');
       await payment(storage, 'A3', 1, 400, 'pending');
       await payment(storage, 'A4', 1, 900, 'failed');
+      await payment(storage, 'A5', 1, 120, 'refunded');
+      await payment(storage, 'A6', 1, 80, 'cancelled');
       await payment(storage, 'B1', 2, 700, 'completed');
       await payment(storage, 'B2', 2, 300, 'pending');
       await payment(storage, 'B3', 2, 50, 'failed');
       await payment(storage, 'C1', null, 5000, 'completed');
+      await payment(storage, 'C2', null, 600, 'refunded');
 
-      expect(await storage.transactions.tokenUsage(1)).toEqual({ count: 2, totalCents: 125_055 });
+      expect(await storage.transactions.tokenUsage(1)).toEqual({ count: 3, totalCents: 137_055 });
       expect(await storage.transactions.tokenUsage(2)).toEqual({ count: 1, totalCents: 70_000 });
     });
 
-    it('reports no usage for a token without completed payments', async () => {
+    it('reports no usage for a token without completed or refunded payments', async () => {
       const { storage } = getSubject();
 
       await payment(storage, 'D1', 3, 800, 'pending');
+      await payment(storage, 'D2', 3, 200, 'cancelled');
 
       expect(await storage.transactions.tokenUsage(3)).toEqual({ count: 0, totalCents: 0 });
       expect(await storage.transactions.tokenUsage(404)).toEqual({ count: 0, totalCents: 0 });
