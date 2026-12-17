@@ -10,6 +10,7 @@ import { reencryptBatch } from '../../reencrypt-batch';
 import { knexColumnCodec } from '../column-codecs';
 import type { PayloadCipher } from '../encryption';
 import { lockForUpdate } from '../locking';
+import { knexTableExists } from '../table-exists';
 
 export class Maintenance implements MaintenanceRepository, ReencryptDriver<number> {
   constructor(
@@ -27,7 +28,7 @@ export class Maintenance implements MaintenanceRepository, ReencryptDriver<numbe
   }
 
   async hasTable(spec: ReencryptSpec): Promise<boolean> {
-    return this.db.schema.hasTable(this.tables[spec.table]);
+    return knexTableExists(this.db, this.tables[spec.table]);
   }
 
   async candidateIds(spec: ReencryptSpec): Promise<number[]> {
