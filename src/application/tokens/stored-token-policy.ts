@@ -7,7 +7,7 @@ import {
 import type { TokenRecord } from '../../domain/records';
 import type { TokenUsage } from '../../domain/storage-types';
 
-const CAPE_VERDE_DATE = new Intl.DateTimeFormat('en-CA', {
+const CAPE_VERDE_DATE = new Intl.DateTimeFormat('en-US', {
   timeZone: 'Atlantic/Cape_Verde',
   year: 'numeric',
   month: '2-digit',
@@ -25,7 +25,11 @@ export interface StoredTokenUse {
 export type UsableStoredToken = TokenRecord & { token: string };
 
 export function capeVerdeDate(now: Date = new Date()): string {
-  return CAPE_VERDE_DATE.format(now);
+  const parts = CAPE_VERDE_DATE.formatToParts(now);
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((candidate) => candidate.type === type)?.value ?? '';
+
+  return `${part('year')}-${part('month')}-${part('day')}`;
 }
 
 export function assertStoredTokenUsable(

@@ -170,4 +170,9 @@ describe('capeVerdeDate', () => {
     expect(capeVerdeDate(new Date('2026-12-18T00:30:00Z'))).toBe('2026-12-17');
     expect(capeVerdeDate(new Date('2026-12-18T01:00:00Z'))).toBe('2026-12-18');
   });
+
+  it('pads the month and the day and crosses the year in Cape Verde time', () => {
+    expect(capeVerdeDate(new Date('2026-03-05T12:00:00Z'))).toBe('2026-03-05');
+    expect(capeVerdeDate(new Date('2027-01-01T00:59:59Z'))).toBe('2026-12-31');
+  });
 });
