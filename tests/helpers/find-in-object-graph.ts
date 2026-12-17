@@ -6,7 +6,7 @@ export function findInObjectGraph(
   const visited = new WeakSet<object>();
   let frontier: { value: unknown; path: string }[] = [{ value: root, path: 'root' }];
 
-  for (let depth = 0; depth <= maxDepth && frontier.length > 0; depth++) {
+  for (let depth = 0; depth <= maxDepth + 1 && frontier.length > 0; depth++) {
     const next: { value: unknown; path: string }[] = [];
 
     for (const { value, path } of frontier) {
@@ -61,6 +61,18 @@ function children(value: object, path: string): { value: unknown; path: string }
     }
   }
 
+  found.push(...dataProperties(value, path));
+
+  for (const prototype of ownPrototypes(value)) {
+    found.push(...dataProperties(prototype, `${path}<prototype>`));
+  }
+
+  return found;
+}
+
+function dataProperties(value: object, path: string): { value: unknown; path: string }[] {
+  const found: { value: unknown; path: string }[] = [];
+
   for (const key of Reflect.ownKeys(value)) {
     const descriptor = Object.getOwnPropertyDescriptor(value, key);
 
@@ -70,4 +82,20 @@ function children(value: object, path: string): { value: unknown; path: string }
   }
 
   return found;
+}
+
+const BUILT_IN_PROTOTYPES: readonly object[] = [Object.prototype, Function.prototype];
+
+function ownPrototypes(value: object): object[] {
+  const prototypes: object[] = [];
+
+  for (
+    let prototype = Object.getPrototypeOf(value);
+    prototype !== null && !BUILT_IN_PROTOTYPES.includes(prototype);
+    prototype = Object.getPrototypeOf(prototype)
+  ) {
+    prototypes.push(prototype);
+  }
+
+  return prototypes;
 }
