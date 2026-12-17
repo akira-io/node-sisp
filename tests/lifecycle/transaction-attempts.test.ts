@@ -63,6 +63,8 @@ async function createFailedTransaction(transactionCode = '1') {
     merchantSession: 'S20260612100000',
     amount: 1500,
     transactionCode,
+    entityCode: '10010',
+    referenceNumber: '123456789',
   });
 
   const attempt = await sisp.models.transactionAttempts.createFromTransaction(transaction);
