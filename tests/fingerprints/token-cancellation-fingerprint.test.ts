@@ -83,7 +83,11 @@ describe('validateTokenCancellationFingerprint', () => {
   });
 
   it('rejects a response whose fields changed after signing', () => {
-    const forged = payload({ ...basePost, merchantResp: '05', resultFingerPrint: signed().fingerprint });
+    const forged = payload({
+      ...basePost,
+      merchantResp: '05',
+      resultFingerPrint: signed().fingerprint,
+    });
 
     expect(validateTokenCancellationFingerprint(secret, forged)).toBe(false);
   });

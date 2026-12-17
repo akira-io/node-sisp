@@ -31,6 +31,7 @@ const PACKAGE_ROOT_EXPORTS = [
   'ENCRYPTED_COLUMNS',
   'IdempotencyKeyReusedError',
   'InvalidServicePaymentReferenceError',
+  'InvalidTokenCancellationError',
   'InvalidTokenEnrollmentError',
   'InvoiceStatus',
   'MerchantResponse',

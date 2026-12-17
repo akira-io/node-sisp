@@ -132,6 +132,7 @@ export {
   DuplicatePaymentIdentifierError,
   IdempotencyKeyReusedError,
   InvalidServicePaymentReferenceError,
+  InvalidTokenCancellationError,
   InvalidTokenEnrollmentError,
   MissingThreeDSecureDataError,
   PaymentIntentAlreadyProcessingError,

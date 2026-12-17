@@ -4,6 +4,8 @@ import {
   signGatewayRequest,
 } from '../../src/application/actions/sign-gateway-request';
 import { credentialsFromConfig, resolveConfig } from '../../src/application/config';
+import { InvalidTokenCancellationError } from '../../src/domain/errors/exceptions';
+import { sha512Base64 } from '../../src/infrastructure/fingerprints/hash';
 import { generatePaymentFingerprint } from '../../src/infrastructure/fingerprints/payment-fingerprint';
 import { computeToken } from '../../src/infrastructure/fingerprints/token';
 
@@ -68,5 +70,55 @@ describe('signGatewayRequest', () => {
     expect(request.merchantRef).toBe('RGENERATED');
     expect(request.merchantSession).toBe('SGENERATED');
     expect(request.timeStamp).toBe('2026-12-17 09:00:00');
+  });
+
+  const secret = computeToken('TEST_POS_AUT_CODE');
+  const preHashHead =
+    '2026-12-17 09:00:00' + '250750' + 'R20261217090000S20261217090000' + '90051' + '132';
+
+  it.each(['6', '2', '3'])('appends the trimmed token to the fingerprint of request %s', (code) => {
+    const request = signGatewayRequest(config, credentials, {
+      ...fields,
+      transactionCode: code,
+      token: ' 123456789 ',
+    });
+
+    expect(request.fingerprint).toBe(sha512Base64(`${secret}${preHashHead}${code}123456789`));
+  });
+
+  it('ends the fingerprint of request 7 with the token', () => {
+    const request = signGatewayRequest(config, credentials, {
+      ...fields,
+      amount: 0,
+      transactionCode: '7',
+      token: '123456789',
+    });
+
+    expect(request.fingerprint).toBe(
+      sha512Base64(
+        `${secret}2026-12-17 09:00:00` +
+          '0' +
+          'R20261217090000S20261217090000' +
+          '90051' +
+          '132' +
+          '7123456789',
+      ),
+    );
+  });
+
+  it('leaves the fingerprint untouched when the token is blank', () => {
+    const request = signGatewayRequest(config, credentials, { ...fields, token: '   ' });
+
+    expect(request.fingerprint).toBe(sha512Base64(`${secret}${preHashHead}1`));
+  });
+
+  it('refuses a cancellation request with an amount other than zero', () => {
+    expect(() =>
+      signGatewayRequest(config, credentials, {
+        ...fields,
+        transactionCode: '7',
+        token: '123456789',
+      }),
+    ).toThrow(InvalidTokenCancellationError);
   });
 });

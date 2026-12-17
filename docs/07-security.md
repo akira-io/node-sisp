@@ -4,7 +4,7 @@
 
 Every exchange with SISP is signed with SHA-512 over an exact field concatenation. The token is `base64(sha512(posAutCode))`, computed once and prefixed to every fingerprint. Amounts always enter fingerprints as integer thousandths parsed decimally from strings, never through float multiplication.
 
-- **Payment request:** token, timestamp, amount, merchantRef, merchantSession, posID, currency, transactionCode.
+- **Payment request:** token, timestamp, amount, merchantRef, merchantSession, posID, currency, transactionCode, and the trimmed vinti4 token at the end when the request carries one (transaction codes 6, 7, and 2 or 3 with a token), as in the SISP example. A token cancellation request (code 7) must carry an amount of 0; `InvalidTokenCancellationError` is thrown otherwise.
 - **Callback:** sixteen fields in gateway order, validated with `crypto.timingSafeEqual`. A mismatch fails the transaction with `invalid_callback_fingerprint` and stops the pipeline.
 - **Refund (version 2):** trimmed fields with `clearingPeriod` zero-padded to 4 and `transactionID` to 8.
 

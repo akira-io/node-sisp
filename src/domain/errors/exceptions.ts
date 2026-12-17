@@ -25,6 +25,12 @@ export class TokenEncryptionKeyMissingError extends SispError {
   }
 }
 
+export class InvalidTokenCancellationError extends SispError {
+  constructor() {
+    super('A token cancellation request must carry an amount of 0.');
+  }
+}
+
 export class TokenEnrollmentCredentialsError extends SispError {
   constructor() {
     super(
