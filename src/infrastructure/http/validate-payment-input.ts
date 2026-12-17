@@ -10,6 +10,7 @@ import {
   type ServiceReferenceField,
   serviceReferenceMessage,
 } from '../../domain/service-payment-reference';
+import { normalizeTransactionCode } from '../../domain/transaction-code-input';
 import { toCents } from '../../support/sisp-amount';
 
 export interface PaymentValidationResult {
@@ -125,25 +126,13 @@ function effectiveTransactionCode(
   options: PaymentValidationConfig,
   configuredTransactionCode: string,
 ): string {
-  const supplied = suppliedTransactionCode(body.transactionCode);
+  const supplied = normalizeTransactionCode(body.transactionCode);
 
   if (!options.allowClientTransactionCode || supplied === null) {
     return configuredTransactionCode;
   }
 
   return supplied;
-}
-
-function suppliedTransactionCode(value: unknown): string | null {
-  if (typeof value === 'string' && value !== '') {
-    return value;
-  }
-
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return String(value);
-  }
-
-  return null;
 }
 
 function requireDigits(
