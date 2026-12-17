@@ -33,6 +33,12 @@ An unknown status now returns HTTP 400 from `/sandbox` and throws in
 `generateSandboxPayload`. If a test relied on the old fallback to a successful service
 payment, pass `service-payment` explicitly. This does not change how real callbacks are handled.
 
+A success callback echoes the `entityCode` and `referenceNumber` of the request in
+`merchantRespEntityCode` and `merchantRespReferenceNumber`, blank when the request sent none, so a
+sandbox service payment or recharge passes the [reference check](07-security.md#service-payment-references-in-the-callback).
+The sandbox signs the request `timeStamp` as the callback timestamp, so a custom `generators.timeStamp`
+that does not produce `yyyy-MM-dd HH:mm:ss` fails that check.
+
 Suites written against an earlier version post to `/sandbox` without a status and expect the callback
 to be submitted for them. Add `status: 'success'` to keep that behaviour.
 

@@ -6,6 +6,8 @@ export interface ExpectedPayment {
   amount: string | number;
   currency?: string;
   transactionCode?: string;
+  entityCode?: string | null;
+  referenceNumber?: string | null;
 }
 
 export type ExpectedPaymentResolver = (

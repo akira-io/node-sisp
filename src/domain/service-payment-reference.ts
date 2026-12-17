@@ -1,3 +1,4 @@
+import { withoutLeadingZeros } from '../support/without-leading-zeros';
 import { TransactionCode } from './enums/transaction-code';
 
 export const SERVICE_REFERENCE_LENGTHS = Object.freeze({
@@ -60,8 +61,26 @@ export function acceptsServiceReference(
   return serviceReference(field, transactionCode, value) !== null;
 }
 
+export function sameServiceReference(sent: unknown, echoed: string): boolean {
+  return comparableReference(sent) === withoutLeadingZeros(echoed);
+}
+
+export function isServiceReferenceSent(value: unknown): boolean {
+  return comparableReference(value) !== '';
+}
+
+export function fitsEchoedServiceReference(field: ServiceReferenceField, echoed: string): boolean {
+  const text = echoed.trim();
+
+  return isDigits(text) && text.length <= SERVICE_REFERENCE_LENGTHS[field];
+}
+
 export function carriesServiceReference(transactionCode: string): boolean {
   return transactionCode === TransactionCode.ServicePayment || isRecharge(transactionCode);
+}
+
+function comparableReference(value: unknown): string {
+  return withoutLeadingZeros(digitText(value) ?? '');
 }
 
 function isRecharge(transactionCode: string): boolean {

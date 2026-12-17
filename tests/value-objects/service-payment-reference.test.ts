@@ -3,7 +3,10 @@ import { InvalidServicePaymentReferenceError } from '../../src/domain/errors/exc
 import { resolvePaymentValidation } from '../../src/domain/policies/payment-validation';
 import {
   acceptsServiceReference,
+  fitsEchoedServiceReference,
+  isServiceReferenceSent,
   SERVICE_REFERENCE_LENGTHS,
+  sameServiceReference,
   serviceReference,
   serviceReferenceErrors,
   serviceReferenceMessage,
@@ -125,5 +128,52 @@ describe('recharge reference', () => {
       'The referenceNumber must be at most 9 digits.',
     ]);
     expect(accepted.valid).toBe(true);
+  });
+});
+
+describe('sameServiceReference', () => {
+  it('compares the sent and echoed values as integers without leading zeros', () => {
+    expect(sameServiceReference('000012345', '12345')).toBe(true);
+    expect(sameServiceReference('00101', ' 00101 ')).toBe(true);
+    expect(sameServiceReference(12345, '000012345')).toBe(true);
+    expect(sameServiceReference('000012345', '000000345')).toBe(false);
+    expect(sameServiceReference('00101', '10112')).toBe(false);
+  });
+
+  it('treats a blank or missing sent value as nothing sent', () => {
+    expect(sameServiceReference('', '')).toBe(true);
+    expect(sameServiceReference(null, '')).toBe(true);
+    expect(sameServiceReference(null, '10112')).toBe(false);
+    expect(sameServiceReference('00101', '')).toBe(false);
+  });
+
+  it('keeps every digit beyond the safe integer range', () => {
+    expect(sameServiceReference('09007199254740993', '9007199254740993')).toBe(true);
+    expect(sameServiceReference('9007199254740993', '9007199254740992')).toBe(false);
+  });
+});
+
+describe('isServiceReferenceSent', () => {
+  it('counts any digits as sent and blank, null or undefined as not sent', () => {
+    expect(isServiceReferenceSent('00000')).toBe(true);
+    expect(isServiceReferenceSent(12345)).toBe(true);
+    expect(isServiceReferenceSent(' ')).toBe(false);
+    expect(isServiceReferenceSent(null)).toBe(false);
+    expect(isServiceReferenceSent(undefined)).toBe(false);
+  });
+});
+
+describe('fitsEchoedServiceReference', () => {
+  it('accepts blank or digits within the protocol length', () => {
+    expect(fitsEchoedServiceReference('entityCode', '')).toBe(true);
+    expect(fitsEchoedServiceReference('entityCode', '00101')).toBe(true);
+    expect(fitsEchoedServiceReference('referenceNumber', '345')).toBe(true);
+    expect(fitsEchoedServiceReference('referenceNumber', '000012345')).toBe(true);
+  });
+
+  it('refuses a longer echo or one that is not digits', () => {
+    expect(fitsEchoedServiceReference('entityCode', '010010')).toBe(false);
+    expect(fitsEchoedServiceReference('referenceNumber', '000000002112')).toBe(false);
+    expect(fitsEchoedServiceReference('referenceNumber', '+12345')).toBe(false);
   });
 });

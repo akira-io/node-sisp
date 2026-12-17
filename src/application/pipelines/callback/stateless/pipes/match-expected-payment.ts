@@ -4,11 +4,15 @@ import type {
   ExpectedPaymentResolver,
   PaymentCorrelationStore,
 } from '../../../../../core/contracts/payment-correlation-store';
-import { CallbackRejectionReasons } from '../../../../../domain/enums/callback-rejection-reason';
+import {
+  type CallbackRejectionReason,
+  CallbackRejectionReasons,
+} from '../../../../../domain/enums/callback-rejection-reason';
 import { TransactionStatus } from '../../../../../domain/enums/transaction-status';
 import type { CallbackPayload } from '../../../../../domain/value-objects/callback-payload';
 import { toThousandths } from '../../../../../support/sisp-amount';
 import { mapTransactionStatus } from '../../../../actions/map-transaction-status';
+import { echoesSentReference } from '../../echoes-sent-reference';
 import type { StatelessCallbackContext } from '../stateless-callback-context';
 import type { StatelessCallbackPipe } from '../stateless-callback-pipeline';
 
@@ -44,12 +48,7 @@ export class MatchExpectedPayment implements StatelessCallbackPipe {
     }
 
     context.expected = claim.payment;
-
-    if (this.matches(claim.payment, context.payload)) {
-      await next();
-    } else {
-      context.fail(CallbackRejectionReasons.DetailsMismatch);
-    }
+    await this.matchExpected(context, claim.payment, next);
 
     await this.correlation.markProcessed(
       context.payload.merchantRef,
@@ -77,12 +76,36 @@ export class MatchExpectedPayment implements StatelessCallbackPipe {
     }
 
     context.expected = expected;
+    await this.matchExpected(context, expected, next);
+  }
 
-    if (this.matches(expected, context.payload)) {
+  private async matchExpected(
+    context: StatelessCallbackContext,
+    expected: ExpectedPayment,
+    next: () => Promise<void>,
+  ): Promise<void> {
+    const rejection = this.rejection(expected, context.payload);
+
+    if (rejection === null) {
       await next();
     } else {
-      context.fail(CallbackRejectionReasons.DetailsMismatch);
+      context.fail(rejection);
     }
+  }
+
+  private rejection(
+    expected: ExpectedPayment,
+    payload: CallbackPayload,
+  ): CallbackRejectionReason | null {
+    if (!this.matches(expected, payload)) {
+      return CallbackRejectionReasons.DetailsMismatch;
+    }
+
+    if (!echoesSentReference(expected, payload)) {
+      return CallbackRejectionReasons.ReferenceMismatch;
+    }
+
+    return null;
   }
 
   private matches(expected: ExpectedPayment, payload: CallbackPayload): boolean {

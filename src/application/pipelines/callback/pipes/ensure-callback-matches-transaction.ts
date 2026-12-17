@@ -1,6 +1,11 @@
 import type { CredentialsResolver } from '../../../../core/contracts/credentials-resolver';
 import type { CallbackPipe } from '../../../../core/contracts/pipes';
-import { CallbackRejectionReasons } from '../../../../domain/enums/callback-rejection-reason';
+import {
+  type CallbackRejectionReason,
+  CallbackRejectionReasons,
+} from '../../../../domain/enums/callback-rejection-reason';
+import { carriesServiceReference } from '../../../../domain/service-payment-reference';
+import { storedServiceReference } from '../../../../domain/stored-service-reference';
 import type { CallbackPayload } from '../../../../domain/value-objects/callback-payload';
 import { isReversalCallback } from '../../../../domain/value-objects/is-reversal-callback';
 import { transactionForOutput } from '../../../../domain/value-objects/transaction-output';
@@ -13,6 +18,7 @@ import type { FailTransactionAction } from '../../../actions/fail-transaction';
 import type { ResolvedSispConfig } from '../../../config';
 import type { SispEventEmitter } from '../../../events';
 import type { CallbackContext } from '../callback-context';
+import { echoesSentReference } from '../echoes-sent-reference';
 
 export class EnsureCallbackMatchesTransaction implements CallbackPipe {
   constructor(
@@ -30,29 +36,49 @@ export class EnsureCallbackMatchesTransaction implements CallbackPipe {
       return;
     }
 
-    if (!this.matchesTransaction(context.requireTransaction(), context.attempt, context.payload)) {
-      const failed = await this.failTransaction.handle(
-        context.requireTransaction(),
-        context.payload,
-        CallbackRejectionReasons.DetailsMismatch,
-        context.attempt,
-      );
-      context.transactionStatusPropagated = failed.propagated;
-      context.transaction = failed.transaction;
+    const rejection = this.rejection(context);
 
-      if (failed.propagated) {
-        this.events.emit('payment:failed', {
-          transaction: transactionForOutput(context.requireTransaction()),
-          payload: context.payload,
-        });
-      }
-
-      context.fail(CallbackRejectionReasons.DetailsMismatch);
+    if (rejection !== null) {
+      await this.reject(context, rejection);
 
       return;
     }
 
     await next();
+  }
+
+  private rejection(context: CallbackContext): CallbackRejectionReason | null {
+    const transaction = context.requireTransaction();
+
+    if (!this.matchesTransaction(transaction, context.attempt, context.payload)) {
+      return CallbackRejectionReasons.DetailsMismatch;
+    }
+
+    if (!this.echoesStoredReference(transaction, context.payload)) {
+      return CallbackRejectionReasons.ReferenceMismatch;
+    }
+
+    return null;
+  }
+
+  private async reject(context: CallbackContext, reason: CallbackRejectionReason): Promise<void> {
+    const failed = await this.failTransaction.handle(
+      context.requireTransaction(),
+      context.payload,
+      reason,
+      context.attempt,
+    );
+    context.transactionStatusPropagated = failed.propagated;
+    context.transaction = failed.transaction;
+
+    if (failed.propagated) {
+      this.events.emit('payment:failed', {
+        transaction: transactionForOutput(context.requireTransaction()),
+        payload: context.payload,
+      });
+    }
+
+    context.fail(reason);
   }
 
   private matchesTransaction(
@@ -73,6 +99,20 @@ export class EnsureCallbackMatchesTransaction implements CallbackPipe {
       (!payload.transactionCodeProvided ||
         this.transactionCode(transaction) === payload.transactionCode) &&
       (!payload.posIDProvided || this.credentialsResolver.resolve().posId === payload.posID)
+    );
+  }
+
+  private echoesStoredReference(transaction: TransactionRecord, payload: CallbackPayload): boolean {
+    if (!carriesServiceReference(this.transactionCode(transaction))) {
+      return true;
+    }
+
+    return echoesSentReference(
+      {
+        entityCode: storedServiceReference(transaction, 'entityCode'),
+        referenceNumber: storedServiceReference(transaction, 'referenceNumber'),
+      },
+      payload,
     );
   }
 

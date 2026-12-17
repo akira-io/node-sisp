@@ -11,6 +11,11 @@ describe('CallbackRejectionReasons', () => {
     expect(CallbackRejectionReasons.UserCancelled).toBe('user_cancelled');
   });
 
+  it('adds the service reference reason', () => {
+    expect(CallbackRejectionReasons.ReferenceMismatch).toBe('callback_reference_mismatch');
+    expect(isCallbackRejectionReason('callback_reference_mismatch')).toBe(true);
+  });
+
   it('adds the stateless reasons', () => {
     expect(CallbackRejectionReasons.Replayed).toBe('callback_replayed');
     expect(CallbackRejectionReasons.UnknownTransaction).toBe('unknown_transaction');

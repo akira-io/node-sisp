@@ -30,7 +30,7 @@ const request = sisp.payment().amount(1500).build();
 
 A `completed` callback with no expected payment to compare against is rejected with `expected_payment_missing`. The SISP fingerprint concatenates fields without separators, so a signed callback can be re-cut across the `merchantSession`/`amount` boundary (`'S...x7' + '1500'` signs the same bytes as `'S...x' + '71500'`); only an amount expectation of your own closes that. Declines and pending callbacks are still verified on the fingerprint alone, because nothing is fulfilled from them.
 
-With a `correlation` store, `POST /payment` and `POST /payment/intent` mount automatically and callback verification gains replay protection and amount/currency/code matching:
+With a `correlation` store, `POST /payment` and `POST /payment/intent` mount automatically and callback verification gains replay protection and amount/currency/code and service reference matching:
 
 ```ts
 import { createStatelessSisp } from '@akira-io/sisp';
@@ -50,7 +50,7 @@ app.use('/sisp', statelessSispRoutes(sisp));
 
 ## `verified` is authenticity, not a payment verdict
 
-`verified` means the callback's fingerprint checked out and its amount/currency/transaction code matched what you expected: the `correlation` record, the `expected` argument, or the `expectedPayment` lookup. It says nothing about whether the gateway approved or declined the payment. A correctly signed decline is still `verified: true`, because nothing about a decline breaks the fingerprint, and the amount is not compared against a callback that does not send one - an error response never does:
+`verified` means the callback's fingerprint checked out and its amount/currency/transaction code, and the service references when you gave them, matched what you expected: the `correlation` record, the `expected` argument, or the `expectedPayment` lookup. It says nothing about whether the gateway approved or declined the payment. A correctly signed decline is still `verified: true`, because nothing about a decline breaks the fingerprint, and the amount is not compared against a callback that does not send one - an error response never does:
 
 ```
 { merchant_ref: 'R123', verified: true, status: 'failed', reason: null, error: { code: 'F', description: '...', detail: '...', customerMessage: 'FALHA NA AUTENTICACAO CLIENTE' } }
@@ -122,6 +122,8 @@ export interface ExpectedPayment {
   amount: string | number;
   currency?: string;
   transactionCode?: string;
+  entityCode?: string | null;
+  referenceNumber?: string | null;
 }
 
 export type CorrelationClaim =
@@ -142,19 +144,21 @@ export interface PaymentCorrelationStore {
 
 Three methods against the 41 of the full `SispStorage` port.
 
+Return `entityCode` and `referenceNumber` for service payments (2) and recharges (3), as they were sent. The request fingerprint concatenates them without a separator after removing leading zeros, so different pairs sign the same text (`00101` with `000012345` and `10112` with `000000345` both sign `10112345`), and a payer who edits the auto-submitted form can pay another reference without breaking it. Each field the expected payment gives must come back in `merchantRespEntityCode` and `merchantRespReferenceNumber` respectively of a success callback, compared as integers without leading zeros; the callback timestamp must read `yyyy-MM-dd HH:mm:ss` and each echoed field must be blank or digits, at most 5 and 9; otherwise the callback is rejected with `callback_reference_mismatch`. A field left `undefined`, `null` or blank is not compared, so a purchase recorded with blank references, a row recorded before you added the columns, and an expected payment without either field are matched as before. Error callbacks are not compared, since SISP does not sign those fields in them. The same rule applies to the `expected` argument of `handleCallback` and to the `expectedPayment` lookup. See [Service payment references in the callback](07-security.md#service-payment-references-in-the-callback).
+
 `claim` must be atomic: it reserves the row and reports its prior state in one indivisible step. A read-then-write pair does not satisfy the contract, because two concurrent deliveries of the same callback would both pass the replay check, and gateways do reissue callbacks on timeout. In SQL it is a single statement:
 
 ```sql
 UPDATE orders SET sisp_claimed_at = now()
 WHERE merchant_ref = $1 AND merchant_session = $2 AND sisp_claimed_at IS NULL
-RETURNING amount, currency, transaction_code
+RETURNING amount, currency, transaction_code, entity_code, reference_number
 ```
 
 Zero rows back means the pair either does not exist or was already claimed; distinguish the two with a follow-up existence check, which is safe because a claimed row never becomes unclaimed.
 
 `markProcessed` runs after verification completes, on success and on failure alike, recording the outcome on the row `claim` already reserved.
 
-The gateway fingerprint is verified first; `claim` runs after, inside the pipe that matches amount, currency, and transaction code against the original request. Claiming before that amount/currency/code match makes callback handling at-most-once rather than at-least-once: a process that dies between `claim` and `markProcessed` leaves a claimed row with no recorded outcome, and that callback cannot be reprocessed. Matching first and claiming after would reopen the concurrency hole, so this is the deliberate trade. If you need recovery from a mid-callback crash, add a claim expiry in your own schema; the package does not model leases.
+The gateway fingerprint is verified first; `claim` runs after, inside the pipe that matches amount, currency, transaction code and service references against the original request. Claiming before that amount/currency/code match makes callback handling at-most-once rather than at-least-once: a process that dies between `claim` and `markProcessed` leaves a claimed row with no recorded outcome, and that callback cannot be reprocessed. Matching first and claiming after would reopen the concurrency hole, so this is the deliberate trade. If you need recovery from a mid-callback crash, add a claim expiry in your own schema; the package does not model leases.
 
 ### Knex, against a consumer-owned `orders` table
 
@@ -177,6 +181,8 @@ export class KnexOrdersCorrelationStore implements PaymentCorrelationStore {
       amount: request.amount,
       currency: request.currency,
       transaction_code: request.transactionCode,
+      entity_code: request.entityCode,
+      reference_number: request.referenceNumber,
       sisp_claimed_at: null,
       sisp_outcome: null,
     });
@@ -190,7 +196,7 @@ export class KnexOrdersCorrelationStore implements PaymentCorrelationStore {
         sisp_claimed_at: null,
       })
       .update({ sisp_claimed_at: this.db.fn.now() })
-      .returning(['amount', 'currency', 'transaction_code']);
+      .returning(['amount', 'currency', 'transaction_code', 'entity_code', 'reference_number']);
 
     if (claimed.length > 0) {
       const row = claimed[0];
@@ -201,6 +207,8 @@ export class KnexOrdersCorrelationStore implements PaymentCorrelationStore {
           amount: row.amount,
           currency: row.currency,
           transactionCode: row.transaction_code,
+          entityCode: row.entity_code,
+          referenceNumber: row.reference_number,
         },
       };
     }
@@ -239,6 +247,8 @@ interface ClaimedRow {
   amount: number;
   currency: string;
   transaction_code: string;
+  entity_code: string | null;
+  reference_number: string | null;
 }
 
 export class PrismaOrdersCorrelationStore implements PaymentCorrelationStore {
@@ -252,6 +262,8 @@ export class PrismaOrdersCorrelationStore implements PaymentCorrelationStore {
         amount: request.amount,
         currency: request.currency,
         transactionCode: request.transactionCode,
+        entityCode: request.entityCode,
+        referenceNumber: request.referenceNumber,
         sispClaimedAt: null,
         sispOutcome: null,
       },
@@ -263,7 +275,8 @@ export class PrismaOrdersCorrelationStore implements PaymentCorrelationStore {
       UPDATE "Order" SET "sispClaimedAt" = now()
       WHERE "merchantRef" = ${merchantRef} AND "merchantSession" = ${merchantSession}
         AND "sispClaimedAt" IS NULL
-      RETURNING amount, currency, "transactionCode" AS transaction_code
+      RETURNING amount, currency, "transactionCode" AS transaction_code,
+        "entityCode" AS entity_code, "referenceNumber" AS reference_number
     `;
 
     if (claimed.length > 0) {
@@ -275,6 +288,8 @@ export class PrismaOrdersCorrelationStore implements PaymentCorrelationStore {
           amount: row.amount,
           currency: row.currency,
           transactionCode: row.transaction_code,
+          entityCode: row.entity_code,
+          referenceNumber: row.reference_number,
         },
       };
     }
@@ -330,6 +345,7 @@ The residual exposure is the same in both modes: whoever knows a valid `merchant
 |---|---|---|---|
 | Gateway fingerprint | yes | yes | yes |
 | Amount/currency/code vs original request | yes | yes | yes, from `expected` or `expectedPayment`; a `completed` callback without either is rejected |
+| Service reference (`entityCode`, `referenceNumber`) vs original request, on the callback | yes, codes 2 and 3 | yes, when `claim` returns them | yes, when `expected` or `expectedPayment` gives them |
 | Replay of the same callback, sequential | yes | yes | no |
 | Replay of the same callback, concurrent | yes | yes, if `claim` is atomic | no |
 | Submission idempotency | yes | no, consumer middleware | no, consumer middleware |
