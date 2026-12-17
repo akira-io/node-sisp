@@ -156,8 +156,15 @@ describe('ProcessPaymentPipeline', () => {
     [TransactionCode.PhoneRecharge, 'example-token'],
     [TransactionCode.PhoneRecharge, ''],
   ])('reports the original request operation for code %s (%j)', async (transactionCode, token) => {
+    const serviceReference =
+      transactionCode === TransactionCode.ServicePayment
+        ? { entityCode: '00123', referenceNumber: '000123456' }
+        : {};
     const context = await pipeline.run(
-      new PaymentContext({ amount: 1500, transactionCode, token }, paymentRequest()),
+      new PaymentContext(
+        { amount: 1500, transactionCode, token, ...serviceReference },
+        paymentRequest(),
+      ),
     );
     const [attempt] = await attempts.listByTransaction(context.requireTransaction().id);
     if (attempt === undefined) throw new Error('Stored payment attempt missing');
