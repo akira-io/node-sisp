@@ -3,6 +3,7 @@ import type { TokenCallbackPipe } from '../../../../core/contracts/pipes';
 import { CallbackRejectionReasons } from '../../../../domain/enums/callback-rejection-reason';
 import { validateCallbackFingerprint } from '../../../../infrastructure/fingerprints/callback-fingerprint';
 import { computeToken } from '../../../../infrastructure/fingerprints/token';
+import { validateTokenCancellationFingerprint } from '../../../../infrastructure/fingerprints/token-cancellation-fingerprint';
 import { validateTokenEnrollmentFingerprint } from '../../../../infrastructure/fingerprints/token-enrollment-fingerprint';
 import type { TokenCallback, TokenCallbackContext } from '../token-callback-context';
 
@@ -25,7 +26,12 @@ export class ValidateTokenFingerprint implements TokenCallbackPipe {
 }
 
 function isAuthentic(secret: string, callback: TokenCallback): boolean {
-  return callback.kind === 'enrollment'
-    ? validateTokenEnrollmentFingerprint(secret, callback.response)
-    : validateCallbackFingerprint(secret, callback.payload);
+  switch (callback.kind) {
+    case 'enrollment':
+      return validateTokenEnrollmentFingerprint(secret, callback.response);
+    case 'cancellation':
+      return validateTokenCancellationFingerprint(secret, callback.payload);
+    case 'error':
+      return validateCallbackFingerprint(secret, callback.payload);
+  }
 }

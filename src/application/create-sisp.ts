@@ -124,6 +124,7 @@ export async function createSisp(config: SispConfig): Promise<Sisp> {
     events,
     tokenCallbackPipeline: services.tokenCallbackPipeline,
     failPendingTokenEnrollment: services.failPendingTokenEnrollment,
+    restoreCancellingToken: services.restoreCancellingToken,
   });
 
   return new Sisp(

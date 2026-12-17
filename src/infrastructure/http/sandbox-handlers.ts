@@ -7,7 +7,7 @@ import {
   type SandboxStatus,
   TAMPERED_FINGERPRINT,
 } from '../../application/sandbox';
-import { TransactionCode } from '../../domain/enums/transaction-code';
+import { isTokenLifecycleTransactionCode } from '../../domain/enums/transaction-code';
 import { callbackPayloadToFormFields } from '../../domain/value-objects/callback-payload';
 import { paymentRequestDataFrom } from '../../domain/value-objects/payment-request-data';
 import { allCountries } from '../../support/countries';
@@ -45,8 +45,8 @@ export class SandboxHandlers {
     }
 
     const requestData = paymentRequestDataFrom({ ...input, amount: input.amount ?? '0' });
-    const isEnrollment = requestData.transactionCode === TransactionCode.EnrollmentRequest;
-    const callbackUrl = routeUrl(config, isEnrollment ? 'tokens/callback' : 'callback');
+    const isTokenRequest = isTokenLifecycleTransactionCode(requestData.transactionCode ?? '');
+    const callbackUrl = routeUrl(config, isTokenRequest ? 'tokens/callback' : 'callback');
 
     if (status === 'cancelled') {
       return html(
@@ -68,9 +68,12 @@ export class SandboxHandlers {
       );
     }
 
-    if (isEnrollment && status === 'service-payment') {
+    if (isTokenRequest && status === 'service-payment') {
       return json(
-        { message: 'The service-payment outcome does not apply to a token enrollment request.' },
+        {
+          message:
+            'The service-payment outcome does not apply to a token enrollment or cancellation request.',
+        },
         400,
       );
     }
@@ -78,8 +81,8 @@ export class SandboxHandlers {
     return html(
       renderAutoSubmitForm(
         callbackUrl,
-        isEnrollment && (status === 'success' || status === 'tampered')
-          ? this.deps.buildSandboxPayload.enrollmentFields(requestData, status)
+        isTokenRequest && (status === 'success' || status === 'tampered')
+          ? this.deps.buildSandboxPayload.tokenRequestFields(requestData, status)
           : this.callbackFields(input, status),
         'SISP Sandbox - Processing',
       ),
@@ -138,7 +141,7 @@ function errorOverridesFrom(input: Record<string, unknown>): SandboxErrorOverrid
   };
 }
 
-const CHOOSER_OWNED_FIELDS = ['status', ...Object.keys(OBSERVED_SANDBOX_DECLINE)];
+const CHOOSER_DROPPED_FIELDS = ['status', 'token', ...Object.keys(OBSERVED_SANDBOX_DECLINE)];
 
 function carriedFields(input: Record<string, unknown>): Record<string, string | number> {
   const carried: Record<string, string | number> = {};
@@ -146,7 +149,7 @@ function carriedFields(input: Record<string, unknown>): Record<string, string | 
   for (const [name, value] of Object.entries(input)) {
     const isCarryable =
       (typeof value === 'string' || typeof value === 'number') &&
-      !CHOOSER_OWNED_FIELDS.includes(name);
+      !CHOOSER_DROPPED_FIELDS.includes(name);
 
     if (isCarryable) {
       carried[name] = value;

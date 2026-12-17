@@ -6,7 +6,9 @@ import { BuildRequestPayloadAction } from './actions/build-request-payload';
 import { FailPendingTokenEnrollmentAction } from './actions/fail-pending-token-enrollment';
 import { FailTransactionAction } from './actions/fail-transaction';
 import { ReconcileTransactionStatusAction } from './actions/reconcile-transaction-status';
+import { RequestTokenCancellationAction } from './actions/request-token-cancellation';
 import { RequestTokenEnrollmentAction } from './actions/request-token-enrollment';
+import { RestoreCancellingTokenAction } from './actions/restore-cancelling-token';
 import { UpdateInvoiceStatusAction } from './actions/update-invoice-status';
 import type { ResolvedSispConfig } from './config';
 import type { SispEventEmitter } from './events';
@@ -39,6 +41,7 @@ export interface CredentialScopedServices {
   tokens: SispTokens;
   tokenCallbackPipeline: HandleTokenCallbackPipeline;
   failPendingTokenEnrollment: FailPendingTokenEnrollmentAction;
+  restoreCancellingToken: RestoreCancellingTokenAction;
 }
 
 export function wireCredentialScopedServices(
@@ -47,7 +50,7 @@ export function wireCredentialScopedServices(
   events: SispEventEmitter,
   models: SispModels,
   credentialsResolver: CredentialsResolver,
-  assertCanEnrollTokens: () => void = () => {},
+  assertDefaultTokenCredentials: () => void = () => {},
 ): CredentialScopedServices {
   const manager = createSispManager(config, credentialsResolver);
   const buildRequestPayload = new BuildRequestPayloadAction(config, credentialsResolver);
@@ -70,9 +73,10 @@ export function wireCredentialScopedServices(
   const tokenVault = () => new TokenVault(storage.tokenCrypto());
   const tokens = new SispTokens(
     new RequestTokenEnrollmentAction(config, credentialsResolver, storage.tokens, tokenVault),
+    new RequestTokenCancellationAction(config, credentialsResolver, storage, tokenVault),
     storage.tokens,
     credentialsResolver,
-    assertCanEnrollTokens,
+    assertDefaultTokenCredentials,
   );
   const tokenCallbackPipeline = new HandleTokenCallbackPipeline([
     new DispatchTokenEvents(events),
@@ -97,6 +101,7 @@ export function wireCredentialScopedServices(
       credentialsResolver,
       events,
     ),
+    restoreCancellingToken: new RestoreCancellingTokenAction(storage, credentialsResolver, events),
   };
 }
 

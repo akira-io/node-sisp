@@ -149,7 +149,6 @@ describe('an unauthenticated or malformed enrollment response', () => {
   });
 
   it.each([
-    'C',
     'B',
     '8',
     '',

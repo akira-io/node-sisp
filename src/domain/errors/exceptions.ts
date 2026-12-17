@@ -25,11 +25,25 @@ export class TokenEncryptionKeyMissingError extends SispError {
   }
 }
 
-export class TokenEnrollmentCredentialsError extends SispError {
+export class InvalidTokenCancellationError extends SispError {
+  constructor(readonly invalidFields: readonly string[]) {
+    super(
+      `A token cancellation request requires an amount of 0 and a generated merchantRef and merchantSession of exactly ${MERCHANT_IDENTIFIER_MAX_LENGTH} characters each. Invalid fields: ${invalidFields.join(', ')}.`,
+    );
+  }
+}
+
+export class TokenCredentialsError extends SispError {
   constructor() {
     super(
-      'Token enrollment requires the default credentials: the token callback verifies with them. Enroll through the default Sisp instance.',
+      'Token enrollment and cancellation require the default credentials: the token callback verifies with them. Use the default Sisp instance.',
     );
+  }
+}
+
+export class StoredTokenUnavailableError extends SispError {
+  constructor(readonly tokenId: number) {
+    super('The token is not available for this operation.');
   }
 }
 

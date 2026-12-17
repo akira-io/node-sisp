@@ -1,7 +1,10 @@
+import { TransactionCode } from '../../domain/enums/transaction-code';
+import { InvalidTokenCancellationError } from '../../domain/errors/exceptions';
 import type { PaymentRequest } from '../../domain/value-objects/payment-request';
 import type { SispCredentials } from '../../domain/value-objects/sisp-credentials';
 import { generatePaymentFingerprint } from '../../infrastructure/fingerprints/payment-fingerprint';
 import { computeToken } from '../../infrastructure/fingerprints/token';
+import { parseDecimalAmount } from '../../infrastructure/http/validate-payment-input';
 import type { ResolvedSharedConfig } from '../config';
 
 export interface GatewayRequestFields {
@@ -24,6 +27,13 @@ export function signGatewayRequest(
   credentials: SispCredentials,
   fields: GatewayRequestFields,
 ): PaymentRequest {
+  if (
+    fields.transactionCode === TransactionCode.TokenCancel &&
+    parseDecimalAmount(fields.amount) !== 0
+  ) {
+    throw new InvalidTokenCancellationError(['amount']);
+  }
+
   const request: Omit<PaymentRequest, 'fingerprint'> = {
     posID: credentials.posId,
     merchantRef: fields.merchantRef ?? config.generators.merchantReference(),
@@ -51,6 +61,7 @@ export function signGatewayRequest(
     posID: request.posID,
     currency: request.currency,
     transactionCode: request.transactionCode,
+    token: request.token,
   });
 
   return Object.freeze({ ...request, fingerprint });

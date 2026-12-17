@@ -111,3 +111,41 @@ describe('golden vector for the token enrollment request (transactionCode 5)', (
     expect(request.fingerprint).toBe(fingerprint);
   });
 });
+
+describe('golden vector for a token payment request (transactionCode 6)', () => {
+  const secret =
+    'YWA0ctSRArxk5T86DOJbbHjSitPq8fM4Uh8AmZuNMBIQlIk5iB2yP+d+KpDsJoqZ/z7kcNFNa6pNS0T511FvxQ==';
+  const preHash =
+    `${secret}2026-12-17 09:00:00` +
+    '25000' +
+    'R20261217090000S20261217090000' +
+    '90051' +
+    '132' +
+    '6' +
+    '123456789';
+  const fingerprint =
+    'jnlGLbOA25Czhk+0LnKI9zEovUKUEWJqGnP72T2HKm+/wtnfi/N90jZNYp9qPF+LGE7Zo4NhWgVr7h0OZzMIWg==';
+
+  it('hashes the hand-written pre-hash string that ends with the token', () => {
+    expect(sha512Base64(preHash)).toBe(fingerprint);
+  });
+
+  it('is the fingerprint the token payment request carries', () => {
+    const request = signGatewayRequest(config, credentialsFromConfig(config), {
+      merchantRef: 'R20261217090000',
+      merchantSession: 'S20261217090000',
+      amount: 25,
+      currency: '132',
+      timeStamp: '2026-12-17 09:00:00',
+      transactionCode: '6',
+      token: ' 123456789 ',
+      entityCode: '',
+      referenceNumber: '',
+      locale: 'pt_PT',
+      purchaseRequest: '',
+      urlMerchantResponse: 'http://localhost:3000/sisp/callback',
+    });
+
+    expect(request.fingerprint).toBe(fingerprint);
+  });
+});

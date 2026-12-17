@@ -45,6 +45,7 @@ value.
 | `idempotency.excludeFromHash` | `_token`, `_csrf`, `_method`, `csrf_token`, `authenticity_token` | Body fields left out of the idempotency request hash, on top of `idempotency.requestKeys` |
 | `allowRetry` | `true` | Enables the retry flow for failed payments |
 | `tables` | `sisp_*` | Override any of the package table names, including `tables.tokens` (default `sisp_tokens`) |
+| `tokens.staleCancellationMinutes` | `30` | Minutes after which `sisp.tokens.cancel` may sign a token cancellation again for a row still `cancelling`. A positive integer; anything else throws `SispError` when the instance is created |
 
 ### `previousAppKeys` with your own storage
 
@@ -138,7 +139,9 @@ identifierGeneration: {
 
 > SISP caps `merchantRef` and `merchantSession` at **15 characters**. Longer values are truncated by the gateway before it recomputes the request fingerprint, so the payment is rejected with `messageType=6 / Fingerprint Invalid` and the card page never loads. The built-in generators stay within 15 characters; keep any custom generator within the limit too.
 
-Token requests need an exact width, not just the limit: for `sisp.tokens.enroll`, both generators must return exactly 15 characters with no leading or trailing spaces. The fingerprint of the SISP `A` response joins `merchantRef` and `merchantSession` with no separator, so with variable widths the pairs `('1', '23')` and `('12', '3')` would be signed as the same string. `enroll` refuses any other width with `InvalidTokenEnrollmentError` before it signs or stores anything. The built-in generators always return 15 characters.
+Token requests need an exact width, not just the limit: for `sisp.tokens.enroll` and `sisp.tokens.cancel`, both generators must return exactly 15 characters with no leading or trailing spaces. The fingerprints of the SISP `A` and `C` responses join `merchantRef` and `merchantSession` with no separator, so with variable widths the pairs `('1', '23')` and `('12', '3')` would be signed as the same string. `enroll` refuses any other width with `InvalidTokenEnrollmentError` and `cancel` with `InvalidTokenCancellationError`, before either signs or stores anything. The built-in generators always return 15 characters.
+
+Custom generators must also produce unique, high-entropy pairs. A token enrollment and a token cancellation are stored under separate uniqueness constraints, so two requests signed at the same moment can still receive the same `merchantRef` and `merchantSession` from a low-entropy generator, such as one based on the current second. SISP answers both with the same pair: an error response (`messageType` `6`) to the cancellation can then be resolved against the unrelated enrollment and fail it, and the token being cancelled stays `cancelling` until `tokens.staleCancellationMinutes` lets `sisp.tokens.cancel` sign it again. The built-in generators combine the time in milliseconds with random characters and do not collide in practice.
 
 ## Extension points
 
@@ -148,7 +151,7 @@ Token requests need an exact width, not just the limit: for `sisp.tokens.enroll`
 | `pipelines.payment` | `(defaults) => pipes` to reorder, remove, or add payment pipes |
 | `pipelines.callback` | Same for the callback pipeline. The defaults are `ResolveTransaction`, `ValidateFingerprint`, `SettleTotalReversal`, `EnsureCallbackMatchesTransaction`, `ApplyTransactionStatus`, `DispatchPaymentEvents`, in that order; pick pipes by `pipe.constructor.name` rather than by position |
 | `onEventListenerError` | Receives errors thrown by event listeners, and nothing else |
-| `onSideEffectError` | Stateful mode only. Receives errors from the audit side effects the package swallows: `create_invoice_stub`, `store_request_metadata`, `update_invoice_status`, `resolve_retry_availability`, `load_current_attempt`, `cancel_user_cancelled_transaction`, `fail_user_cancelled_token_enrollment`. Stateless mode performs none of them, so it never fires |
+| `onSideEffectError` | Stateful mode only. Receives errors from the audit side effects the package swallows: `create_invoice_stub`, `store_request_metadata`, `update_invoice_status`, `resolve_retry_availability`, `load_current_attempt`, `cancel_user_cancelled_transaction`, `fail_user_cancelled_token_enrollment`, `restore_user_cancelled_token_cancellation`. Stateless mode performs none of them, so it never fires |
 
 ```ts
 const sisp = await createSisp({
@@ -159,12 +162,12 @@ const sisp = await createSisp({
   baseUrl: 'https://app.example.cv',
   database: { client: 'pg', connection: process.env.DATABASE_URL },
   generators: {
-    merchantReference: () => `R${Date.now()}`,
+    merchantReference: () => `R${String(Date.now()).padStart(14, '0')}`,
   },
 });
 ```
 
-Custom generators may keep using date-based values. The package does not require a specific format, but identifiers must stay within SISP's 15-character limit and pass the database uniqueness checks within the configured retry limit.
+Custom generators may keep using date-based values. The package does not require a specific format, but identifiers must stay within SISP's 15-character limit and pass the database uniqueness checks within the configured retry limit. Give every custom `merchantReference` and `merchantSession` a fixed width, 15 characters like the built-in generators: the response fingerprints of token enrollment and cancellation concatenate `merchantRef`, `merchantSession` and the message id without separators, so identifiers of varying width let characters move between neighbouring fields while the signature still verifies.
 
 ## No database at all
 

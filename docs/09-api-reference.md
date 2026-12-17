@@ -42,7 +42,7 @@
 | `countPrunableRequestMetadata(options?)` | Counts what `pruneRequestMetadata` would delete for the same window, without deleting it. Backs `prune-metadata --dry-run` |
 | `rotateEncryptionKey(options?)` | Re-encrypts every stored payload onto the current `appKey`, recomputing `sisp_tokens.token_hash` for every token it re-seals, in pages of `options.batch` (default 200, must be an integer between 1 and 999), returns `{ processed, rewritten, current, plaintext, unreadable, vanished, unreadableValues, unreadableValueCount, stoppedEarly, stoppedAtTable }`. `processed` counts rows and equals the sum of the five row counters; `unreadableValues` lists at most the first 50 failed values, each `{ table, id, column, reason }`, while `unreadableValueCount` counts them all. `stoppedEarly` is true when the rotation gave up because nothing in one table was readable, and `stoppedAtTable` names that table, or is `null` when `stoppedEarly` is false. See [Security](07-security.md#rotating-appkey) |
 | `tokens` | `SispTokens`, see below |
-| `forCredentials(credentials)` | `ScopedSisp` for multi-merchant setups. Its `tokens.enroll` throws `TokenEnrollmentCredentialsError` only when its `posId` or `posAutCode` differs from the default credentials |
+| `forCredentials(credentials)` | `ScopedSisp` for multi-merchant setups. Its `tokens.enroll` and `tokens.cancel` throw `TokenCredentialsError` only when its `posId` or `posAutCode` differs from the default credentials |
 | `signedRetryUrl(id)` / `signedCancelUrl(ref)` | HMAC-signed lifecycle URLs |
 | `destroy()` | Closes the database pool |
 
@@ -51,10 +51,11 @@
 | Method | Description |
 |--------|-------------|
 | `enroll({ ownerReference, minimumAmount })` | `Promise<PaymentRequest>`. Writes a `pending` row and returns the signed enrollment request. `ownerReference` is trimmed and has 1 to 255 characters; `minimumAmount` is between 0.01 and the configured maximum payment amount |
+| `cancel(id, ownerReference)` | `Promise<PaymentRequest>`. Moves an `active` token of that owner, or one left `cancelling` for longer than `tokens.staleCancellationMinutes`, to `cancelling` with a new cancellation pair and returns the signed cancellation request (transaction code `7`, amount `0`). The request carries the token in clear text for the auto-submitting form only; never log or persist it. Throws `StoredTokenUnavailableError` for an unknown id, another point of sale, another owner, a token that is neither `active` nor stale `cancelling`, or a `cancelling` token younger than the limit |
 | `find(id)` | `Promise<TokenSummary \| null>`, `null` for an unknown id or another point of sale |
 | `listByOwner(ownerReference, options?)` | `Promise<TokenSummary[]>` for the current point of sale, in id order. `options` is `ListTokensOptions` (`{ limit?, afterId? }`): `limit` defaults to 100 and cannot exceed 500, and `afterId` is the id of the last token of the previous page. Out-of-range values throw `SispError` |
 
-`TokenSummary` is `{ id, ownerReference, status, description, panLast4, minimumAmount, maxTransactions, maxAmount, limitDate }`. `TokenStatus` is `pending`, `active`, `failed`, `cancelling` or `cancelled`. The token itself is never part of a summary. See [Token enrollment](05-transaction-management.md#token-enrollment).
+`TokenSummary` is `{ id, ownerReference, status, description, panLast4, minimumAmount, maxTransactions, maxAmount, limitDate }`. `TokenStatus` is `pending`, `active`, `failed`, `cancelling` or `cancelled`. The token itself is never part of a summary. See [Token enrollment](05-transaction-management.md#token-enrollment) and [Token cancellation](05-transaction-management.md#token-cancellation).
 
 ### Events
 
@@ -67,6 +68,7 @@
 | `transaction:refunded` | stateful only (a verified total reversal callback settled a prepared total refund) | `{ transaction, amount, reason }` |
 | `transaction:reconciled` | stateful only | `{ transaction }` after a confirmed status is saved |
 | `token:enrolled` / `token:enrollment-failed` | stateful only | `{ token: TokenSummary, reason }` |
+| `token:cancelled` / `token:cancellation-failed` | stateful only | `{ token: TokenSummary, reason }`; `reason` is `null` on `token:cancelled` |
 | `token:callback-rejected` | stateful only | `{ reason, merchantRef, merchantSession }`, never the token or the payload |
 
 ### Utilities
@@ -79,9 +81,9 @@
 
 ### Errors
 
-`SispError` is the base class for `BlacklistedIdentifierError`, `RateLimitExceededError`, `TransactionNotFoundError`, `TransactionStateError`, `DuplicatePaymentIdentifierError`, `PaymentIntentAlreadyProcessingError`, `IdempotencyKeyReusedError`, `PaymentRetryLimitExceededError`, `UnableToGenerateUniquePaymentIdentifiersError`, `MissingThreeDSecureDataError`, `TransactionStatusTransportError`, `CorrelationRequiredError`, `RetentionWindowError`, `InvalidTokenEnrollmentError`, `TokenEncryptionKeyMissingError` and `TokenEnrollmentCredentialsError`.
+`SispError` is the base class for `BlacklistedIdentifierError`, `RateLimitExceededError`, `TransactionNotFoundError`, `TransactionStateError`, `DuplicatePaymentIdentifierError`, `PaymentIntentAlreadyProcessingError`, `IdempotencyKeyReusedError`, `PaymentRetryLimitExceededError`, `UnableToGenerateUniquePaymentIdentifiersError`, `MissingThreeDSecureDataError`, `TransactionStatusTransportError`, `CorrelationRequiredError`, `RetentionWindowError`, `InvalidTokenEnrollmentError`, `TokenEncryptionKeyMissingError`, `TokenCredentialsError`, `StoredTokenUnavailableError` and `InvalidTokenCancellationError`.
 
-`InvalidTokenEnrollmentError` carries `invalidFields` (`ownerReference`, `minimumAmount`, and `merchantRef` or `merchantSession` when a generator returns an identifier that is not exactly 15 characters). `TokenEncryptionKeyMissingError` means the storage has no current encryption key. `TokenEnrollmentCredentialsError` means enrollment was attempted on a scoped instance whose `posId` or `posAutCode` differs from the default credentials. The rejection reasons for the token callback are listed in [Token enrollment](05-transaction-management.md#token-enrollment).
+`InvalidTokenEnrollmentError` carries `invalidFields` (`ownerReference`, `minimumAmount`, and `merchantRef` or `merchantSession` when a generator returns an identifier that is not exactly 15 characters). `TokenEncryptionKeyMissingError` means the storage has no current encryption key. `TokenCredentialsError` means enrollment or cancellation was attempted on a scoped instance whose `posId` or `posAutCode` differs from the default credentials. `StoredTokenUnavailableError` ("The token is not available for this operation.") carries `tokenId` and means `tokens.cancel` found no token with that id, of the current point of sale and of that owner, that it may cancel: one that is `active`, or `cancelling` for longer than `tokens.staleCancellationMinutes`. `InvalidTokenCancellationError` carries `invalidFields`: `amount` when a request with transaction code `7` was signed with an amount other than exactly `0`, and `merchantRef` or `merchantSession` when `tokens.cancel` got an identifier that is not exactly 15 characters from a generator. The rejection reasons for the token callback are listed in [Token enrollment](05-transaction-management.md#token-enrollment).
 
 `RetentionWindowError` is itself the base for `RetentionWindowRequiredError`, thrown when neither `olderThanDays` nor `security.metadataRetentionDays` is set, and `RetentionWindowInvalidError`, thrown when the window is negative, fractional or `NaN`. The `prune-metadata` command catches the base class and reports either as a usage error.
 

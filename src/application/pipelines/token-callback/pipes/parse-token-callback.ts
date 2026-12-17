@@ -17,6 +17,14 @@ export class ParseTokenCallback implements TokenCallbackPipe {
       return;
     }
 
+    if (messageType === MessageType.TokenCancel) {
+      context.callback = { kind: 'cancellation', payload: callbackPayloadFrom(context.body) };
+
+      await next();
+
+      return;
+    }
+
     if (messageType !== MessageType.EnrollmentRequest) {
       context.fail(CallbackRejectionReasons.UnsupportedTokenCallback);
 

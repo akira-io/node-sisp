@@ -17,6 +17,10 @@ export interface TokenEnrollmentResponse {
   toJSON(): Omit<TokenEnrollmentResponse, 'token' | 'toJSON'>;
 }
 
+export function isGatewayTimestamp(value: string): boolean {
+  return /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(value);
+}
+
 export function tokenEnrollmentResponseFrom(
   data: Record<string, unknown>,
 ): TokenEnrollmentResponse | null {
@@ -30,7 +34,7 @@ export function tokenEnrollmentResponseFrom(
   if (
     !/^\d{9}$/.test(token) ||
     pan.length < 4 ||
-    !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(timeStamp) ||
+    !isGatewayTimestamp(timeStamp) ||
     !/^\d{1,13}(?:\.\d{1,3})?$/.test(maxAmountAllowed.trim()) ||
     !/^\d{1,2}$/.test(maxNumberOfTransactions.trim()) ||
     !isCalendarDate(limitDate)

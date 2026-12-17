@@ -9,6 +9,7 @@ export interface PaymentFingerprintData {
   posID?: string;
   currency?: string;
   transactionCode?: string;
+  token?: string;
 }
 
 export function generatePaymentFingerprint(token: string, data: PaymentFingerprintData): string {
@@ -20,7 +21,8 @@ export function generatePaymentFingerprint(token: string, data: PaymentFingerpri
     (data.merchantSession ?? '') +
     (data.posID ?? '') +
     (data.currency ?? '') +
-    (data.transactionCode ?? '');
+    (data.transactionCode ?? '') +
+    (data.token?.trim() ?? '');
 
   return sha512Base64(content);
 }

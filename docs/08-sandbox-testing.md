@@ -40,6 +40,10 @@ to be submitted for them. Add `status: 'success'` to keep that behaviour.
 
 A request with transaction code `5`, such as the one `sisp.tokens.enroll` returns, auto-submits to `/tokens/callback` instead of the payment callback. `success` answers with a signed `A` response (`merchantResp` `'0'`, a random nine digit token, a limit date one year ahead), `failed` with a signed `6` response, `cancelled` with `UserCancelled`, and `tampered` with an `A` response whose fingerprint is invalid. `service-payment` does not apply to an enrollment and answers HTTP 400. The token only appears in the auto-submitting form.
 
+### Token cancellation in the sandbox
+
+A request with transaction code `7`, such as the one `sisp.tokens.cancel` returns, also auto-submits to `/tokens/callback`. `success` answers with a signed `C` response (`merchantResp` `'0'`, `merchantRespPurchaseAmount` `'0'`), `failed` with a signed `6` response, `cancelled` with `UserCancelled`, and `tampered` with a `C` response whose fingerprint is invalid. `service-payment` answers HTTP 400, as for an enrollment. The chooser page drops the `token` field of the request, so the stored token never comes back in a sandbox page.
+
 ### What the sandbox cannot prove
 
 The sandbox signs callbacks with `generateCallbackFingerprint`, the same function the verifier
