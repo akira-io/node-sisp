@@ -42,6 +42,7 @@ beforeAll(() => {
   writeWorkspaceFile('src/over-limit.ts', sourceWithLines(301));
   writeWorkspaceFile('tests/over-limit.test.ts', sourceWithLines(301));
   writeWorkspaceFile('src/support/over-limit.generated.ts', sourceWithLines(301));
+  writeWorkspaceFile('tests/fixtures/over-limit.generated.ts', sourceWithLines(301));
 });
 
 afterAll(() => {
@@ -61,7 +62,11 @@ describe('file length limit', () => {
     expect(lintFile('src/at-limit.ts')).toEqual({ blocked: false, flagged: false });
   });
 
-  it('ignores generated files', () => {
+  it('ignores generated files wherever they live', () => {
+    expect(lintFile('tests/fixtures/over-limit.generated.ts')).toEqual({
+      blocked: false,
+      flagged: false,
+    });
     expect(lintFile('src/support/over-limit.generated.ts')).toEqual({
       blocked: false,
       flagged: false,
