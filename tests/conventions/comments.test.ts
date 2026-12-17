@@ -44,6 +44,8 @@ describe('findDisallowedComments', () => {
     ['@ts-expect-error', '// @ts-expect-error wrong on purpose\nexport const total: string = 1;\n'],
     ['@ts-ignore', '// @ts-ignore legacy\nexport const total: string = 1;\n'],
     ['a shebang', '#!/usr/bin/env node\nexport const total = 1;\n'],
+    ['a triple-slash directive', '/// <reference types="node" />\nexport const total = 1;\n'],
+    ['a coverage pragma', '/* v8 ignore next */\nexport const total = 1;\n'],
   ])('allows %s', (_, source) => {
     expect(commentLines(source)).toEqual([]);
   });

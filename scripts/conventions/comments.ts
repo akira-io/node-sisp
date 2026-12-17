@@ -6,7 +6,8 @@ import { isGeneratedPath } from './generated.ts';
 const CHECKED_DIRECTORIES = ['src/', 'tests/', 'scripts/'];
 const CHECKED_EXTENSION = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 const BUILD_OUTPUT = /(?:^|\/)(?:dist|node_modules)\//;
-const ALLOWED_COMMENT = /^\/[/*]\s*(?:TODO:|FIXME:|biome-ignore\b|@ts-expect-error\b|@ts-ignore\b)/;
+const ALLOWED_COMMENT =
+  /^(?:\/\/\/\s*<reference\b|\/[/*]\s*(?:TODO:|FIXME:|biome-ignore\b|@ts-expect-error\b|@ts-ignore\b|v8 ignore\b))/;
 
 const SCRIPT_KINDS: Record<string, ts.ScriptKind> = {
   '.tsx': ts.ScriptKind.TSX,

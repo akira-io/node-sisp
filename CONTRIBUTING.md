@@ -23,7 +23,7 @@ Open an issue at https://github.com/akira-io/node-sisp/issues. Include:
 
 ## Conventions
 
-Rules marked CI fail the `conventions` or `test` job and block the pull
+Rules marked CI fail the `conventions` or `test` check and block the pull
 request. The others are checked in review.
 
 - Conventional Commits on every commit: `type(scope): subject`, with type
@@ -36,7 +36,8 @@ request. The others are checked in review.
 - No comments in TypeScript and JavaScript files (`.ts`, `.tsx`, `.mts`,
   `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`) under `src/`, `tests/` and
   `scripts/`. Name things so the code explains itself. Allowed: `// TODO:`,
-  `// FIXME:`, `biome-ignore`, `@ts-expect-error`, `@ts-ignore`, shebangs.
+  `// FIXME:`, `biome-ignore`, `@ts-expect-error`, `@ts-ignore`,
+  `/// <reference ... />`, `/* v8 ignore ... */`, shebangs.
   Generated files (`*.generated.ts`) are exempt. (CI)
 - At most 300 lines per file in `src/` and `tests/`, generated files
   excepted. Split the file rather than raising the limit. (CI, via
