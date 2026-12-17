@@ -1,11 +1,16 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Sisp } from '../../src/application/sisp';
 import { CallbackRejectionReasons } from '../../src/domain/enums/callback-rejection-reason';
+import {
+  completedPayment,
+  listenToSettlement,
+  preparedTotalRefund,
+  refundEntriesOf,
+  reversalRef,
+  reversalSession,
+  totalReversal,
+} from '../helpers/reversal';
 import { createSideEffectSisp, settledTransaction } from '../helpers/side-effect-sisp';
-import { signedCallback } from './callback-pipeline-harness';
-
-const merchantRef = 'R20260612100000';
-const merchantSession = 'S20260612100000';
 
 let sisp: Sisp;
 
@@ -17,68 +22,13 @@ afterEach(async () => {
   await sisp.destroy();
 });
 
-async function completedPayment() {
-  const transaction = await settledTransaction(sisp, merchantRef, merchantSession);
-  const { transaction: completed } = await sisp.handleCallback(signedCallback());
-
-  expect(completed.status).toBe('completed');
-
-  return transaction;
-}
-
-async function preparedTotalRefund() {
-  const transaction = await completedPayment();
-  const current = await sisp.models.transactions.findById(transaction.id);
-
-  if (current === null) throw new Error('transaction missing');
-
-  return sisp.refund(current).full().reason('customer_request').process();
-}
-
-function totalReversal(overrides: Record<string, unknown> = {}, omitted: string[] = []) {
-  return signedCallback(
-    {
-      messageType: '10',
-      transactionCode: '4',
-      merchantResp: '',
-      merchantRespMessageID: 'REV-MSG-0001',
-      merchantRespTimeStamp: '2026-06-13 09:00:00',
-      ...overrides,
-    },
-    omitted,
-  );
-}
-
-function listen() {
-  const events = {
-    refunded: vi.fn(),
-    completed: vi.fn(),
-    failed: vi.fn(),
-    pending: vi.fn(),
-    verified: vi.fn(),
-    rejected: vi.fn(),
-  };
-  sisp.on('transaction:refunded', events.refunded);
-  sisp.on('payment:completed', events.completed);
-  sisp.on('payment:failed', events.failed);
-  sisp.on('payment:pending', events.pending);
-  sisp.on('callback:verified', events.verified);
-  sisp.on('callback:rejected', events.rejected);
-
-  return events;
-}
-
-function refundEntries(payload: unknown): Array<Record<string, unknown>> {
-  return (payload as { refunds: Array<Record<string, unknown>> }).refunds;
-}
-
 describe('total reversal callback', () => {
   it.each([
     ['with transactionCode 4', [] as string[]],
     ['without transactionCode', ['transactionCode']],
   ])('settles a prepared total refund as refunded %s', async (_label, omitted) => {
-    const prepared = await preparedTotalRefund();
-    const events = listen();
+    const prepared = await preparedTotalRefund(sisp);
+    const events = listenToSettlement(sisp);
     const payload = totalReversal({}, omitted);
 
     const outcome = await sisp.handleCallback(payload);
@@ -88,7 +38,7 @@ describe('total reversal callback', () => {
     expect(stored?.status).toBe('refunded');
     expect(stored?.refunded_at).not.toBeNull();
     expect(stored?.message_type).toBe('8');
-    expect(refundEntries(stored?.payload)[0]).toMatchObject({
+    expect(refundEntriesOf(stored?.payload)[0]).toMatchObject({
       submissionStatus: 'confirmed',
       gatewayMessageId: 'REV-MSG-0001',
     });
@@ -108,9 +58,9 @@ describe('total reversal callback', () => {
   });
 
   it('does not complete or refund on messageType 10 under transactionCode 1', async () => {
-    const prepared = await preparedTotalRefund();
+    const prepared = await preparedTotalRefund(sisp);
     const before = await sisp.models.transactions.findById(prepared.id);
-    const events = listen();
+    const events = listenToSettlement(sisp);
 
     const outcome = await sisp.handleCallback(totalReversal({ transactionCode: '1' }));
 
@@ -125,9 +75,9 @@ describe('total reversal callback', () => {
   });
 
   it('rejects a reversal whose fingerprint does not verify', async () => {
-    const prepared = await preparedTotalRefund();
+    const prepared = await preparedTotalRefund(sisp);
     const before = await sisp.models.transactions.findById(prepared.id);
-    const events = listen();
+    const events = listenToSettlement(sisp);
 
     const outcome = await sisp.handleCallback({ ...totalReversal(), fingerprint: 'forged' });
 
@@ -137,9 +87,9 @@ describe('total reversal callback', () => {
   });
 
   it('rejects a reversal for a payment with no prepared refund', async () => {
-    const transaction = await completedPayment();
+    const transaction = await completedPayment(sisp);
     const before = await sisp.models.transactions.findById(transaction.id);
-    const events = listen();
+    const events = listenToSettlement(sisp);
 
     const outcome = await sisp.handleCallback(totalReversal());
 
@@ -154,11 +104,11 @@ describe('total reversal callback', () => {
   });
 
   it('rejects a total reversal when only a partial refund was prepared', async () => {
-    const transaction = await completedPayment();
+    const transaction = await completedPayment(sisp);
     const current = await sisp.models.transactions.findById(transaction.id);
     if (current === null) throw new Error('transaction missing');
     await sisp.refund(current).amount(500).process();
-    const events = listen();
+    const events = listenToSettlement(sisp);
 
     const outcome = await sisp.handleCallback(totalReversal());
 
@@ -168,8 +118,8 @@ describe('total reversal callback', () => {
   });
 
   it('rejects a reversal for a payment that never completed', async () => {
-    const transaction = await settledTransaction(sisp, merchantRef, merchantSession);
-    const events = listen();
+    const transaction = await settledTransaction(sisp, reversalRef, reversalSession);
+    const events = listenToSettlement(sisp);
 
     const outcome = await sisp.handleCallback(totalReversal());
 
@@ -180,8 +130,8 @@ describe('total reversal callback', () => {
   });
 
   it('rejects a reversal whose amount differs from the prepared refund', async () => {
-    const prepared = await preparedTotalRefund();
-    const events = listen();
+    const prepared = await preparedTotalRefund(sisp);
+    const events = listenToSettlement(sisp);
 
     const outcome = await sisp.handleCallback(
       totalReversal({ merchantRespPurchaseAmount: '1499' }),
@@ -193,8 +143,8 @@ describe('total reversal callback', () => {
   });
 
   it('treats a repeated reversal callback as a replay', async () => {
-    const prepared = await preparedTotalRefund();
-    const events = listen();
+    const prepared = await preparedTotalRefund(sisp);
+    const events = listenToSettlement(sisp);
     const payload = totalReversal();
     await sisp.handleCallback(payload);
     const settled = await sisp.models.transactions.findById(prepared.id);
