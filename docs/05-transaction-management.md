@@ -53,6 +53,26 @@ The first payment creates attempt `1`. A retry marks the current attempt as supe
 
 Late callbacks are matched to attempts, not only to the parent transaction. A completed callback from an old attempt updates the parent transaction. A failed callback from an old superseded attempt stays on that attempt and does not overwrite the active retry.
 
+### Reporting the requested payment operation
+
+`paymentAttemptOperation(attempt)` reads the original request for that attempt. It returns the
+outbound `transactionCode` and a `tokenized` flag, but never returns the token. Use both fields
+when two requests share a transaction code.
+
+```ts
+import { paymentAttemptOperation, paymentRequestOperation } from '@akira-io/sisp';
+
+const operations = attempts.map(paymentAttemptOperation);
+
+// In stateless mode, save this summary when you build the outbound request.
+const operation = paymentRequestOperation(paymentRequest);
+```
+
+The attempt helper returns `null` if the original request details are unavailable. That is
+different from `tokenized: false`, which means the stored request had an empty token field.
+These helpers describe what the merchant requested. They do not verify a callback, prove
+settlement, create tokens, or change what the SDK stores.
+
 ## Retry
 
 Failed payments can be retried through a signed URL that expires after 30 minutes:

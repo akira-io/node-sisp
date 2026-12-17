@@ -160,6 +160,11 @@ export {
   type UnverifiedDccMetadata,
 } from './domain/value-objects/callback-payload';
 export {
+  type PaymentOperation,
+  paymentAttemptOperation,
+  paymentRequestOperation,
+} from './domain/value-objects/payment-operation';
+export {
   type PaymentRequest,
   paymentRequestToFormFields,
 } from './domain/value-objects/payment-request';
