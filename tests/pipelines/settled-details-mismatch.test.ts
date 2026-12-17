@@ -52,6 +52,29 @@ describe('signed callback with mismatched unsigned details', () => {
     expect(events.failed).not.toHaveBeenCalled();
   });
 
+  it('leaves a completed legacy row without an attempt untouched', async () => {
+    const legacy = await sisp.models.transactions.create({
+      merchantRef: reversalRef,
+      merchantSession: reversalSession,
+      amount: 1500,
+      currency: '132',
+      transactionCode: '1',
+    });
+    const completed = await sisp.models.transactions.update(legacy.id, {
+      status: 'completed',
+      transaction_id: 'TID-12345',
+      response_code: '01',
+      message_type: '8',
+    });
+    const events = listenToSettlement(sisp);
+
+    const outcome = await sisp.handleCallback(signedCallback({ currency: '840' }));
+
+    expect(outcome.reason).toBe(CallbackRejectionReasons.DetailsMismatch);
+    expect(await sisp.models.transactions.findById(legacy.id)).toEqual(completed);
+    expect(events.failed).not.toHaveBeenCalled();
+  });
+
   it('still fails a pending payment', async () => {
     const transaction = await settledTransaction(sisp, reversalRef, reversalSession);
     const events = listenToSettlement(sisp);

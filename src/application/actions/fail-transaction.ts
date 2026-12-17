@@ -30,6 +30,13 @@ export class FailTransactionAction {
     attempt: TransactionAttemptRecord | null = null,
   ): Promise<FailedTransactionResult> {
     return this.storage.transaction(async (tx) => {
+      if (attempt !== null) {
+        await tx.transactionAttempts.findByRefAndSessionForUpdate(
+          attempt.merchant_ref,
+          attempt.merchant_session,
+        );
+      }
+
       const locked = await tx.transactions.findByIdForUpdate(transaction.id);
 
       if (locked === null) {
