@@ -1,3 +1,5 @@
+import { TransactionCode } from './enums/transaction-code';
+
 export const SERVICE_REFERENCE_LENGTHS = Object.freeze({
   entityCode: 5,
   referenceNumber: 9,
@@ -5,46 +7,73 @@ export const SERVICE_REFERENCE_LENGTHS = Object.freeze({
 
 export type ServiceReferenceField = keyof typeof SERVICE_REFERENCE_LENGTHS;
 
-export function serviceReferenceMessage(field: ServiceReferenceField): string {
-  return `The ${field} must be exactly ${SERVICE_REFERENCE_LENGTHS[field]} digits.`;
+export const SERVICE_REFERENCE_FIELDS = Object.freeze(
+  Object.keys(SERVICE_REFERENCE_LENGTHS) as ServiceReferenceField[],
+);
+
+export function serviceReferenceMessage(
+  field: ServiceReferenceField,
+  transactionCode: string = TransactionCode.ServicePayment,
+): string {
+  const bound = isRecharge(transactionCode) ? 'at most' : 'exactly';
+
+  return `The ${field} must be ${bound} ${SERVICE_REFERENCE_LENGTHS[field]} digits.`;
 }
 
-export function serviceReferenceErrors(fields: readonly string[]): Record<string, string[]> {
+export function serviceReferenceErrors(
+  fields: readonly string[],
+  transactionCode: string = TransactionCode.ServicePayment,
+): Record<string, string[]> {
   return Object.fromEntries(
     fields
       .filter(isServiceReferenceField)
-      .map((field) => [field, [serviceReferenceMessage(field)]]),
+      .map((field) => [field, [serviceReferenceMessage(field, transactionCode)]]),
   );
 }
 
-export function serviceEntityCode(value: string): string | null {
-  return exactDigitText(value, SERVICE_REFERENCE_LENGTHS.entityCode);
+export function serviceReference(
+  field: ServiceReferenceField,
+  transactionCode: string,
+  value: unknown,
+): string | null {
+  const text = digitText(value);
+  const length = SERVICE_REFERENCE_LENGTHS[field];
+
+  if (text === null || text.length === 0 || !isDigits(text)) {
+    return null;
+  }
+
+  const fits = isRecharge(transactionCode) ? text.length <= length : text.length === length;
+
+  return fits ? text : null;
 }
 
-export function serviceReferenceNumber(value: string): string | null {
-  return exactDigitText(value, SERVICE_REFERENCE_LENGTHS.referenceNumber);
+export function acceptsServiceReference(
+  field: ServiceReferenceField,
+  transactionCode: string,
+  value: unknown,
+): boolean {
+  if (isRecharge(transactionCode) && isBlank(value)) {
+    return true;
+  }
+
+  return serviceReference(field, transactionCode, value) !== null;
 }
 
-export function isServiceEntityCode(value: unknown): boolean {
-  return exactDigitText(value, SERVICE_REFERENCE_LENGTHS.entityCode) !== null;
+export function carriesServiceReference(transactionCode: string): boolean {
+  return transactionCode === TransactionCode.ServicePayment || isRecharge(transactionCode);
 }
 
-export function isServiceReferenceNumber(value: unknown): boolean {
-  return exactDigitText(value, SERVICE_REFERENCE_LENGTHS.referenceNumber) !== null;
+function isRecharge(transactionCode: string): boolean {
+  return transactionCode === TransactionCode.PhoneRecharge;
+}
+
+function isBlank(value: unknown): boolean {
+  return value === undefined || value === null || value === '';
 }
 
 function isServiceReferenceField(field: string): field is ServiceReferenceField {
   return Object.hasOwn(SERVICE_REFERENCE_LENGTHS, field);
-}
-
-function exactDigitText(value: unknown, length: number): string | null {
-  const text = digitText(value);
-
-  if (text === null || text.length !== length || !isDigits(text)) {
-    return null;
-  }
-
-  return text;
 }
 
 function digitText(value: unknown): string | null {

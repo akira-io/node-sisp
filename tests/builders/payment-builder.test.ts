@@ -143,6 +143,34 @@ describe('PaymentBuilder', () => {
     ).toThrow('Invalid fields: referenceNumber.');
   });
 
+  it('refuses to sign a recharge whose phone number is longer than the protocol field', () => {
+    const build = () =>
+      builderFor({ transactionCode: '3' })
+        .amount(100)
+        .entityCode('00003')
+        .referenceNumber('9912345678')
+        .build();
+
+    expect(build).toThrow(InvalidServicePaymentReferenceError);
+    expect(build).toThrow(
+      'Recharges accept an entityCode of at most 5 digits and a referenceNumber of at most 9 digits. Invalid fields: referenceNumber.',
+    );
+  });
+
+  it.each([
+    '9912345',
+    '991234567',
+  ])('signs a recharge with the phone number %s as given', (phone) => {
+    const request = builderFor({ transactionCode: '3' })
+      .amount(100)
+      .entityCode('00003')
+      .referenceNumber(phone)
+      .build();
+
+    expect(request.entityCode).toBe('00003');
+    expect(request.referenceNumber).toBe(phone);
+  });
+
   it('signs a service payment that carries both references', () => {
     const request = builderFor({ transactionCode: '2' })
       .amount(100)

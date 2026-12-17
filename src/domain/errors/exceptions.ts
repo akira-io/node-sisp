@@ -1,6 +1,9 @@
 import { MERCHANT_IDENTIFIER_MAX_LENGTH } from '../../support/generators';
 import { STORED_TOKEN_LIMIT_MESSAGES, type StoredTokenLimit } from '../enums/stored-token-limit';
-import { UNSUPPORTED_TOKEN_LIFECYCLE_PAYMENT_MESSAGE } from '../enums/transaction-code';
+import {
+  TransactionCode,
+  UNSUPPORTED_TOKEN_LIFECYCLE_PAYMENT_MESSAGE,
+} from '../enums/transaction-code';
 import { SERVICE_REFERENCE_LENGTHS } from '../service-payment-reference';
 import { TOKEN_OWNER_REFERENCE_MAX_LENGTH } from '../value-objects/token-summary';
 
@@ -108,11 +111,22 @@ export class MissingThreeDSecureDataError extends SispError {
 }
 
 export class InvalidServicePaymentReferenceError extends SispError {
-  constructor(readonly invalidFields: readonly string[]) {
+  constructor(
+    readonly invalidFields: readonly string[],
+    readonly transactionCode: string = TransactionCode.ServicePayment,
+  ) {
     super(
-      `Service payments require a ${SERVICE_REFERENCE_LENGTHS.entityCode}-digit entityCode and a ${SERVICE_REFERENCE_LENGTHS.referenceNumber}-digit referenceNumber. Invalid fields: ${invalidFields.join(', ')}.`,
+      `${invalidServiceReferenceRule(transactionCode)} Invalid fields: ${invalidFields.join(', ')}.`,
     );
   }
+}
+
+function invalidServiceReferenceRule(transactionCode: string): string {
+  const { entityCode, referenceNumber } = SERVICE_REFERENCE_LENGTHS;
+
+  return transactionCode === TransactionCode.PhoneRecharge
+    ? `Recharges accept an entityCode of at most ${entityCode} digits and a referenceNumber of at most ${referenceNumber} digits.`
+    : `Service payments require a ${entityCode}-digit entityCode and a ${referenceNumber}-digit referenceNumber.`;
 }
 
 export class TransactionStatusTransportError extends SispError {

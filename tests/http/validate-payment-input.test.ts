@@ -234,7 +234,7 @@ describe('validatePaymentInput', () => {
     expect(validatePaymentInput(numbers, undefined, '2').valid).toBe(true);
   });
 
-  it('leaves entity and reference optional for every other transaction code', () => {
+  it('leaves entity and reference optional for purchases and recharges', () => {
     expect(validatePaymentInput(validBody).valid).toBe(true);
     expect(
       validatePaymentInput({ ...validBody, entityCode: '12', referenceNumber: 'nope' }).valid,

@@ -25,7 +25,7 @@ const GUARD_ERROR_STATUSES: ReadonlyArray<readonly [new (...args: never[]) => Er
 
 export function guardErrorResult(error: unknown): HttpResult {
   if (error instanceof InvalidServicePaymentReferenceError) {
-    return invalidData(serviceReferenceErrors(error.invalidFields));
+    return invalidData(serviceReferenceErrors(error.invalidFields, error.transactionCode));
   }
 
   for (const [errorClass, status] of GUARD_ERROR_STATUSES) {

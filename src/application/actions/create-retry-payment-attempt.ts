@@ -4,7 +4,7 @@ import {
   TransactionStateError,
   UnableToGenerateUniquePaymentIdentifiersError,
 } from '../../domain/errors/exceptions';
-import { serviceEntityCode, serviceReferenceNumber } from '../../domain/service-payment-reference';
+import { serviceReference } from '../../domain/service-payment-reference';
 import {
   type PaymentRequest,
   storedPaymentRequest,
@@ -52,8 +52,16 @@ export class CreateRetryPaymentAttemptAction {
             tx.transactions.update(transaction.id, {
               merchant_session: paymentRequest.merchantSession,
               currency: paymentRequest.currency,
-              entity_code: serviceEntityCode(paymentRequest.entityCode),
-              reference_number: serviceReferenceNumber(paymentRequest.referenceNumber),
+              entity_code: serviceReference(
+                'entityCode',
+                paymentRequest.transactionCode,
+                paymentRequest.entityCode,
+              ),
+              reference_number: serviceReference(
+                'referenceNumber',
+                paymentRequest.transactionCode,
+                paymentRequest.referenceNumber,
+              ),
               transaction_id: null,
               message_type: null,
               merchant_response: null,
