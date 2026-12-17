@@ -1,6 +1,6 @@
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { setTimeout } from 'node:timers/promises';
+import { readDistTagsWithNpm } from './dist-tags/registry.ts';
 import { REGISTRY_POLLING_DEFAULTS, verifyDistTags } from './dist-tags/verify.ts';
 
 const manifest = JSON.parse(readFileSync('package.json', 'utf8')) as {
@@ -18,11 +18,7 @@ const problems = await verifyDistTags(
   { packageName: manifest.name, version: manifest.version, distTag },
   {
     readDistTags: () =>
-      execFileSync('npm', ['view', manifest.name, 'dist-tags', '--json', '--prefer-online'], {
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-        timeout: REGISTRY_POLLING_DEFAULTS.readTimeoutMilliseconds,
-      }),
+      readDistTagsWithNpm(manifest.name, REGISTRY_POLLING_DEFAULTS.readTimeoutMilliseconds),
     wait: async (milliseconds) => {
       process.stdout.write(`Waiting ${milliseconds / 1000}s for the registry to propagate.\n`);
       await setTimeout(milliseconds);

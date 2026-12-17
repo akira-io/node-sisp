@@ -21,11 +21,6 @@ export interface RegistryPolling {
   delayMilliseconds: number;
 }
 
-interface Evaluation {
-  settled: boolean;
-  problems: string[];
-}
-
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -69,33 +64,32 @@ function findStalePrereleaseTags(packageName: string, tags: DistTags): string[] 
     );
 }
 
-function evaluate(release: PublishedRelease, readDistTags: () => string): Evaluation {
+function isPublishedOrSuperseded(tags: DistTags, release: PublishedRelease): boolean {
+  return [tags[release.distTag], tags.latest].some(
+    (taggedVersion) =>
+      taggedVersion !== undefined && compareVersions(taggedVersion, release.version) >= 0,
+  );
+}
+
+function findProblems(release: PublishedRelease, readDistTags: () => string): string[] {
   const { packageName, version, distTag } = release;
   let tags: DistTags;
 
   try {
     tags = parseDistTags(readDistTags());
   } catch (error) {
-    return {
-      settled: false,
-      problems: [
-        `the registry returned no valid dist-tags for ${packageName} (${errorMessage(error)}). Inspect them: npm view ${packageName} dist-tags --json`,
-      ],
-    };
+    return [
+      `the registry returned no valid dist-tags for ${packageName} (${errorMessage(error)}). Inspect them: npm view ${packageName} dist-tags --json`,
+    ];
   }
 
-  const taggedVersion = tags[distTag];
-
-  if (taggedVersion === undefined || compareVersions(taggedVersion, version) < 0) {
-    return {
-      settled: false,
-      problems: [
-        `dist-tag "${distTag}" points at ${taggedVersion ?? 'nothing'}, not at the published ${version}. Point it at the release: npm dist-tag add ${packageName}@${version} ${distTag}`,
-      ],
-    };
+  if (!isPublishedOrSuperseded(tags, release)) {
+    return [
+      `dist-tag "${distTag}" points at ${tags[distTag] ?? 'nothing'}, not at the published ${version}. Point it at the release: npm dist-tag add ${packageName}@${version} ${distTag}`,
+    ];
   }
 
-  return { settled: true, problems: findStalePrereleaseTags(packageName, tags) };
+  return findStalePrereleaseTags(packageName, tags);
 }
 
 export async function verifyDistTags(
@@ -106,13 +100,13 @@ export async function verifyDistTags(
     throw new Error(`attempts must be a positive integer, got ${polling.attempts}`);
   }
 
-  let evaluation: Evaluation = { settled: false, problems: [] };
+  let problems: string[] = [];
 
   for (let attempt = 1; attempt <= polling.attempts; attempt++) {
-    evaluation = evaluate(release, polling.readDistTags);
+    problems = findProblems(release, polling.readDistTags);
 
-    if (evaluation.settled) {
-      return evaluation.problems;
+    if (problems.length === 0) {
+      return problems;
     }
 
     if (attempt < polling.attempts) {
@@ -120,5 +114,5 @@ export async function verifyDistTags(
     }
   }
 
-  return evaluation.problems;
+  return problems;
 }
