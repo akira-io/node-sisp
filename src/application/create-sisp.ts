@@ -10,6 +10,7 @@ import { CanRetryPaymentAction } from './actions/can-retry-payment';
 import { CancelTransactionAction } from './actions/cancel-transaction';
 import { CreateRetryPaymentAttemptAction } from './actions/create-retry-payment-attempt';
 import { RefundTransactionAction } from './actions/refund-transaction';
+import { ResolveRetryTokenAction } from './actions/resolve-retry-token';
 import { RetryPaymentAction } from './actions/retry-payment';
 import { StoreRequestMetadataAction } from './actions/store-request-metadata';
 import {
@@ -21,6 +22,7 @@ import {
 } from './config';
 import { SispEventEmitter } from './events';
 import { Sisp, type SispModels } from './sisp';
+import { TokenVault } from './tokens/token-vault';
 import { StatefulCallbackVerifier } from './verifiers/stateful-callback-verifier';
 import { wireCredentialScopedServices } from './wiring';
 
@@ -67,7 +69,10 @@ export async function createSisp(config: SispConfig): Promise<Sisp> {
 
   const urlSigner = new UrlSigner(resolved.appKey);
   const cancelTransaction = new CancelTransactionAction(models.transactions, events);
-  const retryPayment = new RetryPaymentAction(services.buildRequestPayload);
+  const retryPayment = new RetryPaymentAction(
+    services.buildRequestPayload,
+    new ResolveRetryTokenAction(storage, () => new TokenVault(storage.tokenCrypto())),
+  );
   const canRetryPayment = new CanRetryPaymentAction(resolved);
   const createRetryAttempt = new CreateRetryPaymentAttemptAction(
     resolved,

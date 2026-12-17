@@ -35,7 +35,7 @@ export class CreateRetryPaymentAttemptAction {
     }
 
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-      const paymentRequest = this.retryPayment.handle(transaction);
+      const paymentRequest = await this.retryPayment.handle(transaction);
 
       try {
         await this.storage.transaction(async (tx) => {

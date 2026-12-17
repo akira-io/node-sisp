@@ -94,7 +94,7 @@ export class LifecycleHandlers {
 
     try {
       if (request.method.toUpperCase() === 'GET') {
-        return this.renderRetryForm(retryPayment.handle(transaction, false));
+        return this.renderRetryForm(await retryPayment.handle(transaction, false));
       }
 
       return this.renderRetryForm(await createRetryAttempt.handle(transaction));
@@ -223,7 +223,10 @@ export class LifecycleHandlers {
   async retryAvailability(transaction: TransactionRecord): Promise<RetryAvailability> {
     const attemptCount = await this.paymentAttemptCount(transaction.id);
 
-    if (!this.deps.canRetryPayment.handle(transaction, attemptCount)) {
+    if (
+      !this.deps.canRetryPayment.handle(transaction, attemptCount) ||
+      !(await this.deps.retryPayment.isTokenUsable(transaction))
+    ) {
       return { allowed: false, url: null };
     }
 
