@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Sisp } from '../../src';
+import { type Sisp, StoredTokenLimit, StoredTokenLimitExceededError } from '../../src';
 import { TokenStatus } from '../../src/domain/enums/token-status';
 import type { TransactionRecord } from '../../src/domain/records';
 import type { HttpRequestInfo } from '../../src/infrastructure/http/request-info';
@@ -152,6 +152,43 @@ describe('retrying a stored token payment', () => {
       data: { message: 'The token is not available for this operation.' },
     });
     expect(await retryAvailability(failed.id)).toMatchObject({ allowRetry: false, retryUrl: null });
+  });
+
+  it.each([
+    ['its maximum total amount', { max_amount_cents: 4_000 }, StoredTokenLimit.MaxAmount, true],
+    ['its minimum amount', { minimum_amount_cents: 3_000 }, StoredTokenLimit.MinimumAmount, false],
+  ])('refuses a retry that would break %s', async (_case, changes, limit, payOther) => {
+    const id = await activeToken(sisp);
+    const failed = await failedTokenPayment(id);
+
+    if (payOther) {
+      const { transaction: other } = await sisp.tokens.pay(tokenPayment(id));
+      await sisp.models.transactions.update(other.id, { status: 'completed' });
+    }
+
+    await sisp.storage.tokens.update(id, changes);
+
+    const result = await sisp.handlers.handleRetryPayment(
+      retryRequest(sisp.signedRetryUrl(failed.id)),
+    );
+
+    expect(result).toEqual({
+      type: 'json',
+      status: 409,
+      data: { message: new StoredTokenLimitExceededError(id, limit).message },
+    });
+    expect(await retryAvailability(failed.id)).toMatchObject({ allowRetry: false });
+  });
+
+  it('offers no retry URL once the token was cancelled', async () => {
+    const id = await activeToken(sisp);
+    const failed = await failedTokenPayment(id);
+    await sisp.storage.tokens.update(id, { status: TokenStatus.Cancelled });
+
+    expect(await retryAvailability(failed.id)).toMatchObject({
+      allowRetry: false,
+      retryUrl: null,
+    });
   });
 
   it('offers a retry URL while the token is usable', async () => {
