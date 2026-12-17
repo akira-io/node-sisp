@@ -273,7 +273,7 @@ tokenized Boolean @default(false)
 
 Knex migration `0011_create_tokens_table` and the `SispToken` Prisma model add `sisp_tokens`. Key rotation does not need them: on knex with `autoMigrate: false` before 0011 has run, on Drizzle with `autoMigrate: false` and a schema migrated by Drizzle Kit before the table existed, or on a Prisma Client generated from a schema without `SispToken`, `sisp rotate-key` skips `sisp_tokens` and rotates the other tables. Drizzle asks the database catalog (`sqlite_master`, `pg_tables` in the current schema on PostgreSQL, `information_schema.tables` on MySQL) whether a table of that exact name exists.
 
-`appKey` can be rotated without losing rows: set the new key in `appKey`, keep the old one in `previousAppKeys`, and run `sisp rotate-key`. See [Security](07-security.md#rotating-appkey) for the procedure, the order the steps have to run in, and why the deploy cannot be rolled back afterwards. A key shorter than 32 characters is refused outside sandbox mode, so an installation still holding a short key needs `allowWeakAppKey: true` until the rotation onto a full-length key has finished.
+`appKey` can be rotated without losing rows. It takes two deploys before `sisp rotate-key`: the first ships the new key only in `previousAppKeys`, the second promotes it to `appKey`. See [Security](07-security.md#rotating-appkey) for the procedure, the order the steps have to run in, and why the deploy cannot be rolled back afterwards. A key shorter than 32 characters is refused outside sandbox mode, so an installation still holding a short key needs `allowWeakAppKey: true` until the rotation onto a full-length key has finished.
 
 ## Request metadata retention
 
