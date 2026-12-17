@@ -13,6 +13,7 @@ import { makeMaintenanceRepository } from './repositories/maintenance';
 import { makePaymentIntentRepository } from './repositories/payment-intent';
 import { makeRateLimitRepository } from './repositories/rate-limit';
 import { makeRequestMetadataRepository } from './repositories/request-metadata';
+import { makeTokenRepository } from './repositories/token';
 import { makeTransactionRepository } from './repositories/transaction';
 import { makeTransactionAttemptRepository } from './repositories/transaction-attempt';
 import { makeTransactionItemRepository } from './repositories/transaction-item';
@@ -30,6 +31,7 @@ class PrismaStorage implements SispStorage {
   readonly blacklist: ReturnType<typeof makeBlacklistRepository>;
   readonly rateLimits: ReturnType<typeof makeRateLimitRepository>;
   readonly requestMetadata: ReturnType<typeof makeRequestMetadataRepository>;
+  readonly tokens: ReturnType<typeof makeTokenRepository>;
   readonly maintenance: ReturnType<typeof makeMaintenanceRepository>;
 
   constructor(
@@ -48,6 +50,7 @@ class PrismaStorage implements SispStorage {
     this.blacklist = makeBlacklistRepository(prisma, tables);
     this.rateLimits = makeRateLimitRepository(prisma, tables, provider, txOptions);
     this.requestMetadata = makeRequestMetadataRepository(prisma, tables, cipher);
+    this.tokens = makeTokenRepository(prisma, tables, provider);
     this.maintenance = makeMaintenanceRepository(prisma, tables, cipher, provider, txOptions);
   }
 
@@ -81,6 +84,7 @@ class PrismaStorage implements SispStorage {
       blacklist: makeBlacklistRepository(txc, this.tables),
       rateLimits: makeRateLimitRepository(txc, this.tables, this.provider, this.txOptions),
       requestMetadata: makeRequestMetadataRepository(txc, this.tables, this.cipher),
+      tokens: makeTokenRepository(txc, this.tables, this.provider),
       maintenance: makeMaintenanceRepository(
         txc,
         this.tables,

@@ -96,6 +96,7 @@ export type {
   RequestMetadataRepository,
   SispStorage,
   SispStorageTx,
+  TokenRepository,
   TransactionAttemptRepository,
   TransactionItemRepository,
   TransactionLogRepository,
@@ -116,6 +117,7 @@ export {
   SUCCESS_MESSAGE_TYPES,
   TOKEN_LIFECYCLE_MESSAGE_TYPES,
 } from './domain/enums/message-type';
+export { TokenStatus } from './domain/enums/token-status';
 export { RefundTransactionCode, TransactionCode } from './domain/enums/transaction-code';
 export { TransactionStatus } from './domain/enums/transaction-status';
 export {
@@ -132,6 +134,7 @@ export {
   RetentionWindowInvalidError,
   RetentionWindowRequiredError,
   SispError,
+  TokenEncryptionKeyMissingError,
   TransactionNotFoundError,
   TransactionStateError,
   TransactionStatusTransportError,
@@ -143,6 +146,7 @@ export type {
   InvoiceRecord,
   PaymentIntentRecord,
   RequestMetadataRecord,
+  TokenRecord,
   TransactionAttemptRecord,
   TransactionItemRecord,
   TransactionLogRecord,
@@ -153,8 +157,10 @@ export type {
   ListByTransactionOptions,
   ListTransactionsOptions,
   NewRequestMetadata,
+  NewTokenRecord,
   NewTransaction,
   RateLimitHit,
+  TokenChanges,
   TransactionAttemptChanges,
   TransactionChanges,
 } from './domain/storage-types';

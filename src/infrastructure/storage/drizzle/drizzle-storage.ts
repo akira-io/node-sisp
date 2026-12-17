@@ -13,6 +13,7 @@ import { makeMaintenanceRepository } from './repositories/maintenance';
 import { makePaymentIntentRepository } from './repositories/payment-intent';
 import { makeRateLimitRepository } from './repositories/rate-limit';
 import { makeRequestMetadataRepository } from './repositories/request-metadata';
+import { makeTokenRepository } from './repositories/token';
 import { makeTransactionRepository } from './repositories/transaction';
 import { makeTransactionAttemptRepository } from './repositories/transaction-attempt';
 import { makeTransactionItemRepository } from './repositories/transaction-item';
@@ -39,6 +40,7 @@ function repositories(context: RepositoryContext): SispStorageTx {
     blacklist: makeBlacklistRepository(context),
     rateLimits: makeRateLimitRepository(context),
     requestMetadata: makeRequestMetadataRepository(context),
+    tokens: makeTokenRepository(context),
     maintenance: makeMaintenanceRepository(context),
   };
 }
@@ -53,6 +55,7 @@ class DrizzleStorage implements SispStorage {
   readonly blacklist: SispStorageTx['blacklist'];
   readonly rateLimits: SispStorageTx['rateLimits'];
   readonly requestMetadata: SispStorageTx['requestMetadata'];
+  readonly tokens: SispStorageTx['tokens'];
   readonly maintenance: SispStorageTx['maintenance'];
 
   constructor(
@@ -70,6 +73,7 @@ class DrizzleStorage implements SispStorage {
     this.blacklist = built.blacklist;
     this.rateLimits = built.rateLimits;
     this.requestMetadata = built.requestMetadata;
+    this.tokens = built.tokens;
     this.maintenance = built.maintenance;
   }
 

@@ -8,6 +8,7 @@ import { addTransactionServicePaymentReference } from './add-transaction-service
 import { addTransactionTokenized } from './add-transaction-tokenized';
 import { createPaymentIntentsTable } from './create-payment-intents-table';
 import { createSispTables } from './create-sisp-tables';
+import { createTokensTable } from './create-tokens-table';
 import { createTransactionAttemptsTable } from './create-transaction-attempts-table';
 import { createTransactionLogsTable } from './create-transaction-logs-table';
 
@@ -33,4 +34,5 @@ export const SISP_MIGRATIONS: readonly SispMigration[] = [
     up: addTransactionServicePaymentReference,
   },
   { name: '0010_add_transaction_tokenized', up: addTransactionTokenized },
+  { name: '0011_create_tokens_table', up: createTokensTable },
 ];

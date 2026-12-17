@@ -7,6 +7,7 @@ import { runPaymentIntentsContract } from './contract/payment-intents';
 import { runRateLimitsContract } from './contract/rate-limits';
 import { runRequestMetadataContract } from './contract/request-metadata';
 import { runRowLocksContract } from './contract/row-locks';
+import { runTokensContract } from './contract/tokens';
 import { runTransactionAttemptsContract } from './contract/transaction-attempts';
 import { runTransactionItemsContract } from './contract/transaction-items';
 import { runTransactionsContract } from './contract/transactions';
@@ -54,4 +55,5 @@ export function runStorageContract(makeSubject: () => Promise<ContractSubject>):
   runRequestMetadataContract(getSubject);
   runMaintenanceContract(getSubject);
   runLegacyEnvelopeContract(getSubject);
+  runTokensContract(getSubject);
 }

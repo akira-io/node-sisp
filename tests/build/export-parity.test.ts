@@ -56,6 +56,8 @@ const PACKAGE_ROOT_EXPORTS = [
   'StatelessSispHttpHandlers',
   'StaticCredentialsResolver',
   'TOKEN_LIFECYCLE_MESSAGE_TYPES',
+  'TokenEncryptionKeyMissingError',
+  'TokenStatus',
   'TransactionCode',
   'TransactionNotFoundError',
   'TransactionStateError',

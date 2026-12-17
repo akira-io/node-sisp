@@ -220,3 +220,34 @@ model SispRequestMetadata {
   @@index([transactionId])
   @@map("sisp_request_metadata")
 }
+
+model SispToken {
+  id                          BigInt    @id @default(autoincrement())
+  posId                       String    @map("pos_id")
+  ownerReference              String    @map("owner_reference")
+  token                       String?
+  tokenHash                   String?   @map("token_hash")
+  description                 String?
+  panLast4                    String?   @map("pan_last4")
+  minimumAmountCents          BigInt    @map("minimum_amount_cents")
+  maxTransactions             Int?      @map("max_transactions")
+  maxAmountCents              BigInt?   @map("max_amount_cents")
+  limitDate                   DateTime? @map("limit_date")
+  status                      String    @default("pending")
+  enrollmentMerchantRef       String    @map("enrollment_merchant_ref")
+  enrollmentMerchantSession   String    @map("enrollment_merchant_session")
+  cancellationMerchantRef     String?   @map("cancellation_merchant_ref")
+  cancellationMerchantSession String?   @map("cancellation_merchant_session")
+  enrollmentMessageId         String?   @map("enrollment_message_id")
+  cancellationMessageId       String?   @map("cancellation_message_id")
+  activatedAt                 DateTime? @map("activated_at")
+  cancelledAt                 DateTime? @map("cancelled_at")
+  createdAt                   DateTime? @map("created_at")
+  updatedAt                   DateTime? @map("updated_at")
+
+  @@unique([posId, tokenHash])
+  @@unique([enrollmentMerchantRef, enrollmentMerchantSession])
+  @@unique([cancellationMerchantRef, cancellationMerchantSession])
+  @@index([ownerReference])
+  @@map("sisp_tokens")
+}

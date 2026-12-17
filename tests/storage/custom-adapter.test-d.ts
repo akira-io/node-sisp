@@ -10,6 +10,7 @@ import type {
   ListTransactionsOptions,
   MaintenanceRepository,
   NewRequestMetadata,
+  NewTokenRecord,
   NewTransaction,
   PaymentIntentRecord,
   PaymentIntentRepository,
@@ -22,6 +23,9 @@ import type {
   RequestMetadataRepository,
   SispStorage,
   SispStorageTx,
+  TokenChanges,
+  TokenRecord,
+  TokenRepository,
   TransactionAttemptChanges,
   TransactionAttemptRecord,
   TransactionAttemptRepository,
@@ -190,6 +194,33 @@ const requestMetadata: RequestMetadataRepository = {
   },
 };
 
+const tokens: TokenRepository = {
+  async create(_input: NewTokenRecord): Promise<TokenRecord> {
+    return pending();
+  },
+  async findById(_id: number) {
+    return pending();
+  },
+  async findByEnrollmentRequest(_merchantRef: string, _merchantSession: string) {
+    return pending();
+  },
+  async findByCancellationRequest(_merchantRef: string, _merchantSession: string) {
+    return pending();
+  },
+  async findActiveByHash(_posId: string, _hashes: readonly string[]) {
+    return pending();
+  },
+  async listByOwner(_posId: string, _ownerReference: string): Promise<TokenRecord[]> {
+    return pending();
+  },
+  async lockById(_id: number) {
+    return pending();
+  },
+  async update(_id: number, _changes: TokenChanges): Promise<TokenRecord> {
+    return pending();
+  },
+};
+
 const maintenance: MaintenanceRepository = {
   async reencryptBatch(_spec: ReencryptSpec): Promise<ReencryptResult> {
     return pending();
@@ -206,6 +237,7 @@ class CustomStorage implements SispStorage {
   readonly blacklist = blacklist;
   readonly rateLimits = rateLimits;
   readonly requestMetadata = requestMetadata;
+  readonly tokens = tokens;
   readonly maintenance = maintenance;
 
   async transaction<T>(_work: (tx: SispStorageTx) => Promise<T>): Promise<T> {

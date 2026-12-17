@@ -76,6 +76,7 @@ export const DELEGATE_NAMES = {
   blacklist: 'sispBlacklist',
   rateLimits: 'sispRateLimit',
   requestMetadata: 'sispRequestMetadata',
+  tokens: 'sispToken',
 } as const;
 
 export function delegate(client: PrismaClientLike, name: string): PrismaDelegate {

@@ -25,6 +25,7 @@ export const PRISMA_ENCRYPTED_FIELDS: Record<string, string> = {
   old_values: 'oldValues',
   new_values: 'newValues',
   custom_metadata: 'customMetadata',
+  token: 'token',
 };
 
 function field(column: string): string {

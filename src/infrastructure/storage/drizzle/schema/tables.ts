@@ -1,9 +1,6 @@
 import type { ColumnSpec, TableSpec } from './spec';
-
-const TIMESTAMPS: readonly ColumnSpec[] = [
-  { name: 'created_at', type: { kind: 'timestamp' } },
-  { name: 'updated_at', type: { kind: 'timestamp' } },
-];
+import { TIMESTAMPS } from './timestamps';
+import { tokens } from './token-table';
 
 const CUSTOMER_COLUMNS: readonly ColumnSpec[] = [
   { name: 'customer_name', type: { kind: 'string' } },
@@ -269,4 +266,5 @@ export const SISP_TABLE_SPECS: readonly TableSpec[] = [
   blacklist,
   rateLimits,
   requestMetadata,
+  tokens,
 ];

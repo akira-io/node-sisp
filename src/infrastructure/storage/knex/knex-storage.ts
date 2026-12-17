@@ -10,6 +10,7 @@ import { Maintenance } from './models/maintenance';
 import { PaymentIntent } from './models/payment-intent';
 import { RateLimit } from './models/rate-limit';
 import { RequestMetadata } from './models/request-metadata';
+import { Token } from './models/token';
 import { Transaction } from './models/transaction';
 import { TransactionAttempt } from './models/transaction-attempt';
 import { TransactionItem } from './models/transaction-item';
@@ -25,6 +26,7 @@ export class KnexStorage implements SispStorage {
   readonly blacklist: Blacklist;
   readonly rateLimits: RateLimit;
   readonly requestMetadata: RequestMetadata;
+  readonly tokens: Token;
   readonly maintenance: Maintenance;
 
   private constructor(
@@ -42,6 +44,7 @@ export class KnexStorage implements SispStorage {
     this.blacklist = new Blacklist(db, tables);
     this.rateLimits = new RateLimit(db, tables);
     this.requestMetadata = new RequestMetadata(db, tables, cipher);
+    this.tokens = new Token(db, tables);
     this.maintenance = new Maintenance(db, tables, cipher);
   }
 
@@ -87,6 +90,7 @@ export class KnexStorage implements SispStorage {
       blacklist: this.blacklist.withConnection(trx),
       rateLimits: this.rateLimits.withConnection(trx),
       requestMetadata: this.requestMetadata.withConnection(trx),
+      tokens: this.tokens.withConnection(trx),
       maintenance: this.maintenance.withConnection(trx),
     };
   }

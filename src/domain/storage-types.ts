@@ -1,5 +1,5 @@
 import type { TransactionStatus } from './enums/transaction-status';
-import type { RequestMetadataRecord } from './records';
+import type { RequestMetadataRecord, TokenRecord } from './records';
 
 export interface ListByTransactionOptions {
   limit?: number;
@@ -84,3 +84,16 @@ export type NewRequestMetadata = Omit<
   'id' | 'created_at' | 'updated_at'
 > &
   Pick<RequestMetadataRecord, 'ip_address'>;
+
+type RequiredTokenColumns =
+  | 'pos_id'
+  | 'owner_reference'
+  | 'minimum_amount_cents'
+  | 'status'
+  | 'enrollment_merchant_ref'
+  | 'enrollment_merchant_session';
+
+export type NewTokenRecord = Pick<TokenRecord, RequiredTokenColumns> &
+  Partial<Omit<TokenRecord, RequiredTokenColumns | 'id' | 'created_at' | 'updated_at'>>;
+
+export type TokenChanges = Partial<Omit<TokenRecord, 'id' | 'pos_id' | 'created_at'>>;

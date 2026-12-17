@@ -44,6 +44,7 @@ export interface SispTables {
   rateLimits: string;
   blacklist: string;
   transactionLogs: string;
+  tokens: string;
 }
 
 export interface SispGenerators {
@@ -164,6 +165,7 @@ export const DEFAULT_TABLES: SispTables = {
   rateLimits: 'sisp_rate_limits',
   blacklist: 'sisp_blacklist',
   transactionLogs: 'sisp_transaction_logs',
+  tokens: 'sisp_tokens',
 };
 const DEFAULT_IDENTIFIER_GENERATION: IdentifierGenerationConfig = {
   maxAttempts: 5,

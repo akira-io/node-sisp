@@ -218,3 +218,34 @@ model SispRequestMetadata {
   @@index([transactionId])
   @@map("sisp_request_metadata")
 }
+
+model SispToken {
+  id                          BigInt    @id @default(autoincrement())
+  posId                       String    @map("pos_id") @db.VarChar(8)
+  ownerReference              String    @map("owner_reference")
+  token                       String?
+  tokenHash                   String?   @map("token_hash") @db.VarChar(64)
+  description                 String?   @db.VarChar(100)
+  panLast4                    String?   @map("pan_last4") @db.VarChar(4)
+  minimumAmountCents          BigInt    @map("minimum_amount_cents")
+  maxTransactions             Int?      @map("max_transactions")
+  maxAmountCents              BigInt?   @map("max_amount_cents")
+  limitDate                   DateTime? @map("limit_date") @db.Date
+  status                      String    @default("pending")
+  enrollmentMerchantRef       String    @map("enrollment_merchant_ref") @db.VarChar(15)
+  enrollmentMerchantSession   String    @map("enrollment_merchant_session") @db.VarChar(15)
+  cancellationMerchantRef     String?   @map("cancellation_merchant_ref") @db.VarChar(15)
+  cancellationMerchantSession String?   @map("cancellation_merchant_session") @db.VarChar(15)
+  enrollmentMessageId         String?   @map("enrollment_message_id") @db.VarChar(20)
+  cancellationMessageId       String?   @map("cancellation_message_id") @db.VarChar(20)
+  activatedAt                 DateTime? @map("activated_at")
+  cancelledAt                 DateTime? @map("cancelled_at")
+  createdAt                   DateTime? @map("created_at")
+  updatedAt                   DateTime? @map("updated_at")
+
+  @@unique([posId, tokenHash])
+  @@unique([enrollmentMerchantRef, enrollmentMerchantSession])
+  @@unique([cancellationMerchantRef, cancellationMerchantSession])
+  @@index([ownerReference])
+  @@map("sisp_tokens")
+}
