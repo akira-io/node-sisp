@@ -7,6 +7,7 @@ import {
 import { TokenStatus } from '../../../../domain/enums/token-status';
 import type { TokenRecord } from '../../../../domain/records';
 import type { TokenEnrollmentResponse } from '../../../../domain/value-objects/token-enrollment-response';
+import { panLastFour } from '../../../../infrastructure/fingerprints/pan-last-four';
 import { nowIso } from '../../../../infrastructure/storage/knex/records';
 import { isUniqueConstraintError } from '../../../../support/database-errors';
 import { toThousandths } from '../../../../support/sisp-amount';
@@ -109,7 +110,7 @@ export class ApplyTokenOutcome implements TokenCallbackPipe {
       token: sealed.ciphertext,
       token_hash: sealed.hash,
       description: description === '' ? null : description,
-      pan_last4: response.pan.slice(-4),
+      pan_last4: panLastFour(response.pan),
       max_transactions: Number(response.maxNumberOfTransactions.trim()),
       max_amount_cents: Math.floor(toThousandths(response.maxAmountAllowed.trim()) / 10),
       limit_date: response.limitDate,
