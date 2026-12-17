@@ -20,21 +20,21 @@ export interface TokenEnrollmentResponse {
 export function tokenEnrollmentResponseFrom(
   data: Record<string, unknown>,
 ): TokenEnrollmentResponse | null {
-  const token = text(data.token);
+  const token = text(data.token).trim();
   const maxAmountAllowed = text(data.maxAmountAllowed);
   const maxNumberOfTransactions = text(data.maxNumberOfTransactions);
   const limitDate = text(data.limitDate);
 
   if (
     token === '' ||
-    !/^\d+(?:\.\d+)?$/.test(maxAmountAllowed.trim()) ||
+    !/^\d+(?:\.\d{1,3})?$/.test(maxAmountAllowed.trim()) ||
     !/^\d+$/.test(maxNumberOfTransactions.trim()) ||
     !isCalendarDate(limitDate)
   ) {
     return null;
   }
 
-  const visible = {
+  const visible = Object.freeze({
     messageType: text(data.messageType),
     merchantRef: text(data.merchantRespMerchantRef),
     merchantSession: text(data.merchantRespMerchantSession),
@@ -49,7 +49,7 @@ export function tokenEnrollmentResponseFrom(
     maxNumberOfTransactions,
     limitDate,
     fingerprint: text(data.resultFingerPrint),
-  };
+  });
 
   const response = {
     ...visible,

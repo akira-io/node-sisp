@@ -21,9 +21,9 @@ const basePost: Record<string, unknown> = {
   merchantResp: '00',
   merchantRespCP: '0000100',
   merchantRespTid: '0000042',
-  merchantRespTimeStamp: '2026-12-17 10:00:05',
+  merchantRespTimeStamp: ' 2026-12-17 10:00:05 ',
   merchantRespPan: '************3335',
-  token: '123456789',
+  token: ' 123456789 ',
   tokenDescription: ' My card ',
   maxNumberOfTransactions: '12',
   maxAmountAllowed: '1500.5',
@@ -34,7 +34,7 @@ const basePost: Record<string, unknown> = {
 const expectedInput =
   'SECRETAREF1SESS1MSG9' +
   '0010042' +
-  '2026-12-17 10:00:05' +
+  ' 2026-12-17 10:00:05 ' +
   '123456789My card' +
   '15005001220270331' +
   '3335';
@@ -119,6 +119,8 @@ describe('tokenEnrollmentResponseFrom', () => {
     ['a non decimal amount', { maxAmountAllowed: '12,5' }],
     ['a fractional transaction count', { maxNumberOfTransactions: '1.5' }],
     ['an empty token', { token: '' }],
+    ['a blank token', { token: '   ' }],
+    ['an amount with more than three decimals', { maxAmountAllowed: '1500.0005' }],
   ])('returns null for %s', (_name, overrides) => {
     expect(tokenEnrollmentResponseFrom({ ...basePost, ...overrides })).toBeNull();
   });
@@ -131,6 +133,8 @@ describe('tokenEnrollmentResponseFrom', () => {
     expect(String(received)).not.toContain('123456789');
     expect(inspect(received)).not.toContain('123456789');
     expect(received.token).toBe('123456789');
+    expect({ ...received }).not.toHaveProperty('token');
+    expect(Object.isFrozen(received.toJSON())).toBe(true);
   });
 
   it('is frozen', () => {
