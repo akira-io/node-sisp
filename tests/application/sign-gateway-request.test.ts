@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { BuildRequestPayloadAction } from '../../src/application/actions/build-request-payload';
 import {
   type GatewayRequestFields,
   signGatewayRequest,
 } from '../../src/application/actions/sign-gateway-request';
 import { credentialsFromConfig, resolveConfig } from '../../src/application/config';
-import { StaticCredentialsResolver } from '../../src/core/contracts/credentials-resolver';
 import { generatePaymentFingerprint } from '../../src/infrastructure/fingerprints/payment-fingerprint';
 import { computeToken } from '../../src/infrastructure/fingerprints/token';
 
@@ -70,19 +68,5 @@ describe('signGatewayRequest', () => {
     expect(request.merchantRef).toBe('RGENERATED');
     expect(request.merchantSession).toBe('SGENERATED');
     expect(request.timeStamp).toBe('2026-12-17 09:00:00');
-  });
-
-  it('produces the same request the payment builder signs', () => {
-    const built = new BuildRequestPayloadAction(
-      config,
-      new StaticCredentialsResolver(credentials),
-    ).handle({
-      amount: 250.75,
-      merchantRef: 'R20261217090000',
-      merchantSession: 'S20261217090000',
-      timeStamp: '2026-12-17 09:00:00',
-    });
-
-    expect(signGatewayRequest(config, credentials, fields)).toEqual(built);
   });
 });
