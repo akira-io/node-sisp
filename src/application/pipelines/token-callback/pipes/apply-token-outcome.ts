@@ -18,7 +18,7 @@ import {
   settledToken,
   settleTokenCancellation,
   type TokenSettlement,
-} from '../token-cancellation-settlement';
+} from '../token-settlement';
 
 export class ApplyTokenOutcome implements TokenCallbackPipe {
   constructor(
