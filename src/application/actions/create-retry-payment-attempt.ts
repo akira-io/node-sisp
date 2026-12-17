@@ -51,6 +51,7 @@ export class CreateRetryPaymentAttemptAction {
           await runWithLogSource('retry', () =>
             tx.transactions.update(transaction.id, {
               merchant_session: paymentRequest.merchantSession,
+              currency: paymentRequest.currency,
               entity_code: serviceEntityCode(paymentRequest.entityCode),
               reference_number: serviceReferenceNumber(paymentRequest.referenceNumber),
               transaction_id: null,

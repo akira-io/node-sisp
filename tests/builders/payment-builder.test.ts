@@ -73,6 +73,38 @@ describe('PaymentBuilder', () => {
     expect(request.locale).toBe('pt_PT');
   });
 
+  it.each(['', '   '])('signs a blank currency %j as the point of sale currency', (currency) => {
+    const request = builderFor({ currency: '978' })
+      .amount(100)
+      .merchantRef('R1')
+      .merchantSession('S1')
+      .timeStamp('2026-06-12 10:00:00')
+      .currency(currency)
+      .build();
+
+    expect(request.currency).toBe('978');
+    expect(request.fingerprint).toBe(
+      generatePaymentFingerprint(computeToken('TEST_POS_AUT_CODE'), {
+        amount: 100,
+        timeStamp: '2026-06-12 10:00:00',
+        merchantRef: 'R1',
+        merchantSession: 'S1',
+        posID: '90051',
+        currency: '978',
+        transactionCode: '1',
+      }),
+    );
+  });
+
+  it('signs a numeric currency from an untyped caller as text', () => {
+    const request = builderFor()
+      .amount(100)
+      .currency(978 as unknown as string)
+      .build();
+
+    expect(request.currency).toBe('978');
+  });
+
   it('honors an explicit urlMerchantResponse', () => {
     const request = builderFor({ urlMerchantResponse: 'https://app.test/webhook' })
       .amount(100)

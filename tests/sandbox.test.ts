@@ -49,6 +49,13 @@ describe('BuildSandboxPayloadAction', () => {
     );
   });
 
+  it.each(['', '   '])('signs a blank currency %j as the point of sale currency', (currency) => {
+    const payload = actionFor({ currency: '978' }).handle({ amount: 1500, currency });
+
+    expect(payload.currency).toBe('978');
+    expect(validateCallbackFingerprint(computeToken('TEST_POS_AUT_CODE'), payload)).toBe(true);
+  });
+
   it('fills refs and timestamps from the generators when omitted', () => {
     const payload = actionFor().handle({ amount: 100 });
 

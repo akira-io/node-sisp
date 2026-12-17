@@ -208,6 +208,21 @@ export function runTransactionsContract(getSubject: GetContractSubject): void {
       expect((await storage.transactions.findById(created.id))?.entity_code).toBe('01001');
     });
 
+    it('updates the currency column', async () => {
+      const { storage } = getSubject();
+      const created = await storage.transactions.create({
+        merchantRef: 'REF-CONTRACT-CURRENCY-UPDATE',
+        merchantSession: 'SES-CONTRACT-CURRENCY-UPDATE',
+        amount: 800,
+        currency: '',
+      });
+
+      const updated = await storage.transactions.update(created.id, { currency: '978' });
+
+      expect(updated.currency).toBe('978');
+      expect((await storage.transactions.findById(created.id))?.currency).toBe('978');
+    });
+
     it('logs payload changes and reads them back decrypted', async () => {
       const subject = getSubject();
       const { storage } = subject;

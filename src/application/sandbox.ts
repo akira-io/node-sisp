@@ -5,7 +5,10 @@ import {
   type CallbackPayload,
   callbackPayloadFrom,
 } from '../domain/value-objects/callback-payload';
-import type { PaymentRequestData } from '../domain/value-objects/payment-request-data';
+import {
+  type PaymentRequestData,
+  paymentCurrency,
+} from '../domain/value-objects/payment-request-data';
 import { generateCallbackFingerprint } from '../infrastructure/fingerprints/callback-fingerprint';
 import { computeToken } from '../infrastructure/fingerprints/token';
 import { randomCharacters } from '../support/generators';
@@ -167,7 +170,7 @@ function successPost(
     merchantRespClientReceipt: `RECEIPT-${randomToken(8)}`,
     merchantRespAdditionalErrorMessage: '',
     posID: credentials.posId,
-    currency: data.currency ?? credentials.currency,
+    currency: paymentCurrency(data, credentials.currency),
     transactionCode: data.transactionCode ?? config.transactionCode,
   };
 }
