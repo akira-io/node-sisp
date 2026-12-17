@@ -160,12 +160,12 @@ const sisp = await createSisp({
   baseUrl: 'https://app.example.cv',
   database: { client: 'pg', connection: process.env.DATABASE_URL },
   generators: {
-    merchantReference: () => `R${Date.now()}`,
+    merchantReference: () => `R${String(Date.now()).padStart(14, '0')}`,
   },
 });
 ```
 
-Custom generators may keep using date-based values. The package does not require a specific format, but identifiers must stay within SISP's 15-character limit and pass the database uniqueness checks within the configured retry limit.
+Custom generators may keep using date-based values. The package does not require a specific format, but identifiers must stay within SISP's 15-character limit and pass the database uniqueness checks within the configured retry limit. Give every custom `merchantReference` and `merchantSession` a fixed width, 15 characters like the built-in generators: the response fingerprints of token enrollment and cancellation concatenate `merchantRef`, `merchantSession` and the message id without separators, so identifiers of varying width let characters move between neighbouring fields while the signature still verifies.
 
 ## No database at all
 
