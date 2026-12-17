@@ -21,13 +21,16 @@ export class TokenCallbackHandlers {
   constructor(private readonly deps: TokenCallbackHandlersDeps) {}
 
   async handle(request: HttpRequestInfo): Promise<HttpResult> {
-    if (isUserCancelled(request)) {
+    const isPost = request.method.toUpperCase() === 'POST';
+    const isSignedPost = isPost && isSignedResponse(request.body);
+
+    if (!isSignedPost && isUserCancelled(request)) {
       await this.settleUserCancellation(request);
 
       return redirect(this.deps.config.redirectUrl);
     }
 
-    if (request.method.toUpperCase() === 'POST') {
+    if (isPost) {
       await this.deps.pipeline.run(new TokenCallbackContext(request.body));
     }
 
@@ -65,4 +68,12 @@ export class TokenCallbackHandlers {
       return null;
     }
   }
+}
+
+function isSignedResponse(body: Record<string, unknown>): boolean {
+  return isPresent(body.messageType) && isPresent(body.resultFingerPrint);
+}
+
+function isPresent(value: unknown): boolean {
+  return typeof value === 'string' ? value.trim() !== '' : typeof value === 'number';
 }
