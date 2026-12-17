@@ -189,6 +189,25 @@ export function runTransactionsContract(getSubject: GetContractSubject): void {
       });
     });
 
+    it('updates the service reference columns', async () => {
+      const { storage } = getSubject();
+      const created = await storage.transactions.create({
+        merchantRef: 'REF-CONTRACT-SERVICE-UPDATE',
+        merchantSession: 'SES-CONTRACT-SERVICE-UPDATE',
+        amount: 800,
+        transactionCode: '2',
+      });
+
+      const updated = await storage.transactions.update(created.id, {
+        entity_code: '01001',
+        reference_number: '000000123',
+      });
+
+      expect(updated.entity_code).toBe('01001');
+      expect(updated.reference_number).toBe('000000123');
+      expect((await storage.transactions.findById(created.id))?.entity_code).toBe('01001');
+    });
+
     it('logs payload changes and reads them back decrypted', async () => {
       const subject = getSubject();
       const { storage } = subject;

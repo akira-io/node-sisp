@@ -7,7 +7,10 @@ import {
 import {
   isServiceEntityCode,
   isServiceReferenceNumber,
+  type ServiceReferenceField,
+  serviceReferenceMessage,
 } from '../../domain/service-payment-reference';
+import { normalizeTransactionCode } from '../../domain/transaction-code-input';
 import { toCents } from '../../support/sisp-amount';
 
 export interface PaymentValidationResult {
@@ -114,8 +117,8 @@ function validateServicePaymentFields(
     return;
   }
 
-  requireDigits(body.entityCode, errors, 'entityCode', isServiceEntityCode, 5);
-  requireDigits(body.referenceNumber, errors, 'referenceNumber', isServiceReferenceNumber, 9);
+  requireDigits(body.entityCode, errors, 'entityCode', isServiceEntityCode);
+  requireDigits(body.referenceNumber, errors, 'referenceNumber', isServiceReferenceNumber);
 }
 
 function effectiveTransactionCode(
@@ -123,7 +126,7 @@ function effectiveTransactionCode(
   options: PaymentValidationConfig,
   configuredTransactionCode: string,
 ): string {
-  const supplied = suppliedTransactionCode(body.transactionCode);
+  const supplied = normalizeTransactionCode(body.transactionCode);
 
   if (!options.allowClientTransactionCode || supplied === null) {
     return configuredTransactionCode;
@@ -132,30 +135,17 @@ function effectiveTransactionCode(
   return supplied;
 }
 
-function suppliedTransactionCode(value: unknown): string | null {
-  if (typeof value === 'string' && value !== '') {
-    return value;
-  }
-
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return String(value);
-  }
-
-  return null;
-}
-
 function requireDigits(
   value: unknown,
   errors: Record<string, string[]>,
-  field: string,
+  field: ServiceReferenceField,
   accepts: (value: unknown) => boolean,
-  length: number,
 ): void {
   if (accepts(value)) {
     return;
   }
 
-  addError(errors, field, `The ${field} must be exactly ${length} digits.`);
+  addError(errors, field, serviceReferenceMessage(field));
 }
 
 function rejectSuppliedField(

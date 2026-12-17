@@ -4,6 +4,7 @@ import {
   TransactionStateError,
   UnableToGenerateUniquePaymentIdentifiersError,
 } from '../../domain/errors/exceptions';
+import { serviceEntityCode, serviceReferenceNumber } from '../../domain/service-payment-reference';
 import type { PaymentRequest } from '../../domain/value-objects/payment-request';
 import { runWithLogSource } from '../../infrastructure/storage/knex/log-context';
 import type {
@@ -43,6 +44,8 @@ export class CreateRetryPaymentAttemptAction {
           await runWithLogSource('retry', () =>
             tx.transactions.update(transaction.id, {
               merchant_session: paymentRequest.merchantSession,
+              entity_code: serviceEntityCode(paymentRequest.entityCode),
+              reference_number: serviceReferenceNumber(paymentRequest.referenceNumber),
               transaction_id: null,
               message_type: null,
               merchant_response: null,

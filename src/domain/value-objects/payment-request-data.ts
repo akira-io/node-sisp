@@ -1,3 +1,5 @@
+import { normalizeTransactionCode } from '../transaction-code-input';
+
 export interface PaymentRequestData {
   readonly amount: number;
   readonly merchantRef?: string | null;
@@ -32,7 +34,7 @@ export function paymentRequestDataFrom(data: Record<string, unknown>): PaymentRe
     merchantSession: optionalText(data.merchantSession),
     timeStamp: optionalText(data.timeStamp),
     currency: optionalText(data.currency),
-    transactionCode: optionalTransactionCode(data.transactionCode),
+    transactionCode: normalizeTransactionCode(data.transactionCode),
     token: optionalText(data.token),
     entityCode: optionalText(data.entityCode),
     referenceNumber: optionalText(data.referenceNumber),
@@ -54,16 +56,6 @@ export function missingThreeDSecureFields(data: PaymentRequestData): string[] {
 
 export function hasThreeDSecureData(data: PaymentRequestData): boolean {
   return missingThreeDSecureFields(data).length === 0;
-}
-
-function optionalTransactionCode(value: unknown): string | null {
-  const text = optionalText(value);
-
-  if (text === null || text === '') {
-    return null;
-  }
-
-  return text;
 }
 
 function optionalText(value: unknown): string | null {

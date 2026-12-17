@@ -11,7 +11,6 @@ import type {
 } from '../../core/contracts/storage';
 import { CallbackRejectionReasons } from '../../domain/enums/callback-rejection-reason';
 import {
-  InvalidServicePaymentReferenceError,
   PaymentRetryLimitExceededError,
   SispError,
   TransactionStateError,
@@ -27,6 +26,7 @@ import type { TransactionRecord } from '../storage/knex/records';
 import { renderAutoSubmitForm } from './auto-submit-form';
 import { signedCallbackResultUrl } from './callback-processing';
 import { buildGatewayFormAction } from './gateway-form-action';
+import { guardErrorResult } from './guard-error-result';
 import type { RetryAvailability } from './payment-response';
 import type { HttpRequestInfo } from './request-info';
 import { type HttpResult, html, json, redirect } from './results';
@@ -77,10 +77,7 @@ export class LifecycleHandlers {
     const attemptCount = await this.paymentAttemptCount(transaction.id);
 
     if (transaction.status === 'failed' && canRetryPayment.retryLimitReached(attemptCount)) {
-      return json(
-        { message: new PaymentRetryLimitExceededError(config.retry.maxAttempts).message },
-        409,
-      );
+      return guardErrorResult(new PaymentRetryLimitExceededError(config.retry.maxAttempts));
     }
 
     if (!canRetryPayment.handle(transaction, attemptCount)) {
@@ -97,15 +94,7 @@ export class LifecycleHandlers {
 
       return this.renderRetryForm(await createRetryAttempt.handle(transaction));
     } catch (error) {
-      if (error instanceof PaymentRetryLimitExceededError) {
-        return json({ message: error.message }, 409);
-      }
-
-      if (error instanceof InvalidServicePaymentReferenceError) {
-        return json({ message: error.message }, 400);
-      }
-
-      throw error;
+      return guardErrorResult(error);
     }
   }
 

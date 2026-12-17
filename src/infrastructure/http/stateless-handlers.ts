@@ -18,7 +18,7 @@ import { renderAutoSubmitForm } from './auto-submit-form';
 import { cancellationPayloadFrom, isUserCancelled } from './callback-processing';
 import { buildGatewayFormAction } from './gateway-form-action';
 import type { HttpRequestInfo } from './request-info';
-import { type HttpResult, html, json, redirect } from './results';
+import { type HttpResult, html, invalidData, json, redirect } from './results';
 import { SandboxHandlers } from './sandbox-handlers';
 import {
   readStatelessResult,
@@ -138,7 +138,7 @@ export class StatelessSispHttpHandlers implements StatelessHttpHandlers {
     );
 
     if (!validation.valid) {
-      return json({ message: 'The given data was invalid.', errors: validation.errors }, 422);
+      return invalidData(validation.errors);
     }
 
     const paymentRequest = this.buildRequestPayload.handle(paymentRequestDataFrom(request.body));
