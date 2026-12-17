@@ -17,21 +17,46 @@ const credentials = new StaticCredentialsResolver(
 );
 
 it.each([
-  { messageType: '10', transactionCode: '4' },
+  { messageType: '10', transactionCode: '1' },
+  { messageType: '10', transactionCode: '8' },
   { messageType: '?' },
   { messageType: '6', transactionCode: '8' },
-])('stops authenticated reversal results before payment state handling ($messageType)', async (fields) => {
-  const payload = callbackPayloadFrom(fields);
+])('stops authenticated non-total reversal results before payment state handling ($messageType)', async (fields) => {
   const next = vi.fn(async () => {});
-  const stateful = new CallbackContext(payload);
-  const stateless = new StatelessCallbackContext(payload);
+  const stateful = new CallbackContext(callbackPayloadFrom(fields));
 
   await new ValidateFingerprint(credentials).handle(stateful, next);
-  await new VerifyFingerprint(credentials).handle(stateless, next);
 
   expect(next).not.toHaveBeenCalled();
   expect(stateful.failureReason).toBe(CallbackRejectionReasons.UnsupportedReversal);
   expect(stateful.transactionStatusPropagated).toBe(false);
+});
+
+it.each([
+  { messageType: '10', transactionCode: '4' },
+  { messageType: '10' },
+])('hands an authenticated total reversal to the next stateful pipe ($transactionCode)', async (fields) => {
+  const next = vi.fn(async () => {});
+  const stateful = new CallbackContext(callbackPayloadFrom(fields));
+
+  await new ValidateFingerprint(credentials).handle(stateful, next);
+
+  expect(next).toHaveBeenCalledOnce();
+  expect(stateful.failed()).toBe(false);
+});
+
+it.each([
+  { messageType: '10', transactionCode: '4' },
+  { messageType: '10' },
+  { messageType: '?' },
+  { messageType: '6', transactionCode: '8' },
+])('keeps rejecting every reversal in stateless mode ($messageType)', async (fields) => {
+  const next = vi.fn(async () => {});
+  const stateless = new StatelessCallbackContext(callbackPayloadFrom(fields));
+
+  await new VerifyFingerprint(credentials).handle(stateless, next);
+
+  expect(next).not.toHaveBeenCalled();
   expect(stateless.toOutcome()).toMatchObject({
     verified: false,
     status: null,

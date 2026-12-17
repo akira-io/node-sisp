@@ -1,3 +1,4 @@
+import type { TransactionStatus } from '../../../domain/enums/transaction-status';
 import type { CallbackPayload } from '../../../domain/value-objects/callback-payload';
 import type {
   TransactionAttemptRecord,
@@ -14,6 +15,8 @@ export class CallbackContext {
   transactionStatusPropagated = true;
 
   replay = false;
+
+  settledStatus: TransactionStatus | null = null;
 
   constructor(readonly payload: CallbackPayload) {}
 

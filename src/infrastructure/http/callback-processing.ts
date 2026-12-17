@@ -5,7 +5,7 @@ import type {
   TransactionRepository,
 } from '../../core/contracts/storage';
 import { CallbackRejectionReasons } from '../../domain/enums/callback-rejection-reason';
-import { TransactionStatus } from '../../domain/enums/transaction-status';
+import { isSettledTransactionStatus } from '../../domain/enums/transaction-status';
 import {
   type CallbackPayload,
   callbackPayloadFrom,
@@ -48,7 +48,7 @@ export async function isAlreadyProcessed(
 
   if (attempt !== null) {
     return (
-      attempt.status === TransactionStatus.Completed ||
+      isSettledTransactionStatus(attempt.status) ||
       (attempt.gateway_transaction_id !== null &&
         attempt.gateway_transaction_id === gatewayTransactionId &&
         attempt.message_type === payload.messageType)
@@ -65,7 +65,7 @@ export async function isAlreadyProcessed(
   }
 
   return (
-    transaction.status === TransactionStatus.Completed ||
+    isSettledTransactionStatus(transaction.status) ||
     (transaction.transaction_id !== null &&
       transaction.transaction_id === gatewayTransactionId &&
       transaction.message_type === payload.messageType)

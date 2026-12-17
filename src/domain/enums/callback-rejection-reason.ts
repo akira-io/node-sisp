@@ -1,5 +1,6 @@
 export const CallbackRejectionReasons = {
   UnsupportedReversal: 'unsupported_reversal_callback',
+  UnmatchedReversal: 'unmatched_reversal_callback',
   InvalidFingerprint: 'invalid_callback_fingerprint',
   UnsupportedTokenLifecycle: 'unsupported_token_lifecycle',
   DetailsMismatch: 'callback_details_mismatch',
