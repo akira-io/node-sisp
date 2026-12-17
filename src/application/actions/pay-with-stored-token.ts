@@ -73,10 +73,12 @@ export class PayWithStoredTokenAction {
 
     const { tokenId, ownerReference, transactionCode, request, ...payment } = input;
     const operation = this.validatedOperation(payment, transactionCode);
+    const currency = this.pointOfSaleCurrency(payment.currency);
     const token = await this.lockedUsableToken(tokenId, ownerReference, payment.amount);
     const context = new PaymentContext(
       {
         ...paymentRequestDataFrom(payment),
+        currency,
         transactionCode: operation,
         token: vault.open(token.token),
       },
@@ -111,21 +113,23 @@ export class PayWithStoredTokenAction {
       throw new InvalidStoredTokenPaymentError(validation.errors);
     }
 
-    this.assertPointOfSaleCurrency(payment.currency);
-
     return operation;
   }
 
-  private assertPointOfSaleCurrency(currency: unknown): void {
+  private pointOfSaleCurrency(currency: unknown): string {
+    const pointOfSale = this.credentialsResolver.resolve().currency;
+
     if (currency === undefined || currency === null || currency === '') {
-      return;
+      return pointOfSale;
     }
 
-    if (currency !== this.credentialsResolver.resolve().currency) {
+    if (currency !== pointOfSale) {
       throw new InvalidStoredTokenPaymentError({
         currency: ['A stored token pays only in the currency of the point of sale.'],
       });
     }
+
+    return pointOfSale;
   }
 
   private async lockedUsableToken(

@@ -236,4 +236,13 @@ describe('the currency of a stored token payment', () => {
 
     expect(transaction.currency).toBe('132');
   });
+
+  it('signs an empty currency as the currency of the point of sale', async () => {
+    const { transaction, paymentRequest } = await sisp.tokens.pay(
+      tokenPayment(await activeToken(sisp), { currency: '' }),
+    );
+
+    expect(paymentRequest.currency).toBe('132');
+    expect(transaction.currency).toBe('132');
+  });
 });
