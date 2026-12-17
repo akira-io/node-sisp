@@ -21,10 +21,9 @@ export class RestoreCancellingTokenAction {
       return null;
     }
 
-    const record = await this.storage.tokens.findByCancellationRequest(
-      merchantRef.trim(),
-      merchantSession.trim(),
-    );
+    const ref = merchantRef.trim();
+    const session = merchantSession.trim();
+    const record = await this.storage.tokens.findByCancellationRequest(ref, session);
 
     if (record === null) {
       return null;
@@ -36,6 +35,8 @@ export class RestoreCancellingTokenAction {
       if (
         locked === null ||
         locked.status !== TokenStatus.Cancelling ||
+        locked.cancellation_merchant_ref !== ref ||
+        locked.cancellation_merchant_session !== session ||
         locked.pos_id !== this.credentialsResolver.resolve().posId
       ) {
         return null;

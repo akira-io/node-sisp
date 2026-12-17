@@ -13,6 +13,7 @@ import type { TokenVault } from '../../../tokens/token-vault';
 import type { TokenCallbackContext } from '../token-callback-context';
 import {
   GATEWAY_ERROR_REASON,
+  holdsRequestPair,
   rejectedToken,
   settledToken,
   settleTokenCancellation,
@@ -60,6 +61,17 @@ export class ApplyTokenOutcome implements TokenCallbackPipe {
 
     if (locked === null) {
       return rejectedToken(CallbackRejectionReasons.UnknownTokenRequest);
+    }
+
+    if (
+      !holdsRequestPair(
+        locked,
+        context.requireRequest(),
+        context.merchantRef,
+        context.merchantSession,
+      )
+    ) {
+      return rejectedToken(CallbackRejectionReasons.Replayed);
     }
 
     const callback = context.requireCallback();

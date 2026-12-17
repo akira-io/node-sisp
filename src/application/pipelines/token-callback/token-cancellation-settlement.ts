@@ -72,3 +72,16 @@ function acceptsCancellationResponse(status: TokenStatus, callback: TokenCallbac
     (status === TokenStatus.Active && callback.kind === 'cancellation')
   );
 }
+
+export function holdsRequestPair(
+  locked: TokenRecord,
+  request: TokenRequestKind,
+  merchantRef: string,
+  merchantSession: string,
+): boolean {
+  return request === 'enrollment'
+    ? locked.enrollment_merchant_ref === merchantRef &&
+        locked.enrollment_merchant_session === merchantSession
+    : locked.cancellation_merchant_ref === merchantRef &&
+        locked.cancellation_merchant_session === merchantSession;
+}

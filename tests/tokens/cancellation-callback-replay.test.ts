@@ -1,7 +1,8 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Sisp } from '../../src/application/sisp';
 import { CallbackRejectionReasons } from '../../src/domain/enums/callback-rejection-reason';
 import { TokenStatus } from '../../src/domain/enums/token-status';
+import { Token } from '../../src/infrastructure/storage/knex/models/token';
 import {
   type CancellingToken,
   cancellingToken,
@@ -9,6 +10,7 @@ import {
 } from '../helpers/token-cancellation-callback';
 import {
   createTokenSisp,
+  pendingEnrollment,
   type RecordedEvent,
   recordEvents,
   signedEnrollmentBody,
@@ -27,6 +29,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  vi.restoreAllMocks();
   await sisp.destroy();
 });
 
@@ -97,6 +100,29 @@ describe('a replayed cancellation response', () => {
     expect((await sisp.storage.tokens.findById(cancellation.id))?.status).toBe(status);
     expect(rejectionReasons()).toEqual([CallbackRejectionReasons.Replayed]);
   });
+
+  it('does not restore a row whose cancellation pair changed after the lookup', async () => {
+    const lockById = Token.prototype.lockById;
+    vi.spyOn(Token.prototype, 'lockById').mockImplementationOnce(async function (
+      this: Token,
+      id: number,
+    ) {
+      await this.update(id, {
+        cancellation_merchant_ref: 'RNEWERPAIR00001',
+        cancellation_merchant_session: 'SNEWERPAIR00001',
+      });
+
+      return lockById.call(this, id);
+    });
+
+    await post(signedErrorBody(cancellation));
+
+    expect(await sisp.storage.tokens.findById(cancellation.id)).toMatchObject({
+      status: TokenStatus.Cancelling,
+      cancellation_message_id: null,
+    });
+    expect(rejectionReasons()).toEqual([CallbackRejectionReasons.Replayed]);
+  });
 });
 
 describe('a cancellation response matched against the wrong request', () => {
@@ -149,5 +175,50 @@ describe('a cancellation response matched against the wrong request', () => {
 
     expect(await sisp.storage.tokens.findById(foreign.id)).toEqual(foreign);
     expect(rejectionReasons()).toEqual([CallbackRejectionReasons.DetailsMismatch]);
+  });
+});
+
+describe('a request pair that changed after the lookup', () => {
+  it('leaves a pending enrollment alone', async () => {
+    const enrollment = await pendingEnrollment(sisp, 'customer-9');
+    const lockById = Token.prototype.lockById;
+    vi.spyOn(Token.prototype, 'lockById').mockImplementationOnce(async function (
+      this: Token,
+      id: number,
+    ) {
+      await this.update(id, {
+        enrollment_merchant_ref: 'RMOVEDPAIR00001',
+        enrollment_merchant_session: 'SMOVEDPAIR00001',
+      });
+
+      return lockById.call(this, id);
+    });
+
+    await post(signedEnrollmentBody(enrollment));
+
+    expect((await sisp.storage.tokens.findById(enrollment.id))?.status).toBe(TokenStatus.Pending);
+    expect(rejectionReasons()).toEqual([CallbackRejectionReasons.Replayed]);
+  });
+
+  it('keeps a user cancellation from restoring the row', async () => {
+    const lockById = Token.prototype.lockById;
+    vi.spyOn(Token.prototype, 'lockById').mockImplementationOnce(async function (
+      this: Token,
+      id: number,
+    ) {
+      await this.update(id, {
+        cancellation_merchant_ref: 'RNEWERPAIR00002',
+        cancellation_merchant_session: 'SNEWERPAIR00002',
+      });
+
+      return lockById.call(this, id);
+    });
+
+    await post({ ...cancellation, userCancelled: 'true' });
+
+    expect((await sisp.storage.tokens.findById(cancellation.id))?.status).toBe(
+      TokenStatus.Cancelling,
+    );
+    expect(events).toEqual([]);
   });
 });
