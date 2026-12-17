@@ -24,6 +24,7 @@ src/
     pipelines/
       payment/           context plus default payment pipes
       callback/          context plus default callback pipes
+      token-callback/    context plus the token enrollment callback pipes
   infrastructure/
     drivers/             SispManager, production, sandbox, TransactionStatusClient
     fingerprints/        token, payment, callback, refund algorithms
@@ -32,6 +33,8 @@ src/
       column-codec.ts    how each adapter reads and writes an encrypted column
       rekey.ts           the per-row rekey decision shared by the three adapters
       reencrypt-batch.ts the page walk and the counters behind reencryptBatch
+      index-naming.ts    index and unique names shared by the knex and Drizzle DDL
+      token-row.ts       sisp_tokens row mapping shared by the three adapters
       knex/              KnexStorage, the default built from the database config
         models/          repository implementations (Transaction, TransactionAttempt, PaymentIntent, ...)
         migrations/      bundled schema, mirror of the Laravel migrations
@@ -63,7 +66,7 @@ src/
 
 ## Storage adapters
 
-The persistence layer sits behind an ORM-neutral port, `SispStorage`, defined in `src/core/contracts/storage.ts`: ten repositories plus a `transaction()` unit-of-work, an optional `migrate?()`, and `destroy()`. The port leaks no engine types.
+The persistence layer sits behind an ORM-neutral port, `SispStorage`, defined in `src/core/contracts/storage.ts`: eleven repositories, the `tokenCrypto()` port, plus a `transaction()` unit-of-work, an optional `migrate?()`, and `destroy()`. The port leaks no engine types.
 
 Three adapters ship with the package:
 

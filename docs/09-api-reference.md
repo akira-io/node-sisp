@@ -42,7 +42,7 @@
 | `countPrunableRequestMetadata(options?)` | Counts what `pruneRequestMetadata` would delete for the same window, without deleting it. Backs `prune-metadata --dry-run` |
 | `rotateEncryptionKey(options?)` | Re-encrypts every stored payload onto the current `appKey`, recomputing `sisp_tokens.token_hash` for every token it re-seals, in pages of `options.batch` (default 200, must be an integer between 1 and 999), returns `{ processed, rewritten, current, plaintext, unreadable, vanished, unreadableValues, unreadableValueCount, stoppedEarly, stoppedAtTable }`. `processed` counts rows and equals the sum of the five row counters; `unreadableValues` lists at most the first 50 failed values, each `{ table, id, column, reason }`, while `unreadableValueCount` counts them all. `stoppedEarly` is true when the rotation gave up because nothing in one table was readable, and `stoppedAtTable` names that table, or is `null` when `stoppedEarly` is false. See [Security](07-security.md#rotating-appkey) |
 | `tokens` | `SispTokens`, see below |
-| `forCredentials(credentials)` | `ScopedSisp` for multi-merchant setups. Its `tokens.enroll` throws `TokenEnrollmentCredentialsError` unless the credentials equal the defaults |
+| `forCredentials(credentials)` | `ScopedSisp` for multi-merchant setups. Its `tokens.enroll` throws `TokenEnrollmentCredentialsError` only when its `posId` or `posAutCode` differs from the default credentials |
 | `signedRetryUrl(id)` / `signedCancelUrl(ref)` | HMAC-signed lifecycle URLs |
 | `destroy()` | Closes the database pool |
 
@@ -81,7 +81,7 @@
 
 `SispError` is the base class for `BlacklistedIdentifierError`, `RateLimitExceededError`, `TransactionNotFoundError`, `TransactionStateError`, `DuplicatePaymentIdentifierError`, `PaymentIntentAlreadyProcessingError`, `IdempotencyKeyReusedError`, `PaymentRetryLimitExceededError`, `UnableToGenerateUniquePaymentIdentifiersError`, `MissingThreeDSecureDataError`, `TransactionStatusTransportError`, `CorrelationRequiredError`, `RetentionWindowError`, `InvalidTokenEnrollmentError`, `TokenEncryptionKeyMissingError` and `TokenEnrollmentCredentialsError`.
 
-`InvalidTokenEnrollmentError` carries `invalidFields` (`ownerReference`, `minimumAmount`). `TokenEncryptionKeyMissingError` means the storage has no current encryption key. `TokenEnrollmentCredentialsError` means enrollment was attempted on a scoped instance with non-default credentials. The rejection reasons for the token callback are listed in [Token enrollment](05-transaction-management.md#token-enrollment).
+`InvalidTokenEnrollmentError` carries `invalidFields` (`ownerReference`, `minimumAmount`). `TokenEncryptionKeyMissingError` means the storage has no current encryption key. `TokenEnrollmentCredentialsError` means enrollment was attempted on a scoped instance whose `posId` or `posAutCode` differs from the default credentials. The rejection reasons for the token callback are listed in [Token enrollment](05-transaction-management.md#token-enrollment).
 
 `RetentionWindowError` is itself the base for `RetentionWindowRequiredError`, thrown when neither `olderThanDays` nor `security.metadataRetentionDays` is set, and `RetentionWindowInvalidError`, thrown when the window is negative, fractional or `NaN`. The `prune-metadata` command catches the base class and reports either as a usage error.
 

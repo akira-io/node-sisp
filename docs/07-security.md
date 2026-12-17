@@ -80,6 +80,8 @@ The enrollment response (`messageType` `A`) is verified with its own fingerprint
 
 That fingerprint concatenates its fields without separators. The package requires the token to be exactly nine digits and `merchantRespTimeStamp` to be `yyyy-MM-dd HH:mm:ss`, so no digit can be moved between the token, the timestamp and their neighbours while the signature still verifies. The boundaries between the description and `maxAmountAllowed`, and between `maxAmountAllowed` and `maxNumberOfTransactions`, come from the SISP formula and cannot be closed on this side. `maxAmount` and `maxTransactions` in a `TokenSummary` are therefore indicative: SISP holds the real limits and enforces them when a token payment is attempted.
 
+Where the SISP Java example signs an empty value, the package rejects instead. MOP021 (p.18) says the response to a token request always carries `merchantRespPan` and `maxNumberOfTransactions`, so an `A` response without `maxNumberOfTransactions` is rejected as `malformed_token_callback`, and one without a PAN of at least four characters as `invalid_callback_fingerprint`, because its last four digits cannot be signed. The same holds for a `limitDate` that does not parse and an empty `maxAmountAllowed`, both `malformed_token_callback`.
+
 ## Signed URLs
 
 The stateful result URL (`GET /callback?transaction=`) expires 30 minutes after the callback issues it and no longer includes `merchant_session` in its JSON. Retry and cancel routes only respond to URLs signed with HMAC-SHA256 derived from `appKey`. Retry and cancel URLs expire after 30 minutes and are single-use. Tampering with any parameter, the path, or the expiry invalidates the signature.

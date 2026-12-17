@@ -141,11 +141,15 @@ SISP answers on `/tokens/callback`. The pipeline checks the fingerprint first an
 | `token:enrollment-failed` | The row became `failed` | `{ token: TokenSummary, reason }` |
 | `token:callback-rejected` | The callback was refused | `{ reason, merchantRef, merchantSession }` |
 
-`token:callback-rejected` also fires for rejections that happen once a row exists, such as `callback_replayed` and `callback_details_mismatch`. It never carries the token or the payload. Reasons added for this flow: `unknown_token_request`, `token_already_enrolled`, `unsupported_token_callback`, `malformed_token_callback`, `unexpected_merchant_response` and `user_cancelled`.
+`token:callback-rejected` means the callback changed nothing. Its `reason` is one of `invalid_callback_fingerprint`, `malformed_token_callback`, `unsupported_token_callback`, `unexpected_merchant_response`, `unknown_token_request`, `callback_replayed` and `callback_details_mismatch`; the last two fire once a row exists. It never carries the token or the payload.
+
+`token:enrollment-failed` means the row became `failed`. Its `reason` is the gateway `errorCode` of a `6` response (`gateway_error` when that code is empty), `token_already_enrolled`, or `user_cancelled`.
+
+The reasons new with this flow are `unknown_token_request`, `token_already_enrolled`, `unsupported_token_callback`, `malformed_token_callback` and `unexpected_merchant_response`; `user_cancelled` already existed for payments.
 
 If the issued token is already active on another row of the same point of sale, the new row fails with `token_already_enrolled` and the active row is left alone. A unique-constraint race between two callbacks settles the same way.
 
-`sisp.forCredentials(...).tokens.enroll` throws `TokenEnrollmentCredentialsError` when the credentials differ from the defaults of the instance, because the token callback verifies with the default credentials and could never activate the row. Enroll through the default instance; `find` and `listByOwner` still work on a scoped instance.
+`sisp.forCredentials(...).tokens.enroll` throws `TokenEnrollmentCredentialsError` only when the scoped `posId` or `posAutCode` differs from the default credentials of the instance; other fields, such as `url` or `sandbox`, do not trigger it. It refuses those cases because the token callback verifies with the default credentials and could never activate the row. Enroll through the default instance; `find` and `listByOwner` still work on a scoped instance.
 
 Token cancellation and payment with a token are not implemented yet; they arrive in the next two pull requests of [#111](https://github.com/akira-io/node-sisp/issues/111). Until then the payment callback keeps rejecting `A` and `C` message types with `unsupported_token_lifecycle` after the fingerprint check (`verified: false`, `status: null`). Those messages change no transaction, attempt or invoice, emit no payment or verified-callback event, and consume no stateless correlation record. The payment builder, HTTP payment forms and retries also reject transaction codes `5` and `7`. When supplied, `transactionCode: '5'` or `'7'` causes the same rejection, including for error callbacks; the field is not covered by the callback fingerprint and only rejects an unsupported operation, never authorizes payment.
 

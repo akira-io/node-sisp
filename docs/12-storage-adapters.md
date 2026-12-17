@@ -233,7 +233,11 @@ MySQL runs targeted suites against a real `mysql:8` service rather than the whol
 
 ## Token storage
 
-Vinti4 tokens live in `sisp_tokens`. The knex migration is `0011_create_tokens_table`, and the Prisma schema carries the `SispToken` model; run the migration or regenerate the schema before enrolling. `limit_date` is a `varchar(10)` holding the `yyyy-MM-dd` text SISP sent, not a `date`, so no driver time zone can shift it by a day. A custom adapter implements the `tokens` repository and `tokenCrypto()`. Its `listByOwner(posId, ownerReference, options?)` returns rows in id order after `options.afterId` (default `0`), at most `options.limit` of them (default 100, at most 500); `tokenListWindow` is not exported, so validate the same bounds and throw for anything outside them. When `tokenCrypto().hasCurrentKey()` is `false`, `sisp.tokens.enroll` fails with `TokenEncryptionKeyMissingError`.
+Vinti4 tokens live in `sisp_tokens`. The knex migration is `0011_create_tokens_table`, and the Prisma schema carries the `SispToken` model; run the migration or regenerate the schema before enrolling. `limit_date` is a `varchar(10)` holding the `yyyy-MM-dd` text SISP sent, not a `date`, so no driver time zone can shift it by a day.
+
+On MySQL with the default collation, `owner_reference` compares without regard to case or accents: `listByOwner('Customer-42')` also returns the tokens of `customer-42`. Use a binary collation on the column, or normalise the reference before enrolling, when those must stay apart.
+
+The migrations have no `down` step. Going back to a release without `sisp_tokens` support leaves the table in place, and running `sisp rotate-key` with that older release re-encrypts every other table but not `sisp_tokens.token`; run `rotate-key` again with this release before retiring the old key. A custom adapter implements the `tokens` repository and `tokenCrypto()`. Its `listByOwner(posId, ownerReference, options?)` returns rows in id order after `options.afterId` (default `0`), at most `options.limit` of them (default 100, at most 500); `tokenListWindow` is not exported, so validate the same bounds and throw for anything outside them. When `tokenCrypto().hasCurrentKey()` is `false`, `sisp.tokens.enroll` fails with `TokenEncryptionKeyMissingError`.
 
 ## Upgrading the schema
 
@@ -299,7 +303,7 @@ Any ORM or persistence library can satisfy the `SispStorage` port. Implement the
 
 `tokenCrypto()` returns the `TokenCrypto` port the vinti4 token vault works through: `hasCurrentKey()`, `seal(token)` (an envelope written with the adapter's cipher), `open(envelope)` and `lookupKeys()` (HMAC keys already derived for the token lookup, the current one first). It never returns a master key. An adapter that encrypts nothing answers `hasCurrentKey()` with `false` and `lookupKeys()` with an empty list, and token enrollment then refuses to start.
 
-Every interface a custom adapter has to satisfy is exported from the package entry, along with the argument and return types its methods take: `TokenCrypto`, `MaintenanceRepository` with `ReencryptSpec`, `ReencryptResult` and `EncryptedColumn`, and `NewTransaction`, `TransactionChanges`, `TransactionAttemptChanges`, `NewRequestMetadata`, `RateLimitHit`, `BlacklistEntry`, `TransactionItemData`, `ListTransactionsOptions` and `ListByTransactionOptions`. `tests/storage/custom-adapter.test-d.ts` implements the whole port from those exports alone, so the claim is checked rather than asserted:
+Every interface a custom adapter has to satisfy is exported from the package entry, along with the argument and return types its methods take: `TokenCrypto`, `MaintenanceRepository` with `ReencryptSpec`, `ReencryptResult` and `EncryptedColumn`, `TokenRepository` with `TokenRecord`, `NewTokenRecord`, `TokenChanges` and `ListTokensOptions`, and `NewTransaction`, `TransactionChanges`, `TransactionAttemptChanges`, `NewRequestMetadata`, `RateLimitHit`, `BlacklistEntry`, `TransactionItemData`, `ListTransactionsOptions` and `ListByTransactionOptions`. `tests/storage/custom-adapter.test-d.ts` implements the whole port from those exports alone, so the claim is checked rather than asserted:
 
 ```ts
 import type { MaintenanceRepository, SispStorage } from '@akira-io/sisp';
