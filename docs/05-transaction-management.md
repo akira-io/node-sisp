@@ -170,11 +170,11 @@ A verified `C` is authoritative: on a `cancelling` row, or on an `active` row wh
 
 A `cancelling` row cannot be cancelled again while its cancellation is recent: `cancel` throws `StoredTokenUnavailableError` until a response settles it. If SISP never answers and the user never comes back, the row stays `cancelling`; once its `updated_at` is older than `tokens.staleCancellationMinutes` (30 by default), `cancel` signs a new request with a new cancellation pair. A late `C` for the abandoned pair then matches no request and is rejected with `unknown_token_request`; the `C` for the new pair settles the row. Once cancelled, the same card can be enrolled again, since the cleared hash no longer blocks it as `token_already_enrolled`.
 
+`SUCCESS_MESSAGE_TYPES` and `isSuccessMessageType` cover only the payment message types (`8`, `P`, `M`, `B`) and the reversal types (`10`, `?`); they are not proof of payment. Token request and cancellation (`A`, `C`) live in `TOKEN_LIFECYCLE_MESSAGE_TYPES`, checked by `isTokenLifecycleMessageType`, and `MerchantResponse` holds the `merchantResp` values (`Approved: 'C'`, `TokenApproved: '0'`). `mapTransactionStatus('A')` and `mapTransactionStatus('C')` return `pending` because no payment outcome is established.
+
 ## Token payments
 
 Payment with a stored token is not implemented yet; it arrives in the next pull request of [#111](https://github.com/akira-io/node-sisp/issues/111). The payment callback keeps rejecting `A` and `C` message types with `unsupported_token_lifecycle` after the fingerprint check (`verified: false`, `status: null`). Those messages change no transaction, attempt or invoice, emit no payment or verified-callback event, and consume no stateless correlation record. The payment builder, HTTP payment forms and retries also reject transaction codes `5` and `7`. When supplied, `transactionCode: '5'` or `'7'` causes the same rejection, including for error callbacks; the field is not covered by the callback fingerprint and only rejects an unsupported operation, never authorizes payment.
-
-`SUCCESS_MESSAGE_TYPES` and `isSuccessMessageType` cover only the payment message types (`8`, `P`, `M`, `B`) and the reversal types (`10`, `?`); they are not proof of payment. Token request and cancellation (`A`, `C`) live in `TOKEN_LIFECYCLE_MESSAGE_TYPES`, checked by `isTokenLifecycleMessageType`, and `MerchantResponse` holds the `merchantResp` values (`Approved: 'C'`, `TokenApproved: '0'`). `mapTransactionStatus('A')` and `mapTransactionStatus('C')` return `pending` because no payment outcome is established.
 
 ## Refund
 
