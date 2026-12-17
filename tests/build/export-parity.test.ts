@@ -20,6 +20,85 @@ const FORMATS = [
 
 const CASES = FORMATS.flatMap((format) => ENTRIES.map((entry) => ({ ...format, entry })));
 
+// Keep this list independent of the declarations: both builds can lose the same export.
+const PACKAGE_ROOT_EXPORTS = [
+  'BlacklistedIdentifierError',
+  'BuildSandboxPayloadAction',
+  'CallbackRejectionReasons',
+  'CorrelationRequiredError',
+  'DEFAULT_TABLES',
+  'DuplicatePaymentIdentifierError',
+  'ENCRYPTED_COLUMNS',
+  'IdempotencyKeyReusedError',
+  'InvalidServicePaymentReferenceError',
+  'InvoiceStatus',
+  'MessageType',
+  'MissingThreeDSecureDataError',
+  'OBSERVED_SANDBOX_DECLINE',
+  'PaymentBuilder',
+  'PaymentIntentAlreadyProcessingError',
+  'PaymentRetryLimitExceededError',
+  'RateLimitExceededError',
+  'RefundTransactionCode',
+  'RetentionWindowError',
+  'RetentionWindowInvalidError',
+  'RetentionWindowRequiredError',
+  'SUCCESS_MESSAGE_TYPES',
+  'Sisp',
+  'SispError',
+  'SispEventEmitter',
+  'SispHttpHandlers',
+  'SispManager',
+  'SispSideEffects',
+  'StatelessSisp',
+  'StatelessSispHttpHandlers',
+  'StaticCredentialsResolver',
+  'TransactionCode',
+  'TransactionNotFoundError',
+  'TransactionStateError',
+  'TransactionStatus',
+  'TransactionStatusTransportError',
+  'UnableToGenerateUniquePaymentIdentifiersError',
+  'allCountries',
+  'booleanSetting',
+  'callbackErrorFrom',
+  'callbackPayloadFrom',
+  'callbackPayloadToFormFields',
+  'computeToken',
+  'createSisp',
+  'createStatelessSisp',
+  'credentialsFromConfig',
+  'findCountryByNumeric',
+  'fromCents',
+  'generateCallbackFingerprint',
+  'generatePaymentFingerprint',
+  'generateRefundFingerprint',
+  'getCountryFlag',
+  'getCountryName',
+  'getCountryNumericCode',
+  'headerValue',
+  'isCallbackRejectionReason',
+  'isErrorMessageType',
+  'isSuccessMessageType',
+  'mapTransactionStatus',
+  'paymentAttemptOperation',
+  'paymentRequestDataFrom',
+  'paymentRequestOperation',
+  'paymentRequestToFormFields',
+  'readStatelessResult',
+  'resolveConfig',
+  'resolveStatelessConfig',
+  'routeUrl',
+  'signStatelessResult',
+  'sispCredentials',
+  'statelessResultData',
+  'structuredErrorFrom',
+  'toCents',
+  'toThousandths',
+  'validateCallbackFingerprint',
+  'validatePaymentInput',
+];
+
 const require = createRequire(import.meta.url);
 
 function distPath(file: string): string {
@@ -85,9 +164,15 @@ async function runtimeExports(entry: string, extension: string): Promise<string[
       : ((await import(distPath(`${entry}.js`))) as Record<string, unknown>);
 
   return Object.keys(loaded)
-    .filter((name) => name !== 'default' && name !== '__esModule')
+    .filter((name) => name !== '__esModule')
     .sort();
 }
+
+describe('the package root has the expected runtime exports', () => {
+  it.each(FORMATS)('exports the complete public API as $name', async ({ bundle }) => {
+    expect(await runtimeExports('index', bundle)).toEqual(PACKAGE_ROOT_EXPORTS);
+  });
+});
 
 describe('the built bundles and their declarations export the same values', () => {
   it.each(CASES)('dist/$entry as $name', async ({ entry, declaration, bundle }) => {

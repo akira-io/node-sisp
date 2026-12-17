@@ -4,7 +4,6 @@ export default defineConfig({
   test: {
     include: ['tests/**/*.test.ts'],
     globalSetup: ['tests/build/global-setup.ts'],
-    passWithNoTests: true,
     typecheck: {
       enabled: true,
       include: ['tests/**/*.test-d.ts'],
