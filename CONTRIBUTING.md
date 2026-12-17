@@ -72,6 +72,14 @@ and `CONVENTIONS_HEAD` to check another range, and `PR_TITLE` and
 gitleaks git --log-opts="origin/main..HEAD"
 ```
 
+## npm dist-tags
+
+Until a stable version ships, every prerelease publishes to `latest` and no
+other dist-tag may stay behind it; after that, prereleases publish to the tag
+named after their identifier (`beta`, `rc`). Trusted publishing cannot move
+tags, so the publish workflow checks them after each release and fails with
+the exact `npm dist-tag` command a maintainer runs by hand.
+
 ## Generated fixtures and parity vectors
 
 Some files are generated, not hand-edited. Regenerate them after the relevant upstream change and commit the result. Fingerprint parity with the PHP package is enforced by `tests/fixtures/golden-vectors.json`, generated from the real `laravel-sisp` 2.x code by `scripts/generate-golden-vectors.php`; regenerate it after upstream fingerprint changes.

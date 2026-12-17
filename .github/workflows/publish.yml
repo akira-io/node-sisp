@@ -75,3 +75,9 @@ jobs:
         env:
           DIST_TAG: ${{ steps.dist_tag.outputs.tag }}
         run: npx -y npm@11 publish --access public --provenance --tag "$DIST_TAG"
+
+      - name: Verify npm dist-tags
+        timeout-minutes: 12
+        env:
+          DIST_TAG: ${{ steps.dist_tag.outputs.tag }}
+        run: node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/verify-dist-tags.ts
