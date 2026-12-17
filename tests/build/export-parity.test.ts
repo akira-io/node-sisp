@@ -20,7 +20,6 @@ const FORMATS = [
 
 const CASES = FORMATS.flatMap((format) => ENTRIES.map((entry) => ({ ...format, entry })));
 
-// Keep this list independent of the declarations: both builds can lose the same export.
 const PACKAGE_ROOT_EXPORTS = [
   'BlacklistedIdentifierError',
   'BuildSandboxPayloadAction',
