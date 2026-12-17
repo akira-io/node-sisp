@@ -6,6 +6,7 @@ export const SispSideEffects = {
   LoadCurrentAttempt: 'load_current_attempt',
   CancelUserCancelledTransaction: 'cancel_user_cancelled_transaction',
   FailUserCancelledTokenEnrollment: 'fail_user_cancelled_token_enrollment',
+  RestoreUserCancelledTokenCancellation: 'restore_user_cancelled_token_cancellation',
 } as const;
 
 export type SispSideEffect = (typeof SispSideEffects)[keyof typeof SispSideEffects];

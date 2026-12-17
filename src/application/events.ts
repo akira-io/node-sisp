@@ -35,6 +35,11 @@ export interface TokenEnrollmentEvent {
   reason: string | null;
 }
 
+export interface TokenCancellationEvent {
+  token: TokenSummary;
+  reason: string | null;
+}
+
 export interface TokenCallbackRejectedEvent {
   reason: CallbackRejectionReason;
   merchantRef: string;
@@ -53,6 +58,8 @@ export interface SispEventMap {
   'transaction:reconciled': TransactionReconciledEvent;
   'token:enrolled': TokenEnrollmentEvent;
   'token:enrollment-failed': TokenEnrollmentEvent;
+  'token:cancelled': TokenCancellationEvent;
+  'token:cancellation-failed': TokenCancellationEvent;
   'token:callback-rejected': TokenCallbackRejectedEvent;
 }
 

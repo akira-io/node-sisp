@@ -8,6 +8,7 @@ import { FailTransactionAction } from './actions/fail-transaction';
 import { ReconcileTransactionStatusAction } from './actions/reconcile-transaction-status';
 import { RequestTokenCancellationAction } from './actions/request-token-cancellation';
 import { RequestTokenEnrollmentAction } from './actions/request-token-enrollment';
+import { RestoreCancellingTokenAction } from './actions/restore-cancelling-token';
 import { UpdateInvoiceStatusAction } from './actions/update-invoice-status';
 import type { ResolvedSispConfig } from './config';
 import type { SispEventEmitter } from './events';
@@ -40,6 +41,7 @@ export interface CredentialScopedServices {
   tokens: SispTokens;
   tokenCallbackPipeline: HandleTokenCallbackPipeline;
   failPendingTokenEnrollment: FailPendingTokenEnrollmentAction;
+  restoreCancellingToken: RestoreCancellingTokenAction;
 }
 
 export function wireCredentialScopedServices(
@@ -99,6 +101,7 @@ export function wireCredentialScopedServices(
       credentialsResolver,
       events,
     ),
+    restoreCancellingToken: new RestoreCancellingTokenAction(storage, credentialsResolver, events),
   };
 }
 

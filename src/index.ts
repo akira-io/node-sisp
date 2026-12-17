@@ -36,6 +36,7 @@ export {
   type SispEventMap,
   type SispEventName,
   type TokenCallbackRejectedEvent,
+  type TokenCancellationEvent,
   type TokenEnrollmentEvent,
   type TransactionCancelledEvent,
   type TransactionReconciledEvent,

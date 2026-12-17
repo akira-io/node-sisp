@@ -1,9 +1,6 @@
 import type { TokenCallbackPipe } from '../../../../core/contracts/pipes';
 import type { SispStorage, TokenRepository } from '../../../../core/contracts/storage';
-import {
-  type CallbackRejectionReason,
-  CallbackRejectionReasons,
-} from '../../../../domain/enums/callback-rejection-reason';
+import { CallbackRejectionReasons } from '../../../../domain/enums/callback-rejection-reason';
 import { TokenStatus } from '../../../../domain/enums/token-status';
 import type { TokenRecord } from '../../../../domain/records';
 import type { TokenEnrollmentResponse } from '../../../../domain/value-objects/token-enrollment-response';
@@ -13,13 +10,14 @@ import { isUniqueConstraintError } from '../../../../support/database-errors';
 import { toThousandths } from '../../../../support/sisp-amount';
 import { failedTokenChanges } from '../../../tokens/failed-token-changes';
 import type { TokenVault } from '../../../tokens/token-vault';
-import type { TokenCallbackContext, TokenOutcome } from '../token-callback-context';
-
-const GATEWAY_ERROR_REASON = 'gateway_error';
-
-type Settlement =
-  | { kind: 'settled'; outcome: TokenOutcome }
-  | { kind: 'rejected'; reason: CallbackRejectionReason };
+import type { TokenCallbackContext } from '../token-callback-context';
+import {
+  GATEWAY_ERROR_REASON,
+  rejectedToken,
+  settledToken,
+  settleTokenCancellation,
+  type TokenSettlement,
+} from '../token-cancellation-settlement';
 
 export class ApplyTokenOutcome implements TokenCallbackPipe {
   constructor(
@@ -41,7 +39,7 @@ export class ApplyTokenOutcome implements TokenCallbackPipe {
     await next();
   }
 
-  private async settle(context: TokenCallbackContext): Promise<Settlement> {
+  private async settle(context: TokenCallbackContext): Promise<TokenSettlement> {
     try {
       return await this.storage.transaction((tx) => this.settleLocked(tx.tokens, context, false));
     } catch (error) {
@@ -57,22 +55,30 @@ export class ApplyTokenOutcome implements TokenCallbackPipe {
     tokens: TokenRepository,
     context: TokenCallbackContext,
     hashAlreadyTaken: boolean,
-  ): Promise<Settlement> {
+  ): Promise<TokenSettlement> {
     const locked = await tokens.lockById(context.requireRecord().id);
 
     if (locked === null) {
-      return { kind: 'rejected', reason: CallbackRejectionReasons.UnknownTokenRequest };
-    }
-
-    if (locked.status !== TokenStatus.Pending) {
-      return { kind: 'rejected', reason: CallbackRejectionReasons.Replayed };
-    }
-
-    if (locked.pos_id !== context.requireVerifiedPosId()) {
-      return { kind: 'rejected', reason: CallbackRejectionReasons.DetailsMismatch };
+      return rejectedToken(CallbackRejectionReasons.UnknownTokenRequest);
     }
 
     const callback = context.requireCallback();
+
+    if (context.requireRequest() === 'cancellation') {
+      return settleTokenCancellation(tokens, locked, callback, context.requireVerifiedPosId());
+    }
+
+    if (locked.status !== TokenStatus.Pending) {
+      return rejectedToken(CallbackRejectionReasons.Replayed);
+    }
+
+    if (locked.pos_id !== context.requireVerifiedPosId()) {
+      return rejectedToken(CallbackRejectionReasons.DetailsMismatch);
+    }
+
+    if (callback.kind === 'cancellation') {
+      return rejectedToken(CallbackRejectionReasons.DetailsMismatch);
+    }
 
     if (callback.kind === 'error') {
       const failed = await tokens.update(
@@ -80,7 +86,11 @@ export class ApplyTokenOutcome implements TokenCallbackPipe {
         failedTokenChanges(callback.payload.messageID.trim()),
       );
 
-      return settled(failed, callback.payload.errorCode.trim() || GATEWAY_ERROR_REASON);
+      return settledToken(
+        failed,
+        'enrollment',
+        callback.payload.errorCode.trim() || GATEWAY_ERROR_REASON,
+      );
     }
 
     return this.activate(tokens, locked, callback.response, hashAlreadyTaken);
@@ -91,7 +101,7 @@ export class ApplyTokenOutcome implements TokenCallbackPipe {
     locked: TokenRecord,
     response: TokenEnrollmentResponse,
     hashAlreadyTaken: boolean,
-  ): Promise<Settlement> {
+  ): Promise<TokenSettlement> {
     const vault = this.tokenVault();
 
     if (
@@ -100,7 +110,7 @@ export class ApplyTokenOutcome implements TokenCallbackPipe {
     ) {
       const failed = await tokens.update(locked.id, failedTokenChanges(response.messageID.trim()));
 
-      return settled(failed, CallbackRejectionReasons.TokenAlreadyEnrolled);
+      return settledToken(failed, 'enrollment', CallbackRejectionReasons.TokenAlreadyEnrolled);
     }
 
     const sealed = vault.seal(response.token);
@@ -118,10 +128,6 @@ export class ApplyTokenOutcome implements TokenCallbackPipe {
       activated_at: nowIso(),
     });
 
-    return settled(activated, null);
+    return settledToken(activated, 'enrollment', null);
   }
-}
-
-function settled(record: TokenRecord, reason: string | null): Settlement {
-  return { kind: 'settled', outcome: { record, reason } };
 }

@@ -106,7 +106,7 @@ describe('the issued token', () => {
 
   it('stays out of the rejection event, which keeps fifteen characters per identifier', async () => {
     await post({
-      messageType: 'C',
+      messageType: 'B',
       token: ISSUED_TOKEN,
       merchantRespMerchantRef: 'R'.repeat(400),
       merchantRespMerchantSession: 'S'.repeat(400),

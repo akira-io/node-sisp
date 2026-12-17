@@ -3,6 +3,7 @@ import type { CancelTransactionAction } from '../../application/actions/cancel-t
 import type { CreateRetryPaymentAttemptAction } from '../../application/actions/create-retry-payment-attempt';
 import type { FailPendingTokenEnrollmentAction } from '../../application/actions/fail-pending-token-enrollment';
 import type { RefundTransactionAction } from '../../application/actions/refund-transaction';
+import type { RestoreCancellingTokenAction } from '../../application/actions/restore-cancelling-token';
 import type { RetryPaymentAction } from '../../application/actions/retry-payment';
 import type { StoreRequestMetadataAction } from '../../application/actions/store-request-metadata';
 import type { UpdateInvoiceStatusAction } from '../../application/actions/update-invoice-status';
@@ -66,6 +67,7 @@ export interface SispHandlersDeps {
   events: SispEventEmitter;
   tokenCallbackPipeline: HandleTokenCallbackPipeline;
   failPendingTokenEnrollment: FailPendingTokenEnrollmentAction;
+  restoreCancellingToken: RestoreCancellingTokenAction;
 }
 
 export class SispHttpHandlers implements StatelessHttpHandlers {
@@ -127,6 +129,7 @@ export class SispHttpHandlers implements StatelessHttpHandlers {
       config: deps.config,
       pipeline: deps.tokenCallbackPipeline,
       failPendingEnrollment: deps.failPendingTokenEnrollment,
+      restoreCancellingToken: deps.restoreCancellingToken,
     });
   }
 

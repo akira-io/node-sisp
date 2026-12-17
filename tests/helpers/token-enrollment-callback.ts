@@ -25,6 +25,8 @@ export const EVENT_NAMES: readonly SispEventName[] = [
   'transaction:reconciled',
   'token:enrolled',
   'token:enrollment-failed',
+  'token:cancelled',
+  'token:cancellation-failed',
   'token:callback-rejected',
 ];
 

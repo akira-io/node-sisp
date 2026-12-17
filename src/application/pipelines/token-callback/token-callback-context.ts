@@ -5,10 +5,14 @@ import type { TokenEnrollmentResponse } from '../../../domain/value-objects/toke
 
 export type TokenCallback =
   | { readonly kind: 'enrollment'; readonly response: TokenEnrollmentResponse }
+  | { readonly kind: 'cancellation'; readonly payload: CallbackPayload }
   | { readonly kind: 'error'; readonly payload: CallbackPayload };
+
+export type TokenRequestKind = 'enrollment' | 'cancellation';
 
 export interface TokenOutcome {
   readonly record: TokenRecord;
+  readonly request: TokenRequestKind;
   readonly reason: string | null;
 }
 
@@ -20,6 +24,8 @@ export class TokenCallbackContext {
   verifiedPosId: string | null = null;
 
   record: TokenRecord | null = null;
+
+  request: TokenRequestKind | null = null;
 
   outcome: TokenOutcome | null = null;
 
@@ -63,6 +69,14 @@ export class TokenCallbackContext {
     }
 
     return this.record;
+  }
+
+  requireRequest(): TokenRequestKind {
+    if (this.request === null) {
+      throw new Error('The token request has not been resolved yet.');
+    }
+
+    return this.request;
   }
 
   fail(reason: CallbackRejectionReason): this {
