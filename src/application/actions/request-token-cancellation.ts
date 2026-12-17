@@ -3,6 +3,7 @@ import type { SispStorage, TokenRepository } from '../../core/contracts/storage'
 import { TokenStatus } from '../../domain/enums/token-status';
 import { TransactionCode } from '../../domain/enums/transaction-code';
 import { StoredTokenUnavailableError } from '../../domain/errors/exceptions';
+import type { TokenRecord } from '../../domain/records';
 import type { PaymentRequest } from '../../domain/value-objects/payment-request';
 import type { SispCredentials } from '../../domain/value-objects/sisp-credentials';
 import type { ResolvedSispConfig } from '../config';
@@ -59,7 +60,7 @@ export class RequestTokenCancellationAction {
       locked.token === null ||
       locked.pos_id !== credentials.posId ||
       locked.owner_reference !== ownerReferenceOf(target) ||
-      locked.status !== TokenStatus.Active
+      !this.isCancellable(locked)
     ) {
       throw new StoredTokenUnavailableError(target.tokenId);
     }
@@ -83,5 +84,20 @@ export class RequestTokenCancellationAction {
     });
 
     return request;
+  }
+
+  private isCancellable(locked: TokenRecord): boolean {
+    if (locked.status === TokenStatus.Active) {
+      return true;
+    }
+
+    if (locked.status !== TokenStatus.Cancelling) {
+      return false;
+    }
+
+    const staleAfterMs = this.config.tokens.staleCancellationMinutes * 60_000;
+    const requestedAt = locked.updated_at === null ? Number.NaN : Date.parse(locked.updated_at);
+
+    return Number.isNaN(requestedAt) || Date.now() - requestedAt >= staleAfterMs;
   }
 }

@@ -168,7 +168,7 @@ On a `cancelling` row, a verified `C` sets the row to `cancelled`, deletes the t
 | `token:cancelled` | The row became `cancelled` | `{ token: TokenSummary, reason: null }` |
 | `token:cancellation-failed` | The row went back to `active` | `{ token: TokenSummary, reason }` |
 
-A `cancelling` row cannot be cancelled again: `cancel` throws `StoredTokenUnavailableError` until a response settles it. If SISP never answers and the user never comes back, the row stays `cancelling`; nothing cleans it up automatically yet. Once cancelled, the same card can be enrolled again, since the cleared hash no longer blocks it as `token_already_enrolled`.
+A `cancelling` row cannot be cancelled again while its cancellation is recent: `cancel` throws `StoredTokenUnavailableError` until a response settles it. If SISP never answers and the user never comes back, the row stays `cancelling`; once its `updated_at` is older than `tokens.staleCancellationMinutes` (30 by default), `cancel` signs a new request with a new cancellation pair. A late `C` for the abandoned pair then matches no request and is rejected with `unknown_token_request`; the `C` for the new pair settles the row. Once cancelled, the same card can be enrolled again, since the cleared hash no longer blocks it as `token_already_enrolled`.
 
 ## Token payments
 

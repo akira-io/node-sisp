@@ -22,6 +22,7 @@ import {
   resolveRateLimiting,
 } from './rate-limiting';
 import type { SideEffectErrorHandler } from './side-effects';
+import { resolveTokenLifecycle, type TokenLifecycleConfig } from './token-lifecycle-config';
 import {
   DEFAULT_TRANSACTION_STATUS,
   type TransactionStatusConfig,
@@ -112,6 +113,7 @@ export interface SispConfig {
   retry?: Partial<RetryConfig>;
   idempotency?: Partial<IdempotencyConfig>;
   paymentValidation?: Partial<PaymentValidationConfig>;
+  tokens?: Partial<TokenLifecycleConfig>;
   pipelines?: SispPipelineCustomizers;
   onEventListenerError?: EventErrorHandler;
   onSideEffectError?: SideEffectErrorHandler;
@@ -152,6 +154,7 @@ export interface ResolvedSispConfig extends ResolvedSharedConfig {
   identifierGeneration: IdentifierGenerationConfig;
   retry: RetryConfig;
   idempotency: IdempotencyConfig;
+  tokens: TokenLifecycleConfig;
   pipelines: SispPipelineCustomizers;
 }
 
@@ -260,6 +263,7 @@ export function resolveConfig(config: SispConfig): ResolvedSispConfig {
       ...config.idempotency,
     },
     paymentValidation: resolvePaymentValidation(config.paymentValidation, config.currency ?? '132'),
+    tokens: resolveTokenLifecycle(config.tokens),
     pipelines: config.pipelines ?? {},
     onEventListenerError: config.onEventListenerError ?? null,
     onSideEffectError: config.onSideEffectError ?? null,

@@ -45,6 +45,7 @@ value.
 | `idempotency.excludeFromHash` | `_token`, `_csrf`, `_method`, `csrf_token`, `authenticity_token` | Body fields left out of the idempotency request hash, on top of `idempotency.requestKeys` |
 | `allowRetry` | `true` | Enables the retry flow for failed payments |
 | `tables` | `sisp_*` | Override any of the package table names, including `tables.tokens` (default `sisp_tokens`) |
+| `tokens.staleCancellationMinutes` | `30` | Minutes after which `sisp.tokens.cancel` may sign a token cancellation again for a row still `cancelling`. A positive integer; anything else throws `SispError` when the instance is created |
 
 ### `previousAppKeys` with your own storage
 
