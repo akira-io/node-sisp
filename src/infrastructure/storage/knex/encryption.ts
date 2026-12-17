@@ -71,7 +71,7 @@ export class PayloadCipher {
   }
 
   tokenLookupKeys(): readonly Buffer[] {
-    return this.tokenLookups;
+    return this.tokenLookups.map((key) => Buffer.from(key));
   }
 
   store(value: unknown): string | null {
