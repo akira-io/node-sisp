@@ -1,4 +1,4 @@
-import { MessageType } from '../enums/message-type';
+import { isReversalMessageType } from '../enums/message-type';
 import { RefundTransactionCode } from '../enums/transaction-code';
 
 export function isReversalCallback(callback: {
@@ -7,8 +7,7 @@ export function isReversalCallback(callback: {
   transactionCodeProvided: boolean;
 }): boolean {
   return (
-    callback.messageType === MessageType.TotalReversal ||
-    callback.messageType === MessageType.PartialRefund ||
+    (callback.messageType !== null && isReversalMessageType(callback.messageType)) ||
     (callback.transactionCodeProvided &&
       (callback.transactionCode === RefundTransactionCode.TotalReversal ||
         callback.transactionCode === RefundTransactionCode.PartialReversal))
