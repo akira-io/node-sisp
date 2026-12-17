@@ -10,6 +10,7 @@ import { runRowLocksContract } from './contract/row-locks';
 import { runTokensContract } from './contract/tokens';
 import { runTransactionAttemptsContract } from './contract/transaction-attempts';
 import { runTransactionItemsContract } from './contract/transaction-items';
+import { runTransactionTokensContract } from './contract/transaction-tokens';
 import { runTransactionsContract } from './contract/transactions';
 import type { ContractSubject } from './contract/types';
 
@@ -47,6 +48,7 @@ export function runStorageContract(makeSubject: () => Promise<ContractSubject>):
   });
 
   runTransactionsContract(getSubject);
+  runTransactionTokensContract(getSubject);
   runPaymentIntentsContract(getSubject);
   runTransactionItemsContract(getSubject);
   runTransactionAttemptsContract(getSubject);

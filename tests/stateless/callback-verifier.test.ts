@@ -10,6 +10,7 @@ import { TransactionStatus } from '../../src/domain/enums/transaction-status';
 import { callbackPayloadFrom } from '../../src/domain/value-objects/callback-payload';
 import { sispCredentials } from '../../src/domain/value-objects/sisp-credentials';
 import { generateCallbackFingerprint } from '../../src/infrastructure/fingerprints/callback-fingerprint';
+import { sha512Base64 } from '../../src/infrastructure/fingerprints/hash';
 import { computeToken } from '../../src/infrastructure/fingerprints/token';
 
 const POS_AUT_CODE = 'secret-code';
@@ -68,6 +69,52 @@ describe('StatelessCallbackVerifier', () => {
       reason: null,
     });
     expect(rejected).not.toHaveBeenCalled();
+  });
+
+  it('verifies a token payment B signed with the formula of the SISP Java example', async () => {
+    const preHash = `${computeToken(POS_AUT_CODE)}BREF123S1MSG1C1421500000${'2026-12-17 10:00:05'}`;
+    const payload = callbackPayloadFrom({
+      messageType: 'B',
+      merchantRespMerchantRef: 'REF123',
+      merchantRespMerchantSession: 'S1',
+      merchantRespMessageID: 'MSG1',
+      merchantResp: 'C',
+      merchantRespCP: '1',
+      merchantRespTid: '42',
+      merchantRespPurchaseAmount: 1500,
+      merchantRespTimeStamp: '2026-12-17 10:00:05',
+      resultFingerPrint: sha512Base64(preHash),
+    });
+
+    const outcome = await verifier(new SispEventEmitter()).verify(payload, { amount: 1500 });
+
+    expect(outcome).toMatchObject({ verified: true, status: TransactionStatus.Completed });
+  });
+
+  it('blanks the PAN of a B only the Java formula verifies in the outcome and the event', async () => {
+    const events = new SispEventEmitter();
+    const verified = vi.fn();
+    events.on('callback:verified', verified);
+    const preHash = `${computeToken(POS_AUT_CODE)}BREF123S1MSG1C1421500000${'2026-12-17 10:00:05'}`;
+    const payload = callbackPayloadFrom({
+      messageType: 'B',
+      merchantRespMerchantRef: 'REF123',
+      merchantRespMerchantSession: 'S1',
+      merchantRespMessageID: 'MSG1',
+      merchantResp: 'C',
+      merchantRespCP: '1',
+      merchantRespTid: '42',
+      merchantRespPurchaseAmount: 1500,
+      merchantRespTimeStamp: '2026-12-17 10:00:05',
+      merchantRespPan: '************4242',
+      resultFingerPrint: sha512Base64(preHash),
+    });
+
+    const outcome = await verifier(events).verify(payload, { amount: 1500 });
+
+    expect(outcome).toMatchObject({ verified: true, payload: { pan: '' } });
+    expect(verified).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(verified.mock.calls)).not.toContain('4242');
   });
 
   it('returns a rejected outcome and emits callback:rejected with the reason', async () => {

@@ -6,7 +6,7 @@ import {
   isTotalReversalCallback,
 } from '../../../../domain/value-objects/is-reversal-callback';
 import { isTokenLifecycleCallback } from '../../../../domain/value-objects/is-token-lifecycle-callback';
-import { validateCallbackFingerprint } from '../../../../infrastructure/fingerprints/callback-fingerprint';
+import { verifiedCallbackPayload } from '../../../../infrastructure/fingerprints/callback-fingerprint';
 import { computeToken } from '../../../../infrastructure/fingerprints/token';
 import type { CallbackContext } from '../callback-context';
 
@@ -16,7 +16,11 @@ export class ValidateFingerprint implements CallbackPipe {
   async handle(context: CallbackContext, next: () => Promise<void>): Promise<void> {
     const token = computeToken(this.credentialsResolver.resolve().posAutCode);
 
-    if (validateCallbackFingerprint(token, context.payload)) {
+    const verified = verifiedCallbackPayload(token, context.payload);
+
+    if (verified !== null) {
+      context.payload = verified;
+
       if (isReversalCallback(context.payload) && !isTotalReversalCallback(context.payload)) {
         context.transactionStatusPropagated = false;
         context.fail(CallbackRejectionReasons.UnsupportedReversal);

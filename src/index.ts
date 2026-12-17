@@ -1,4 +1,9 @@
 export { mapTransactionStatus } from './application/actions/map-transaction-status';
+export type {
+  StoredTokenPayment,
+  StoredTokenPaymentInput,
+  StoredTokenTransactionCode,
+} from './application/actions/pay-with-stored-token';
 export type { TokenEnrollmentInput } from './application/actions/request-token-enrollment';
 export type {
   RotateEncryptionKeyFailure,
@@ -124,6 +129,7 @@ export {
   SUCCESS_MESSAGE_TYPES,
   TOKEN_LIFECYCLE_MESSAGE_TYPES,
 } from './domain/enums/message-type';
+export { StoredTokenLimit } from './domain/enums/stored-token-limit';
 export { TokenStatus } from './domain/enums/token-status';
 export { RefundTransactionCode, TransactionCode } from './domain/enums/transaction-code';
 export { TransactionStatus } from './domain/enums/transaction-status';
@@ -133,6 +139,7 @@ export {
   DuplicatePaymentIdentifierError,
   IdempotencyKeyReusedError,
   InvalidServicePaymentReferenceError,
+  InvalidStoredTokenPaymentError,
   InvalidTokenCancellationError,
   InvalidTokenEnrollmentError,
   MissingThreeDSecureDataError,
@@ -143,6 +150,7 @@ export {
   RetentionWindowInvalidError,
   RetentionWindowRequiredError,
   SispError,
+  StoredTokenLimitExceededError,
   StoredTokenUnavailableError,
   TokenCredentialsError,
   TokenEncryptionKeyMissingError,
@@ -173,6 +181,7 @@ export type {
   NewTransaction,
   RateLimitHit,
   TokenChanges,
+  TokenUsage,
   TransactionAttemptChanges,
   TransactionChanges,
 } from './domain/storage-types';
@@ -205,6 +214,7 @@ export { SispManager } from './infrastructure/drivers/sisp-manager';
 export {
   generateCallbackFingerprint,
   validateCallbackFingerprint,
+  verifiedCallbackPayload,
 } from './infrastructure/fingerprints/callback-fingerprint';
 export {
   generatePaymentFingerprint,

@@ -65,7 +65,9 @@ without a token, code `1` with one, or any other code. Each helper below returns
 
 The transaction row stores `tokenized`, a boolean that is `true` when the original request
 carried a token. The token value itself is never written to a plaintext column: it stays inside
-the encrypted request payload, where a retry reads it back. `transactionPaymentOperation(transaction)`
+the encrypted request payload, where a retry reads it back. A payment made with a stored token
+(`sisp.tokens.pay`, below) keeps no token in its payload at all: the row records `token_id`
+instead. `transactionPaymentOperation(transaction)`
 reads the stored code and the flag, and returns `null` when the row has no transaction code.
 Rows written before migration `0010_add_transaction_tokenized` keep `tokenized: false` even when
 their request carried a token, and SQL cannot backfill them because the token sits in the
@@ -94,8 +96,10 @@ const attemptOperations = attempts.map(paymentAttemptOperation);
 const requested = paymentRequestOperation(paymentRequest);
 ```
 
-`paymentAttemptOperation` returns `null` when the original request details are unavailable. That
-is different from `tokenized: false`, which means the stored request had an empty token field.
+`paymentAttemptOperation` returns `null` when the original request details are unavailable,
+which includes every attempt of a stored token payment, since its payload has no `token` field.
+That is different from `tokenized: false`, which means the stored request had an empty token field.
+Use `transactionPaymentOperation` for stored token payments.
 These helpers describe what the merchant requested. They do not verify a callback or settle a
 payment.
 
@@ -109,6 +113,8 @@ const url = sisp.signedRetryUrl(transaction.id);
 
 `GET` renders the payment form again without touching the transaction; the gateway callback for that submission is still accepted because a failed attempt only counts as processed for the same gateway transaction id. `POST` resets it to pending, creates a new attempt, rotates the `merchantSession`, clears the gateway response fields, and renders a freshly signed form. Signed retry URLs are single-use (the `jti` nonce is consumed on the first request, GET or POST), so generate a new URL per retry. Retry is refused when `allowRetry` is off, the transaction is not failed, or 3D Secure data is missing while `is3DSec` is `'1'`.
 
+A failed payment made with a stored token (`sisp.tokens.pay`) keeps no token in its payload, so its retry opens the token named by `token_id` from `sisp_tokens` and applies the checks of `pay` again under the row lock. It checks that the token belongs to the point of sale of the credentials the instance signs with, as `pay` does, and that it is `active`; the owner is the one recorded on the token row, since the retry URL is signed and carries no owner. It checks the limits with the amount of the transaction: limit date in Cape Verde, number of payments, total amount and minimum amount. A token cancelled, past its limit date, out of payments or out of total amount since the first attempt, below its minimum, or of another point of sale than the one now configured refuses the retry, on `GET` and `POST`, with `409` and the message of `StoredTokenUnavailableError` or `StoredTokenLimitExceededError`, before any attempt is written; the callback result then reports `allowRetry: false` and no `retryUrl`. The retried form carries the token for the gateway only, and the new attempt payload holds no token. Rows with a raw token in their payload and no `token_id`, written before stored token payments, retry with that token as before. A `tokenized` row with neither a token in its payload nor a `token_id` is refused the same way, with `StoredTokenUnavailableError` (`tokenId` `0`), instead of being signed without a token.
+
 When a failed transaction has no attempt row because it predates the attempts migration, the retry flow backfills attempt `1` first. Concurrent retry requests tolerate the unique-constraint race and continue with the attempt created by the other request.
 
 ## Cancel
@@ -119,6 +125,17 @@ const url = sisp.signedCancelUrl(transaction.merchant_ref);
 ```
 
 Allowed from `pending` and `failed`. Sets `cancelled_at`, records the reason, and emits `transaction:cancelled`. The signed route redirects to the result page.
+
+## Stored token lifecycle
+
+A vinti4 token goes through four steps, all on the server:
+
+1. `sisp.tokens.enroll` signs an enrollment request (code `5`). SISP answers `A` on `/tokens/callback`, and the row becomes `active` with the token encrypted.
+2. `sisp.tokens.pay` signs a payment `6`, `2` or `3` with that token. SISP answers `B` on `/callback`, which completes the transaction and counts it against the limits of the token.
+3. A failed payment retries through `signedRetryUrl`, which reads the token again and checks it is still usable.
+4. `sisp.tokens.cancel` signs a cancellation request (code `7`). SISP answers `C` on `/tokens/callback`, and the row becomes `cancelled` with the token deleted.
+
+Outside `sisp_tokens`, where it is stored encrypted, the token only appears in the auto-submitting forms posted to SISP. Events, token summaries and the transaction and attempt payloads of these payments never hold it.
 
 ## Token enrollment
 
@@ -172,9 +189,42 @@ A `cancelling` row cannot be cancelled again while its cancellation is recent: `
 
 `SUCCESS_MESSAGE_TYPES` and `isSuccessMessageType` cover only the payment message types (`8`, `P`, `M`, `B`) and the reversal types (`10`, `?`); they are not proof of payment. Token request and cancellation (`A`, `C`) live in `TOKEN_LIFECYCLE_MESSAGE_TYPES`, checked by `isTokenLifecycleMessageType`, and `MerchantResponse` holds the `merchantResp` values (`Approved: 'C'`, `TokenApproved: '0'`). `mapTransactionStatus('A')` and `mapTransactionStatus('C')` return `pending` because no payment outcome is established.
 
-## Token payments
+## Paying with a stored token
 
-Payment with a stored token is not implemented yet; it arrives in the next pull request of [#111](https://github.com/akira-io/node-sisp/issues/111). The payment callback keeps rejecting `A` and `C` message types with `unsupported_token_lifecycle` after the fingerprint check (`verified: false`, `status: null`). Those messages change no transaction, attempt or invoice, emit no payment or verified-callback event, and consume no stateless correlation record. The payment builder, HTTP payment forms and retries also reject transaction codes `5` and `7`. When supplied, `transactionCode: '5'` or `'7'` causes the same rejection, including for error callbacks; the field is not covered by the callback fingerprint and only rejects an unsupported operation, never authorizes payment.
+```ts
+const { transaction, paymentRequest } = await sisp.tokens.pay({
+  tokenId: id,
+  ownerReference: 'customer-42',
+  amount: '25.50',
+  items: [{ product_name: 'Subscription', quantity: 1, unit_price: '25.50', total_price: '25.50' }],
+  customer_email: 'client@example.cv',
+  request,
+});
+```
+
+`pay` charges an `active` token from the server. The input takes the fields of a payment form body (`amount`, `items`, `currency`, `locale`, the `customer_*` fields that 3-D Secure needs, and `entityCode` and `referenceNumber` for a service payment) plus `tokenId`, `ownerReference`, an optional `transactionCode` and an optional `request`. `transactionCode` is `'6'` (token purchase, the default), `'2'` (token service payment) or `'3'` (token recharge). A token pays only in the currency of the point of sale (the `currency` of the credentials, `132` for CVE by default): a `currency` in the input that differs from it is refused with `InvalidStoredTokenPaymentError`, even when `paymentValidation.allowedCurrencies` lists it, and a `currency` that is omitted, `null` or empty is signed as that currency. The token never comes from the input: a `token` or `tokenId` field in a payment form body is refused, and a `token` field in this input is refused the same way.
+
+`pay` works in this order, and writes nothing until the last step:
+
+1. It requires a current encryption key (`TokenEncryptionKeyMissingError`).
+2. It validates the payment with the rules of `POST /payment` and throws `InvalidStoredTokenPaymentError`, whose `errors` uses the same keys as the HTTP 422 response.
+3. It locks the token row and throws `StoredTokenUnavailableError` when the token is unknown, belongs to another point of sale or to another `ownerReference` (compared after trimming), or is not `active`. A `cancelling` token is refused too.
+4. It checks the limits SISP sent when the token was enrolled and throws `StoredTokenLimitExceededError`, whose `limit` names the one that failed:
+   - `limit-date`: the limit date is before today. The date is read in Cape Verde (`Atlantic/Cape_Verde`), and the limit date itself is still accepted.
+   - `max-transactions`: the payments already counted reach the maximum number of payments.
+   - `max-amount`: the amount already counted plus this one exceeds the maximum total amount.
+   - `minimum-amount`: this amount is below the minimum amount of the enrollment.
+5. It opens the token and runs the payment pipeline with it, the same pipeline as `POST /payment`, including your `pipelines.payment` customizers.
+
+The payments that count are the transactions of that token that are `completed` or `refunded`. A pending payment reserves nothing, so two payments started together can both pass the local check. These checks only avoid requests that SISP would refuse anyway; SISP enforces the limits at payment time and is the authority on them.
+
+With `request` (the `HttpRequestInfo` of the request your server is handling), the blacklist and the rate limits apply to it, as for `POST /payment`, and the request metadata is recorded, with the payment fields as its body; the `security.clientIp` resolver applies to it. Without `request`, the payment is one the merchant starts on its own (MOP021 p.10), so the blacklist, the rate limits and the request metadata are skipped. The payment pipes you add through `pipelines.payment` still run, and without `request` they receive a synthetic request: an empty `ip`, `method` and `path`, empty `headers` and `query`, and the payment fields as `body`. Those pipes see the token in clear text, in `context.data.token` and, once the request is built, in `context.paymentRequest.token` and in the request fingerprint `context.paymentRequest.fingerprint`, which hashes it: never log, emit or store either from a pipe.
+
+The transaction is `pending`, with `tokenized: true` and `token_id` set to the token id. Neither the transaction payload nor the attempt payload holds the token or the request fingerprint, which hashes the token (see [Security](07-security.md#transaction-outputs)). The returned `paymentRequest` carries the token in clear text in its `token` field, because SISP requires it in the form: render it into the auto-submitting form and nothing else, never log it and never persist it. SISP answers on `/callback` like any payment: a verified `B` completes the transaction, which then counts for the token. A `B` is verified with the callback formula or with the `B` formula of the SISP Java example (see [Security](07-security.md#fingerprints)). A failed payment retries as described in [Retry](#retry). On a scoped instance whose `posId` or `posAutCode` differs from the default credentials, `pay` throws `TokenCredentialsError`, as `enroll` does.
+
+## Token lifecycle messages on the payment callback
+
+The payment callback keeps rejecting `A` and `C` message types with `unsupported_token_lifecycle` after the fingerprint check (`verified: false`, `status: null`). Those messages change no transaction, attempt or invoice, emit no payment or verified-callback event, and consume no stateless correlation record. The payment builder, HTTP payment forms and retries also reject transaction codes `5` and `7`. When supplied, `transactionCode: '5'` or `'7'` causes the same rejection, including for error callbacks; the field is not covered by the callback fingerprint and only rejects an unsupported operation, never authorizes payment.
 
 ## Refund
 

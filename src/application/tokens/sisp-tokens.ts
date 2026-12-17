@@ -4,6 +4,11 @@ import type { ListTokensOptions } from '../../domain/storage-types';
 import { tokenListWindow } from '../../domain/token-list-window';
 import type { PaymentRequest } from '../../domain/value-objects/payment-request';
 import { type TokenSummary, tokenSummaryFrom } from '../../domain/value-objects/token-summary';
+import type {
+  PayWithStoredTokenAction,
+  StoredTokenPayment,
+  StoredTokenPaymentInput,
+} from '../actions/pay-with-stored-token';
 import type { RequestTokenCancellationAction } from '../actions/request-token-cancellation';
 import type {
   RequestTokenEnrollmentAction,
@@ -14,6 +19,7 @@ export class SispTokens {
   constructor(
     private readonly requestEnrollment: RequestTokenEnrollmentAction,
     private readonly requestCancellation: RequestTokenCancellationAction,
+    private readonly payWithStoredToken: PayWithStoredTokenAction,
     private readonly tokens: TokenRepository,
     private readonly credentialsResolver: CredentialsResolver,
     private readonly assertDefaultCredentials: () => void = () => {},
@@ -29,6 +35,12 @@ export class SispTokens {
     this.assertDefaultCredentials();
 
     return this.requestCancellation.handle(tokenId, ownerReference);
+  }
+
+  async pay(input: StoredTokenPaymentInput): Promise<StoredTokenPayment> {
+    this.assertDefaultCredentials();
+
+    return this.payWithStoredToken.handle(input);
   }
 
   async find(id: number): Promise<TokenSummary | null> {

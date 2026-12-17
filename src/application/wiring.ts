@@ -5,10 +5,12 @@ import { createSispManager, type SispManager } from '../infrastructure/drivers/s
 import { BuildRequestPayloadAction } from './actions/build-request-payload';
 import { FailPendingTokenEnrollmentAction } from './actions/fail-pending-token-enrollment';
 import { FailTransactionAction } from './actions/fail-transaction';
+import { PayWithStoredTokenAction } from './actions/pay-with-stored-token';
 import { ReconcileTransactionStatusAction } from './actions/reconcile-transaction-status';
 import { RequestTokenCancellationAction } from './actions/request-token-cancellation';
 import { RequestTokenEnrollmentAction } from './actions/request-token-enrollment';
 import { RestoreCancellingTokenAction } from './actions/restore-cancelling-token';
+import { StoreRequestMetadataAction } from './actions/store-request-metadata';
 import { UpdateInvoiceStatusAction } from './actions/update-invoice-status';
 import type { ResolvedSispConfig } from './config';
 import type { SispEventEmitter } from './events';
@@ -19,6 +21,12 @@ import { EnsureCallbackMatchesTransaction } from './pipelines/callback/pipes/ens
 import { ResolveTransaction } from './pipelines/callback/pipes/resolve-transaction';
 import { SettleTotalReversal } from './pipelines/callback/pipes/settle-total-reversal';
 import { ValidateFingerprint } from './pipelines/callback/pipes/validate-fingerprint';
+import { BuildPaymentRequest } from './pipelines/payment/pipes/build-payment-request';
+import { CaptureRequestMetadata } from './pipelines/payment/pipes/capture-request-metadata';
+import { EnforceRateLimits } from './pipelines/payment/pipes/enforce-rate-limits';
+import { EnsureIpIsNotBlacklisted } from './pipelines/payment/pipes/ensure-ip-is-not-blacklisted';
+import { PersistTransaction } from './pipelines/payment/pipes/persist-transaction';
+import { ProcessPaymentPipeline } from './pipelines/payment/process-payment-pipeline';
 import { HandleTokenCallbackPipeline } from './pipelines/token-callback/handle-token-callback-pipeline';
 import { ApplyTokenOutcome } from './pipelines/token-callback/pipes/apply-token-outcome';
 import { DispatchTokenEvents } from './pipelines/token-callback/pipes/dispatch-token-events';
@@ -36,6 +44,7 @@ export interface CredentialScopedServices {
   buildRequestPayload: BuildRequestPayloadAction;
   buildSandboxPayload: BuildSandboxPayloadAction;
   callbackPipeline: HandleCallbackPipeline;
+  paymentPipeline: () => ProcessPaymentPipeline;
   updateInvoiceStatus: UpdateInvoiceStatusAction;
   reconcileTransaction: ReconcileTransactionStatusAction;
   tokens: SispTokens;
@@ -70,10 +79,28 @@ export function wireCredentialScopedServices(
   );
 
   const reconcileTransaction = new ReconcileTransactionStatusAction(manager, storage, events);
+  let paymentPipeline: ProcessPaymentPipeline | null = null;
+  const resolvePaymentPipeline = () => {
+    paymentPipeline ??= createPaymentPipeline(
+      storage,
+      config,
+      credentialsResolver,
+      buildRequestPayload,
+    );
+
+    return paymentPipeline;
+  };
   const tokenVault = () => new TokenVault(storage.tokenCrypto());
   const tokens = new SispTokens(
     new RequestTokenEnrollmentAction(config, credentialsResolver, storage.tokens, tokenVault),
     new RequestTokenCancellationAction(config, credentialsResolver, storage, tokenVault),
+    new PayWithStoredTokenAction(
+      config,
+      credentialsResolver,
+      storage,
+      tokenVault,
+      resolvePaymentPipeline,
+    ),
     storage.tokens,
     credentialsResolver,
     assertDefaultTokenCredentials,
@@ -92,6 +119,7 @@ export function wireCredentialScopedServices(
     buildRequestPayload,
     buildSandboxPayload,
     callbackPipeline,
+    paymentPipeline: resolvePaymentPipeline,
     updateInvoiceStatus,
     reconcileTransaction,
     tokens,
@@ -103,6 +131,35 @@ export function wireCredentialScopedServices(
     ),
     restoreCancellingToken: new RestoreCancellingTokenAction(storage, credentialsResolver, events),
   };
+}
+
+function createPaymentPipeline(
+  storage: SispStorage,
+  config: ResolvedSispConfig,
+  credentialsResolver: CredentialsResolver,
+  buildRequestPayload: BuildRequestPayloadAction,
+): ProcessPaymentPipeline {
+  const preflightPipes = [
+    new EnsureIpIsNotBlacklisted(storage.blacklist),
+    new EnforceRateLimits(
+      storage.rateLimits,
+      config.rateLimiting,
+      credentialsResolver,
+      config.appKey,
+    ),
+  ];
+
+  return new ProcessPaymentPipeline(
+    customizePipes(config.pipelines.payment, [
+      ...preflightPipes,
+      new BuildPaymentRequest(buildRequestPayload),
+      new PersistTransaction(config, storage, buildRequestPayload),
+      ...(config.security.collectMetadata
+        ? [new CaptureRequestMetadata(new StoreRequestMetadataAction(storage.requestMetadata))]
+        : []),
+    ]),
+    preflightPipes,
+  );
 }
 
 export function customizePipes<TPipe extends PaymentPipe | CallbackPipe>(

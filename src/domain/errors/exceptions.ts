@@ -1,4 +1,5 @@
 import { MERCHANT_IDENTIFIER_MAX_LENGTH } from '../../support/generators';
+import { STORED_TOKEN_LIMIT_MESSAGES, type StoredTokenLimit } from '../enums/stored-token-limit';
 import { UNSUPPORTED_TOKEN_LIFECYCLE_PAYMENT_MESSAGE } from '../enums/transaction-code';
 import { SERVICE_REFERENCE_LENGTHS } from '../service-payment-reference';
 import { TOKEN_OWNER_REFERENCE_MAX_LENGTH } from '../value-objects/token-summary';
@@ -44,6 +45,23 @@ export class TokenCredentialsError extends SispError {
 export class StoredTokenUnavailableError extends SispError {
   constructor(readonly tokenId: number) {
     super('The token is not available for this operation.');
+  }
+}
+
+export class StoredTokenLimitExceededError extends SispError {
+  constructor(
+    readonly tokenId: number,
+    readonly limit: StoredTokenLimit,
+  ) {
+    super(STORED_TOKEN_LIMIT_MESSAGES[limit]);
+  }
+}
+
+export class InvalidStoredTokenPaymentError extends SispError {
+  constructor(readonly errors: Readonly<Record<string, readonly string[]>>) {
+    super(
+      `The stored token payment is invalid. Invalid fields: ${Object.keys(errors).join(', ')}.`,
+    );
   }
 }
 

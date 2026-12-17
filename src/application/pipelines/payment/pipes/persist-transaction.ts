@@ -2,6 +2,7 @@ import type { PaymentPipe } from '../../../../core/contracts/pipes';
 import type { SispStorage } from '../../../../core/contracts/storage';
 import {
   DuplicatePaymentIdentifierError,
+  SispError,
   UnableToGenerateUniquePaymentIdentifiersError,
 } from '../../../../domain/errors/exceptions';
 import {
@@ -13,7 +14,10 @@ import {
   customerDataToRecord,
 } from '../../../../domain/value-objects/customer-data';
 import { paymentRequestOperation } from '../../../../domain/value-objects/payment-operation';
-import { paymentRequestToFormFields } from '../../../../domain/value-objects/payment-request';
+import {
+  storedPaymentRequest,
+  storedPaymentRequestFields,
+} from '../../../../domain/value-objects/payment-request';
 import { transactionItemCollection } from '../../../../domain/value-objects/transaction-item-data';
 import { runWithLogSource } from '../../../../infrastructure/storage/knex/log-context';
 import type { TransactionRecord } from '../../../../infrastructure/storage/knex/records';
@@ -83,11 +87,21 @@ export class PersistTransaction implements PaymentPipe {
         entityCode: serviceEntityCode(paymentRequest.entityCode),
         referenceNumber: serviceReferenceNumber(paymentRequest.referenceNumber),
         tokenized: paymentRequestOperation(paymentRequest).tokenized,
-        payload: paymentRequestToFormFields(paymentRequest),
+        tokenId: context.tokenId,
+        payload: storedPaymentRequestFields(paymentRequest, context.tokenId),
         locale: paymentRequest.locale,
       });
 
-      await tx.transactionAttempts.createForPayment(created, paymentRequest);
+      if ((created.token_id ?? null) !== context.tokenId) {
+        throw new SispError(
+          'The storage adapter did not store the token_id of the payment. Store NewTransaction.tokenId in transactions.create.',
+        );
+      }
+
+      await tx.transactionAttempts.createForPayment(
+        created,
+        storedPaymentRequest(paymentRequest, context.tokenId),
+      );
 
       const withCustomer = await runWithLogSource('customer-data', () =>
         tx.transactions.update(

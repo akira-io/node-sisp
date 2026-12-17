@@ -1,5 +1,5 @@
 import type { SQL } from 'drizzle-orm';
-import { asc, count, desc } from 'drizzle-orm';
+import { asc, count, desc, sum } from 'drizzle-orm';
 import type { DrizzleConnection, DrizzleRow, DrizzleSelectBuilder } from './client';
 import { serialize } from './client';
 import type { SispTableKey } from './schema/spec';
@@ -73,6 +73,14 @@ export class TableGateway {
     );
 
     return Number(row?.total ?? 0);
+  }
+
+  async countAndSum(name: string, condition: SQL | undefined): Promise<DrizzleRow | undefined> {
+    const [row] = await serialize(this.connection, () =>
+      this.runSelect(condition, {}, { count: count(), total: sum(this.column(name)) }),
+    );
+
+    return row;
   }
 
   async valuesOf(

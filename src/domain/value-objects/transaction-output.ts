@@ -1,7 +1,31 @@
 import type { TransactionRecord } from '../records';
+import { storedRequestToken } from './stored-request-token';
 
 export function transactionForOutput(transaction: TransactionRecord): TransactionRecord {
-  return { ...transaction, payload: omitTokens(transaction.payload) };
+  const payload = omitTokens(transaction.payload);
+
+  return {
+    ...transaction,
+    payload: carriesToken(transaction) ? withoutPaymentFingerprint(payload) : payload,
+  };
+}
+
+function carriesToken(transaction: TransactionRecord): boolean {
+  return (
+    transaction.tokenized ||
+    (transaction.token_id ?? null) !== null ||
+    storedRequestToken(transaction.payload) !== ''
+  );
+}
+
+function withoutPaymentFingerprint(payload: unknown): unknown {
+  if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+    return payload;
+  }
+
+  const { fingerprint: _paymentFingerprint, ...rest } = payload as Record<string, unknown>;
+
+  return rest;
 }
 
 function omitTokens(value: unknown): unknown {

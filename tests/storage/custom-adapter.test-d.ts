@@ -28,6 +28,7 @@ import type {
   TokenCrypto,
   TokenRecord,
   TokenRepository,
+  TokenUsage,
   TransactionAttemptChanges,
   TransactionAttemptRecord,
   TransactionAttemptRepository,
@@ -71,6 +72,9 @@ const transactions: TransactionRepository = {
     return pending();
   },
   async listPendingForReconciliation(_cutoffIso: string, _limit: number) {
+    return pending();
+  },
+  async tokenUsage(_tokenId: number): Promise<TokenUsage> {
     return pending();
   },
   async update(_id: number, _changes: TransactionChanges): Promise<TransactionRecord> {

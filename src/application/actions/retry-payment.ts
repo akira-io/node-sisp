@@ -1,22 +1,35 @@
 import { serviceEntityCode, serviceReferenceNumber } from '../../domain/service-payment-reference';
 import type { PaymentRequest } from '../../domain/value-objects/payment-request';
 import type { PaymentRequestData } from '../../domain/value-objects/payment-request-data';
-import { storedRequestToken } from '../../domain/value-objects/stored-request-token';
 import type { TransactionRecord } from '../../infrastructure/storage/knex/records';
 import type { BuildRequestPayloadAction } from './build-request-payload';
+import type { ResolveRetryTokenAction } from './resolve-retry-token';
 
 const FALLBACK_POSTAL_CODE = '0000';
 
 export class RetryPaymentAction {
-  constructor(private readonly buildRequestPayload: BuildRequestPayloadAction) {}
+  constructor(
+    private readonly buildRequestPayload: BuildRequestPayloadAction,
+    private readonly retryToken: ResolveRetryTokenAction,
+  ) {}
 
-  handle(transaction: TransactionRecord, rotateMerchantSession = true): PaymentRequest {
-    return this.buildRequestPayload.handle(this.extract(transaction, rotateMerchantSession));
+  async handle(
+    transaction: TransactionRecord,
+    rotateMerchantSession = true,
+  ): Promise<PaymentRequest> {
+    const token = await this.retryToken.handle(transaction);
+
+    return this.buildRequestPayload.handle(this.extract(transaction, rotateMerchantSession, token));
+  }
+
+  isTokenUsable(transaction: TransactionRecord): Promise<boolean> {
+    return this.retryToken.isUsable(transaction);
   }
 
   private extract(
     transaction: TransactionRecord,
     rotateMerchantSession: boolean,
+    token: string,
   ): PaymentRequestData {
     return {
       amount: transaction.amount,
@@ -25,7 +38,7 @@ export class RetryPaymentAction {
       timeStamp: null,
       currency: transaction.currency,
       transactionCode: transaction.transaction_code,
-      token: storedRequestToken(transaction.payload),
+      token,
       entityCode:
         transaction.entity_code ?? serviceEntityCode(storedField(transaction, 'entityCode')) ?? '',
       referenceNumber:

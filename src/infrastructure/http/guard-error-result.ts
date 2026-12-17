@@ -5,6 +5,8 @@ import {
   PaymentIntentAlreadyProcessingError,
   PaymentRetryLimitExceededError,
   RateLimitExceededError,
+  StoredTokenLimitExceededError,
+  StoredTokenUnavailableError,
   UnsupportedTokenLifecyclePaymentError,
 } from '../../domain/errors/exceptions';
 import { serviceReferenceErrors } from '../../domain/service-payment-reference';
@@ -17,6 +19,8 @@ const GUARD_ERROR_STATUSES: ReadonlyArray<readonly [new (...args: never[]) => Er
   [PaymentIntentAlreadyProcessingError, 409],
   [IdempotencyKeyReusedError, 409],
   [PaymentRetryLimitExceededError, 409],
+  [StoredTokenUnavailableError, 409],
+  [StoredTokenLimitExceededError, 409],
 ];
 
 export function guardErrorResult(error: unknown): HttpResult {

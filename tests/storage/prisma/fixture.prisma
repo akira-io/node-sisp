@@ -21,6 +21,7 @@ model SispTransaction {
   entityCode         String?   @map("entity_code")
   referenceNumber    String?   @map("reference_number")
   tokenized          Boolean   @default(false)
+  tokenId            BigInt?   @map("token_id")
   transactionId      String?   @map("transaction_id")
   messageType        String?   @map("message_type")
   responseCode       String?   @map("response_code")
@@ -45,6 +46,7 @@ model SispTransaction {
   @@index([transactionId])
   @@index([customerEmail])
   @@index([posId])
+  @@index([tokenId])
   @@map("sisp_transactions")
 }
 

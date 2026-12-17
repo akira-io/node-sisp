@@ -6,7 +6,7 @@ import type {
   TransactionAttemptChanges,
 } from '../../../../domain/storage-types';
 import type { PaymentRequest } from '../../../../domain/value-objects/payment-request';
-import { paymentRequestToFormFields } from '../../../../domain/value-objects/payment-request';
+import { storedPaymentRequestFields } from '../../../../domain/value-objects/payment-request';
 import {
   normalizeListLimit,
   normalizeListOffset,
@@ -80,7 +80,9 @@ export function makeTransactionAttemptRepository(
         merchant_ref: paymentRequest.merchantRef,
         merchant_session: paymentRequest.merchantSession,
         status: 'pending',
-        payload: context.cipher.store(paymentRequestToFormFields(paymentRequest)),
+        payload: context.cipher.store(
+          storedPaymentRequestFields(paymentRequest, transaction.token_id ?? null),
+        ),
         submitted_at: timestamp,
         created_at: timestamp,
         updated_at: timestamp,

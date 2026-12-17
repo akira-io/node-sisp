@@ -190,7 +190,8 @@ function paymentRequestFromStoredPayload(payload: unknown): PaymentRequest | nul
     typeof fields.timeStamp !== 'string' ||
     typeof fields.fingerprintversion !== 'string' ||
     typeof fields.transactionCode !== 'string' ||
-    typeof fields.fingerprint !== 'string'
+    typeof fields.fingerprint !== 'string' ||
+    fields.fingerprint === ''
   ) {
     return null;
   }

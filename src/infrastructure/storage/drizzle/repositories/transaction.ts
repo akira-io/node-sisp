@@ -1,9 +1,11 @@
-import { and, eq, lte } from 'drizzle-orm';
+import { and, eq, inArray, lte } from 'drizzle-orm';
 import type { TransactionRepository } from '../../../../core/contracts/storage';
+import { TOKEN_USAGE_STATUSES } from '../../../../domain/enums/transaction-status';
 import type { TransactionRecord } from '../../../../domain/records';
 import type {
   ListTransactionsOptions,
   NewTransaction,
+  TokenUsage,
   TransactionChanges,
 } from '../../../../domain/storage-types';
 import { fromCents, toCents } from '../../../../support/sisp-amount';
@@ -13,7 +15,11 @@ import {
   normalizeListOrder,
 } from '../../knex/list-options';
 import { currentLogSource } from '../../knex/log-context';
-import { amountCentsFromRow, stableStringify } from '../../knex/models/transaction-row';
+import {
+  amountCentsFromRow,
+  stableStringify,
+  tokenUsageFromRow,
+} from '../../knex/models/transaction-row';
 import { nowIso } from '../../knex/records';
 import type { DrizzleRow } from '../client';
 import { runInTransaction } from '../client';
@@ -147,6 +153,7 @@ export function makeTransactionRepository(context: RepositoryContext): Transacti
         entity_code: data.entityCode ?? null,
         reference_number: data.referenceNumber ?? null,
         tokenized: data.tokenized ?? false,
+        token_id: data.tokenId ?? null,
         payload: context.cipher.store(data.payload ?? null),
         locale: data.locale ?? 'pt',
         created_at: timestamp,
@@ -234,6 +241,19 @@ export function makeTransactionRepository(context: RepositoryContext): Transacti
       );
 
       return found.map(map);
+    },
+
+    async tokenUsage(tokenId: number): Promise<TokenUsage> {
+      const table = rows();
+      const usage = await table.countAndSum(
+        'amount_cents',
+        and(
+          eq(table.column('token_id'), tokenId),
+          inArray(table.column('status'), [...TOKEN_USAGE_STATUSES]),
+        ),
+      );
+
+      return tokenUsageFromRow(usage);
     },
 
     async update(id: number, changes: TransactionChanges): Promise<TransactionRecord> {
