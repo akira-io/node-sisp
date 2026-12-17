@@ -35,13 +35,15 @@ afterEach(async () => {
 async function expectRefusedWithoutWriting(
   id: number,
   input: StoredTokenPaymentInput,
-  expected: unknown,
+  expected: StoredTokenUnavailableError | StoredTokenLimitExceededError,
 ): Promise<void> {
   const signedBefore = signed();
   const token = await sisp.storage.tokens.findById(id);
   const transactionsBefore = await sisp.models.transactions.list();
+  const refusal = sisp.tokens.pay(input);
 
-  await expect(sisp.tokens.pay(input)).rejects.toThrow(expected as Error);
+  await expect(refusal).rejects.toBeInstanceOf(expected.constructor);
+  await expect(refusal).rejects.toMatchObject({ ...expected, message: expected.message });
   expect(signed()).toBe(signedBefore);
   expect(await sisp.models.transactions.list()).toEqual(transactionsBefore);
   expect(await sisp.storage.tokens.findById(id)).toEqual(token);
