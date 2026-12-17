@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createSisp } from '../../src/application/create-sisp';
 import type { Sisp } from '../../src/application/sisp';
 import { UnableToGenerateUniquePaymentIdentifiersError } from '../../src/domain/errors/exceptions';
+import { generateCallbackFingerprint } from '../../src/infrastructure/fingerprints/callback-fingerprint';
+import { computeToken } from '../../src/infrastructure/fingerprints/token';
 import type { HttpRequestInfo } from '../../src/infrastructure/http/request-info';
 import { requireKnex } from '../helpers/knex';
 
@@ -51,7 +53,7 @@ function retryRequest(signedUrl: string): HttpRequestInfo {
   };
 }
 
-async function createFailedTransaction() {
+async function createFailedTransaction(transactionCode = '1') {
   if (sisp === null) {
     throw new Error('SISP test instance has not been created.');
   }
@@ -60,6 +62,7 @@ async function createFailedTransaction() {
     merchantRef: 'R20260612100000',
     merchantSession: 'S20260612100000',
     amount: 1500,
+    transactionCode,
   });
 
   const attempt = await sisp.models.transactionAttempts.createFromTransaction(transaction);
@@ -84,12 +87,12 @@ async function createFailedTransaction() {
   });
 }
 
-async function retryFailedTransaction() {
+async function retryFailedTransaction(transactionCode = '1') {
   if (sisp === null) {
     throw new Error('SISP test instance has not been created.');
   }
 
-  const transaction = await createFailedTransaction();
+  const transaction = await createFailedTransaction(transactionCode);
   const response = await sisp.handlers.handleRetryPayment(
     retryRequest(sisp.signedRetryUrl(transaction.id)),
   );
@@ -266,6 +269,58 @@ describe('transaction attempts', () => {
     expect(updated?.merchant_session).toBe(retried.merchant_session);
     expect(attempts[0]?.status).toBe('failed');
     expect(attempts[1]?.status).toBe('pending');
+  });
+
+  it.each([
+    '',
+    'Original receipt',
+  ])('uses only the effective attempt receipt when a late callback wins (%j)', async (olderReceipt) => {
+    sisp = await createSisp({ ...baseConfig(), transactionCode: '2' });
+    const retried = await retryFailedTransaction('2');
+    const [oldAttempt] = await sisp.models.transactionAttempts.listByTransaction(retried.id);
+    if (!oldAttempt) throw new Error('Old attempt was not found.');
+    await sisp.models.transactions.update(retried.id, { payload: { existing: 'kept' } });
+
+    const signedServiceCallback = (merchantSession: string, clientReceipt: string, id: string) => {
+      if (!sisp) throw new Error('SISP test instance has not been created.');
+      const source = sisp.generateSandboxPayload({
+        amount: 1500,
+        merchantRef: retried.merchant_ref,
+        merchantSession,
+      });
+      const payload = { ...source, messageType: 'P', clientReceipt, transactionID: id };
+      return {
+        ...payload,
+        fingerprint: generateCallbackFingerprint(computeToken('TEST_POS_AUT_CODE'), payload),
+      };
+    };
+
+    expect(
+      (
+        await sisp.handleCallback(
+          signedServiceCallback(retried.merchant_session, 'Retry receipt', 'RETRY'),
+        )
+      ).verified,
+    ).toBe(true);
+    expect((await sisp.models.transactions.findById(retried.id))?.payload).toEqual({
+      existing: 'kept',
+      client_receipt: 'Retry receipt',
+    });
+    expect(
+      (
+        await sisp.handleCallback(
+          signedServiceCallback(oldAttempt.merchant_session, olderReceipt, 'ORIGINAL'),
+        )
+      ).verified,
+    ).toBe(true);
+
+    const saved = await sisp.models.transactions.findById(retried.id);
+    expect(saved?.merchant_session).toBe(oldAttempt.merchant_session);
+    expect(saved?.transaction_id).toBe('ORIGINAL');
+    expect(saved?.payload).toEqual({
+      existing: 'kept',
+      ...(olderReceipt ? { client_receipt: olderReceipt } : {}),
+    });
   });
 
   it('promotes a late successful callback from an old attempt', async () => {

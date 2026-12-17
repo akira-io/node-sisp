@@ -11,6 +11,7 @@ import {
 } from '../../../../infrastructure/storage/knex/models/transaction-attempt';
 import {
   type TransactionAttemptRecord,
+  type TransactionRecord,
   transactionPayloadRecord,
 } from '../../../../infrastructure/storage/knex/records';
 import { isUniqueConstraintError } from '../../../../support/database-errors';
@@ -81,14 +82,7 @@ export class ApplyTransactionStatus implements CallbackPipe {
           merchant_response: payload.merchantResponse,
           response_code: payload.merchantRespCp,
           fingerprint: payload.fingerprint,
-          ...(payload.messageType === MessageType.Purchase && payload.dcc !== undefined
-            ? {
-                payload: {
-                  ...transactionPayloadRecord(lockedTransaction),
-                  unverified_dcc: payload.dcc,
-                },
-              }
-            : {}),
+          ...callbackPayloadChanges(lockedTransaction, updatedAttempt, payload),
           status,
         }),
       );
@@ -169,5 +163,41 @@ function sameGatewayCallback(attempt: TransactionAttemptRecord, payload: Callbac
   return (
     attempt.gateway_transaction_id === String(payload.transactionID) &&
     attempt.message_type === payload.messageType
+  );
+}
+
+function callbackPayloadChanges(
+  transaction: TransactionRecord,
+  attempt: TransactionAttemptRecord,
+  callback: CallbackPayload,
+): { payload?: Record<string, unknown> } {
+  const current = transactionPayloadRecord(transaction);
+  const receipt = hasProviderReceipt(callback);
+  const clearReceipt =
+    'client_receipt' in current && transaction.merchant_session !== attempt.merchant_session;
+  const dcc = callback.messageType === MessageType.Purchase ? callback.dcc : undefined;
+
+  if (!receipt && !clearReceipt && dcc === undefined) {
+    return {};
+  }
+
+  const payload = { ...current };
+  if (receipt) {
+    payload.client_receipt = callback.clientReceipt;
+  } else if (clearReceipt) {
+    delete payload.client_receipt;
+  }
+  if (dcc !== undefined) {
+    payload.unverified_dcc = dcc;
+  }
+
+  return { payload };
+}
+
+function hasProviderReceipt(payload: CallbackPayload): boolean {
+  return (
+    payload.clientReceipt.trim() !== '' &&
+    (payload.messageType === MessageType.ServicePayment ||
+      payload.messageType === MessageType.PhoneRecharge)
   );
 }

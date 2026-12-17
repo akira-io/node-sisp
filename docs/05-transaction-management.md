@@ -11,6 +11,15 @@ const logs = await sisp.models.transactionLogs.listByTransaction(transaction.id)
 
 Every update appends a row to `sisp_transaction_logs` with the source (`callback`, `refund`, `cancel`, `retry`, `reconciliation`, `customer-data`, or `model`), the changed attributes, and old plus new values. Timestamp-only updates are ignored.
 
+### Provider receipts
+
+After a verified service-payment or recharge callback becomes the effective transaction result,
+the provider receipt, when present, is available as `transaction.payload.client_receipt` on
+hydrated transaction records. It is stored in the encrypted payload without a schema change.
+Treat it as provider-supplied data: check that it is a string and render it as text, not HTML.
+It is not available for old transactions that did not store it, or in stateless mode, where
+the callback result remains the application's source.
+
 ## Listing transactions
 
 `sisp.models.transactions.list()` returns hydrated records (the `amount` field derived from `amount_cents`, payload decrypted) bounded by the configured list limit and newest-first by default.
