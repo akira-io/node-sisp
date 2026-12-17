@@ -58,6 +58,12 @@ export function hasThreeDSecureData(data: PaymentRequestData): boolean {
   return missingThreeDSecureFields(data).length === 0;
 }
 
+export function paymentCurrency(data: PaymentRequestData, pointOfSaleCurrency: string): string {
+  const currency = data.currency == null ? '' : String(data.currency);
+
+  return currency.trim() === '' ? pointOfSaleCurrency : currency;
+}
+
 function optionalText(value: unknown): string | null {
   if (typeof value === 'string') {
     return value;

@@ -33,6 +33,19 @@ describe('StatelessSispHttpHandlers', () => {
     expect(form.fields.merchantRef).toBe(correlation.recorded[0]?.merchantRef);
   });
 
+  it('signs and records a blank currency as the point of sale currency', async () => {
+    const correlation = new InMemoryPaymentCorrelationStore();
+    const { handlers } = build(correlation);
+
+    const result = await handlers.handlePayment(
+      request({ body: { amount: '1500', currency: '', items } }),
+    );
+    const form = extractForm(result.type === 'html' ? result.html : '');
+
+    expect(form.fields.currency).toBe('132');
+    expect(correlation.recorded[0]?.currency).toBe('132');
+  });
+
   it('throws CorrelationRequiredError when handlePayment runs without a store', async () => {
     const { handlers } = build(null);
 

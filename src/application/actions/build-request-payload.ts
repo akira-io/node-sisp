@@ -17,6 +17,7 @@ import {
   hasThreeDSecureData,
   missingThreeDSecureFields,
   type PaymentRequestData,
+  paymentCurrency,
 } from '../../domain/value-objects/payment-request-data';
 import { type ResolvedSharedConfig, routeUrl } from '../config';
 import { buildPurchaseRequest } from './build-purchase-request';
@@ -39,7 +40,7 @@ export class BuildRequestPayloadAction {
       merchantRef: data.merchantRef,
       merchantSession: data.merchantSession,
       amount: data.amount,
-      currency: data.currency ?? credentials.currency,
+      currency: paymentCurrency(data, credentials.currency),
       timeStamp: data.timeStamp,
       transactionCode,
       token: data.token ?? '',

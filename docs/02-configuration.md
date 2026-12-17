@@ -9,7 +9,7 @@
 | `posId` | required | Virtual POS terminal id issued by SISP |
 | `posAutCode` | required | Virtual POS terminal password, source of every fingerprint |
 | `url` | `''` | Gateway payment URL used by the production driver |
-| `currency` | `'132'` | ISO 4217 numeric code, Cabo Verde Escudo |
+| `currency` | `'132'` | ISO 4217 numeric code, Cabo Verde Escudo. Signed for a payment request whose currency is omitted or empty. `sisp.payment()` and the sandbox also sign it for a whitespace-only currency, which the HTTP routes and `sisp.tokens.pay` refuse |
 | `languageMessages` | `'EN'` | Language for gateway response messages |
 | `fingerprintVersion` | `'1'` | Payment request fingerprint version |
 | `is3DSec` | `'0'` | Set `'1'` to require 3D Secure customer data |
