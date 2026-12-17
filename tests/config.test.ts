@@ -247,6 +247,9 @@ describe('transactionCode guard', () => {
     expect(() => resolveConfig({ ...minimalConfig, transactionCode })).toThrow(
       UnsupportedTokenLifecyclePaymentError,
     );
+    expect(() => resolveConfig({ ...minimalConfig, transactionCode })).toThrow(
+      'transactionCode 5 and 7 are token operations; configure 1, 2, 3 or 6 and use sisp.tokens.',
+    );
   });
 
   it.each(['1', '2', '3', '6'])('accepts transactionCode %s', (transactionCode) => {
