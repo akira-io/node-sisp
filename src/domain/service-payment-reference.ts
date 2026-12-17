@@ -1,3 +1,4 @@
+import { withoutLeadingZeros } from '../support/without-leading-zeros';
 import { TransactionCode } from './enums/transaction-code';
 
 export const SERVICE_REFERENCE_LENGTHS = Object.freeze({
@@ -58,6 +59,10 @@ export function acceptsServiceReference(
   }
 
   return serviceReference(field, transactionCode, value) !== null;
+}
+
+export function sameServiceReference(sent: unknown, echoed: string): boolean {
+  return withoutLeadingZeros(digitText(sent) ?? '') === withoutLeadingZeros(echoed);
 }
 
 export function carriesServiceReference(transactionCode: string): boolean {

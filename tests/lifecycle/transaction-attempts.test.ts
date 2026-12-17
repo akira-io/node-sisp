@@ -199,6 +199,8 @@ describe('transaction attempts', () => {
         amount: 1500,
         merchantRef: retried.merchant_ref,
         merchantSession,
+        entityCode: retried.entity_code,
+        referenceNumber: retried.reference_number,
       });
       const payload = { ...source, messageType: 'P', clientReceipt, transactionID: id };
       return {

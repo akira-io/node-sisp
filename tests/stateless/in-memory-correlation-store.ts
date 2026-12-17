@@ -21,6 +21,8 @@ export class InMemoryPaymentCorrelationStore implements PaymentCorrelationStore 
       amount: request.amount,
       currency: request.currency,
       transactionCode: request.transactionCode,
+      entityCode: request.entityCode,
+      referenceNumber: request.referenceNumber,
     });
   }
 

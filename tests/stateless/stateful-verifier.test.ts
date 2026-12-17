@@ -90,6 +90,8 @@ describe('stateful handleCallback', () => {
         messageType: type,
         transactionCode: code,
         merchantResp: 'C',
+        merchantRespEntityCode: '10010',
+        merchantRespReferenceNumber: '123456789',
         merchantRespClientReceipt: 'Synthetic provider receipt',
       });
       const outcome = await sisp.handleCallback({
