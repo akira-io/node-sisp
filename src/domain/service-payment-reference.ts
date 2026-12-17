@@ -62,11 +62,19 @@ export function acceptsServiceReference(
 }
 
 export function sameServiceReference(sent: unknown, echoed: string): boolean {
-  return withoutLeadingZeros(digitText(sent) ?? '') === withoutLeadingZeros(echoed);
+  return comparableReference(sent) === withoutLeadingZeros(echoed);
+}
+
+export function isServiceReferenceSent(value: unknown): boolean {
+  return comparableReference(value) !== '';
 }
 
 export function carriesServiceReference(transactionCode: string): boolean {
   return transactionCode === TransactionCode.ServicePayment || isRecharge(transactionCode);
+}
+
+function comparableReference(value: unknown): string {
+  return withoutLeadingZeros(digitText(value) ?? '');
 }
 
 function isRecharge(transactionCode: string): boolean {

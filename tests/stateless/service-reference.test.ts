@@ -4,6 +4,7 @@ import { CallbackRejectionReasons } from '../../src/domain/enums/callback-reject
 import {
   merchantRef,
   merchantSession,
+  recutReceipt,
   sentPair,
   serviceCallback,
   serviceReferenceTypes,
@@ -102,5 +103,49 @@ describe.each(
 
     expect(outcome.verified).toBe(true);
     expect(outcome.status).toBe('failed');
+  });
+
+  it('rejects the swapped pair re-cut into the timestamp and the receipt', async () => {
+    const outcome = await makeSisp().handleCallback(
+      serviceCallback(type, { entityCode: '101', referenceNumber: '12345' }, recutReceipt.forged),
+      expected,
+    );
+
+    expect(outcome.reason).toBe(CallbackRejectionReasons.ReferenceMismatch);
+  });
+
+  it('rejects an echo where only the entity code differs', async () => {
+    const outcome = await makeSisp().handleCallback(
+      serviceCallback(type, { ...sentPair, entityCode: swappedPair.entityCode }),
+      expected,
+    );
+
+    expect(outcome.reason).toBe(CallbackRejectionReasons.ReferenceMismatch);
+  });
+
+  it('does not compare a field the expected payment gives as null or blank', async () => {
+    const outcome = await makeSisp().handleCallback(serviceCallback(type, swappedPair), {
+      amount: 1500,
+      entityCode: null,
+      referenceNumber: '',
+    });
+
+    expect(outcome.verified).toBe(true);
+  });
+});
+
+describe('stateless purchase recorded with blank references', () => {
+  it('accepts whatever the callback echoes', async () => {
+    const correlation = new InMemoryPaymentCorrelationStore();
+    const sisp = makeSisp(correlation);
+    await correlation.record(
+      sisp.buildRequestPayload({ amount: 1500, merchantRef, merchantSession }),
+    );
+
+    const outcome = await sisp.handleCallback(
+      serviceCallback({ transactionCode: '1', messageType: '8' }, swappedPair),
+    );
+
+    expect(outcome.verified).toBe(true);
   });
 });

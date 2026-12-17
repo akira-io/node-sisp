@@ -47,12 +47,29 @@ export async function legacyServiceTransaction(sisp: Sisp, transactionCode: stri
 export function serviceCallback(
   type: { transactionCode: string; messageType: string },
   pair: { entityCode?: string; referenceNumber?: string },
+  overrides: Record<string, unknown> = {},
+  omittedFields: string[] = [],
 ) {
-  return signedCallback({
-    messageType: type.messageType,
-    merchantResp: 'C',
-    transactionCode: type.transactionCode,
-    merchantRespEntityCode: pair.entityCode ?? '',
-    merchantRespReferenceNumber: pair.referenceNumber ?? '',
-  });
+  return signedCallback(
+    {
+      messageType: type.messageType,
+      merchantResp: 'C',
+      transactionCode: type.transactionCode,
+      merchantRespEntityCode: pair.entityCode ?? '',
+      merchantRespReferenceNumber: pair.referenceNumber ?? '',
+      ...overrides,
+    },
+    omittedFields,
+  );
 }
+
+export const recutReceipt = {
+  genuine: {
+    merchantRespTimeStamp: '2026-06-12 10:00:12',
+    merchantRespClientReceipt: 'RECEIPT',
+  },
+  forged: {
+    merchantRespTimeStamp: '2026-06-12 10:00:',
+    merchantRespClientReceipt: '12RECEIPT',
+  },
+};

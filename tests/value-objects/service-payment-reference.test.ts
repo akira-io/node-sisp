@@ -3,6 +3,7 @@ import { InvalidServicePaymentReferenceError } from '../../src/domain/errors/exc
 import { resolvePaymentValidation } from '../../src/domain/policies/payment-validation';
 import {
   acceptsServiceReference,
+  isServiceReferenceSent,
   SERVICE_REFERENCE_LENGTHS,
   sameServiceReference,
   serviceReference,
@@ -148,5 +149,15 @@ describe('sameServiceReference', () => {
   it('keeps every digit beyond the safe integer range', () => {
     expect(sameServiceReference('09007199254740993', '9007199254740993')).toBe(true);
     expect(sameServiceReference('9007199254740993', '9007199254740992')).toBe(false);
+  });
+});
+
+describe('isServiceReferenceSent', () => {
+  it('counts any digits as sent and blank, null or undefined as not sent', () => {
+    expect(isServiceReferenceSent('00000')).toBe(true);
+    expect(isServiceReferenceSent(12345)).toBe(true);
+    expect(isServiceReferenceSent(' ')).toBe(false);
+    expect(isServiceReferenceSent(null)).toBe(false);
+    expect(isServiceReferenceSent(undefined)).toBe(false);
   });
 });

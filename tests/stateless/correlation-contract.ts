@@ -60,6 +60,24 @@ export function runCorrelationStoreContract<TStore extends PaymentCorrelationSto
       expect(claim.status === 'claimed' ? claim.payment.transactionCode : null).toBe('1');
     });
 
+    it('returns the service reference it recorded', async () => {
+      await store.record(
+        paymentRequestFixture({
+          transactionCode: '2',
+          entityCode: '00101',
+          referenceNumber: '000012345',
+        }),
+      );
+
+      const claim = await store.claim('REF123', 'S20260730120000');
+
+      expect(claim.status === 'claimed' ? claim.payment : null).toMatchObject({
+        transactionCode: '2',
+        entityCode: '00101',
+        referenceNumber: '000012345',
+      });
+    });
+
     it('does not claim a recorded ref under a different session', async () => {
       await store.record(paymentRequestFixture());
 

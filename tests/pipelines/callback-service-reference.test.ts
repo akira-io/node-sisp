@@ -79,13 +79,13 @@ describe.each(
     expect((await sisp.models.transactions.findById(transaction.id))?.status).toBe('failed');
   });
 
-  it('rejects an echoed reference the payment never sent', async () => {
+  it('completes a payment sent without references whatever the callback echoes', async () => {
     const transaction = await serviceTransaction(sisp, type.transactionCode, {});
 
     const outcome = await sisp.handleCallback(serviceCallback(type, swappedPair));
 
-    expect(outcome.reason).toBe(CallbackRejectionReasons.ReferenceMismatch);
-    expect((await sisp.models.transactions.findById(transaction.id))?.status).toBe('failed');
+    expect(outcome.verified).toBe(true);
+    expect((await sisp.models.transactions.findById(transaction.id))?.status).toBe('completed');
   });
 
   it('completes a payment sent without references when the callback echoes none', async () => {

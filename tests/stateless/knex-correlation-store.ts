@@ -12,6 +12,8 @@ interface ClaimedRow {
   amount: string | number;
   currency: string;
   transaction_code: string;
+  entity_code: string | null;
+  reference_number: string | null;
 }
 
 export class KnexCorrelationStore implements PaymentCorrelationStore {
@@ -27,6 +29,8 @@ export class KnexCorrelationStore implements PaymentCorrelationStore {
       amount: request.amount,
       currency: request.currency,
       transaction_code: request.transactionCode,
+      entity_code: request.entityCode,
+      reference_number: request.referenceNumber,
       claimed_at: null,
       processed_verified: null,
       processed_reason: null,
@@ -41,7 +45,13 @@ export class KnexCorrelationStore implements PaymentCorrelationStore {
         claimed_at: null,
       })
       .update({ claimed_at: this.db.fn.now() })
-      .returning(['amount', 'currency', 'transaction_code'])) as ClaimedRow[];
+      .returning([
+        'amount',
+        'currency',
+        'transaction_code',
+        'entity_code',
+        'reference_number',
+      ])) as ClaimedRow[];
 
     if (claimed.length > 0) {
       const row = claimed[0] as ClaimedRow;
@@ -52,6 +62,8 @@ export class KnexCorrelationStore implements PaymentCorrelationStore {
           amount: Number(row.amount),
           currency: row.currency,
           transactionCode: row.transaction_code,
+          entityCode: row.entity_code,
+          referenceNumber: row.reference_number,
         },
       };
     }
@@ -85,6 +97,8 @@ export async function createCorrelationTable(db: Knex, table: string): Promise<v
     builder.decimal('amount').notNullable();
     builder.text('currency').notNullable();
     builder.text('transaction_code').notNullable();
+    builder.text('entity_code').nullable();
+    builder.text('reference_number').nullable();
     builder.timestamp('claimed_at', { useTz: true }).nullable();
     builder.boolean('processed_verified').nullable();
     builder.text('processed_reason').nullable();

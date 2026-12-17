@@ -90,6 +90,7 @@ describe('stateful handleCallback', () => {
         messageType: type,
         transactionCode: code,
         merchantResp: 'C',
+        merchantRespTimeStamp: '2026-06-12 10:00:05',
         merchantRespEntityCode: '10010',
         merchantRespReferenceNumber: '123456789',
         merchantRespClientReceipt: 'Synthetic provider receipt',
