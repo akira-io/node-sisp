@@ -29,7 +29,7 @@ export function mapToken(row: PrismaRow): TokenRecord {
     snake[snakeCase(field)] = value;
   }
 
-  return tokenRecordFromRow({ ...snake, limit_date: utcCalendarDate(row.limitDate) });
+  return tokenRecordFromRow(snake);
 }
 
 const CENTS_COLUMNS: readonly string[] = ['minimum_amount_cents', 'max_amount_cents'];
@@ -43,13 +43,5 @@ function toPrismaValue(column: string, value: unknown): unknown {
     return value;
   }
 
-  if (column === 'limit_date') {
-    return new Date(`${value}T00:00:00.000Z`);
-  }
-
   return TEMPORAL_COLUMNS.includes(column) ? new Date(value) : value;
-}
-
-function utcCalendarDate(value: unknown): unknown {
-  return value instanceof Date ? value.toISOString().slice(0, 10) : value;
 }

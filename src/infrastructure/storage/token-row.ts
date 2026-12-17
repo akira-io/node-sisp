@@ -77,7 +77,7 @@ export function tokenRecordFromRow(row: TokenRow): TokenRecord {
     minimum_amount_cents: Number(row.minimum_amount_cents),
     max_transactions: nullableNumber(row.max_transactions),
     max_amount_cents: nullableNumber(row.max_amount_cents),
-    limit_date: calendarDate(row.limit_date),
+    limit_date: nullableString(row.limit_date),
     status: row.status as TokenStatus,
     enrollment_merchant_ref: String(row.enrollment_merchant_ref),
     enrollment_merchant_session: String(row.enrollment_merchant_session),
@@ -106,19 +106,4 @@ function isoTimestamp(value: unknown): string | null {
   }
 
   return value instanceof Date ? value.toISOString() : String(value);
-}
-
-function calendarDate(value: unknown): string | null {
-  if (value === null || value === undefined) {
-    return null;
-  }
-
-  if (!(value instanceof Date)) {
-    return String(value).slice(0, 10);
-  }
-
-  const month = String(value.getMonth() + 1).padStart(2, '0');
-  const day = String(value.getDate()).padStart(2, '0');
-
-  return `${value.getFullYear()}-${month}-${day}`;
 }

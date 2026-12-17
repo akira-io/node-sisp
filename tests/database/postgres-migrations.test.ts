@@ -179,7 +179,11 @@ describe.skipIf(connectionString === undefined)('postgres migrations', () => {
       expect(columns.minimum_amount_cents).toMatchObject({ type: 'bigint', nullable: false });
       expect(columns.max_amount_cents).toMatchObject({ type: 'bigint', nullable: true });
       expect(columns.minimum_amount).toBeUndefined();
-      expect(columns.limit_date).toMatchObject({ type: 'date', nullable: true });
+      expect(columns.limit_date).toMatchObject({
+        type: 'character varying',
+        maxLength: 10,
+        nullable: true,
+      });
       expect(columns.status).toMatchObject({
         nullable: false,
         defaultValue: "'pending'::character varying",

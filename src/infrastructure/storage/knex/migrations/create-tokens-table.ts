@@ -26,7 +26,7 @@ export async function createTokensTable(db: Knex, tables: SispTables): Promise<v
     table.bigInteger('minimum_amount_cents').notNullable();
     table.integer('max_transactions').nullable();
     table.bigInteger('max_amount_cents').nullable();
-    table.date('limit_date').nullable();
+    table.string('limit_date', 10).nullable();
     table.string('status').notNullable().defaultTo('pending');
     table.string('enrollment_merchant_ref', 15).notNullable();
     table.string('enrollment_merchant_session', 15).notNullable();

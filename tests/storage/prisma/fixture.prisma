@@ -232,7 +232,7 @@ model SispToken {
   minimumAmountCents          BigInt    @map("minimum_amount_cents")
   maxTransactions             Int?      @map("max_transactions")
   maxAmountCents              BigInt?   @map("max_amount_cents")
-  limitDate                   DateTime? @map("limit_date")
+  limitDate                   String?   @map("limit_date")
   status                      String    @default("pending")
   enrollmentMerchantRef       String    @map("enrollment_merchant_ref")
   enrollmentMerchantSession   String    @map("enrollment_merchant_session")

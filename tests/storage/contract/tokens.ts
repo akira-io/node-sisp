@@ -142,6 +142,23 @@ export function runTokensContract(getSubject: GetContractSubject): void {
       expect(await storage.tokens.findById(token.id)).toEqual(token);
     });
 
+    it.each([
+      '2027-01-01',
+      '2026-12-31',
+      '2028-02-29',
+    ])('stores the limit date %s as the exact calendar string', async (limitDate) => {
+      const subject = getSubject();
+      const token = await activated(subject.storage, `DATE-${limitDate.slice(2, 4)}`);
+
+      await subject.storage.tokens.update(token.id, { limit_date: limitDate });
+
+      expect((await subject.storage.tokens.findById(token.id))?.limit_date).toBe(limitDate);
+
+      await subject.overwrite('sisp_tokens', 'limit_date', token.id, limitDate);
+
+      expect((await subject.storage.tokens.findById(token.id))?.limit_date).toBe(limitDate);
+    });
+
     it('keeps the token sealed in the stored column', async () => {
       const { storage } = getSubject();
       const token = await activated(storage, 'SEALED');

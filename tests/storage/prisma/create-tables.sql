@@ -188,7 +188,7 @@ CREATE TABLE IF NOT EXISTS "sisp_tokens" (
   "minimum_amount_cents" BIGINT NOT NULL,
   "max_transactions" INTEGER,
   "max_amount_cents" BIGINT,
-  "limit_date" DATETIME,
+  "limit_date" TEXT,
   "status" TEXT NOT NULL DEFAULT 'pending',
   "enrollment_merchant_ref" TEXT NOT NULL,
   "enrollment_merchant_session" TEXT NOT NULL,

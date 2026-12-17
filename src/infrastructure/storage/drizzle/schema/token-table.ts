@@ -17,7 +17,7 @@ export const tokens: TableSpec = {
     { name: 'minimum_amount_cents', type: { kind: 'bigint' }, notNull: true },
     { name: 'max_transactions', type: { kind: 'integer' } },
     { name: 'max_amount_cents', type: { kind: 'bigint' } },
-    { name: 'limit_date', type: { kind: 'date' } },
+    { name: 'limit_date', type: { kind: 'string', length: 10 } },
     { name: 'status', type: { kind: 'string' }, notNull: true, default: 'pending' },
     { name: 'enrollment_merchant_ref', type: REFERENCE, notNull: true },
     { name: 'enrollment_merchant_session', type: REFERENCE, notNull: true },

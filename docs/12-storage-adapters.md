@@ -233,7 +233,7 @@ MySQL runs targeted suites against a real `mysql:8` service rather than the whol
 
 ## Token storage
 
-Vinti4 tokens live in `sisp_tokens`. The knex migration is `0011_create_tokens_table`, and the Prisma schema carries the `SispToken` model; run the migration or regenerate the schema before enrolling. A custom adapter implements the `tokens` repository and `tokenCrypto()`. Its `listByOwner(posId, ownerReference, options?)` returns rows in id order after `options.afterId` (default `0`), at most `options.limit` of them (default 100, at most 500); `tokenListWindow` is not exported, so validate the same bounds and throw for anything outside them. When `tokenCrypto().hasCurrentKey()` is `false`, `sisp.tokens.enroll` fails with `TokenEncryptionKeyMissingError`.
+Vinti4 tokens live in `sisp_tokens`. The knex migration is `0011_create_tokens_table`, and the Prisma schema carries the `SispToken` model; run the migration or regenerate the schema before enrolling. `limit_date` is a `varchar(10)` holding the `yyyy-MM-dd` text SISP sent, not a `date`, so no driver time zone can shift it by a day. A custom adapter implements the `tokens` repository and `tokenCrypto()`. Its `listByOwner(posId, ownerReference, options?)` returns rows in id order after `options.afterId` (default `0`), at most `options.limit` of them (default 100, at most 500); `tokenListWindow` is not exported, so validate the same bounds and throw for anything outside them. When `tokenCrypto().hasCurrentKey()` is `false`, `sisp.tokens.enroll` fails with `TokenEncryptionKeyMissingError`.
 
 ## Upgrading the schema
 
