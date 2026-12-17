@@ -53,6 +53,18 @@ The first payment creates attempt `1`. A retry marks the current attempt as supe
 
 Late callbacks are matched to attempts, not only to the parent transaction. A completed callback from an old attempt updates the parent transaction. A failed callback from an old superseded attempt stays on that attempt and does not overwrite the active retry.
 
+### Service payment and recharge references
+
+A service payment (`transactionCode` `2`) requires an `entityCode` of exactly 5 digits and a
+`referenceNumber` of exactly 9 digits. A phone recharge (`transactionCode` `3`) carries the phone
+number to recharge in `referenceNumber`. Both fields are optional on a recharge; when sent, they
+hold digits only, at most 5 for `entityCode` and at most 9 for `referenceNumber`, the N5 and N9
+fields of the SISP request dictionary. Either rule failing answers 422 with a message per field.
+The transaction stores the value as it was sent, without padding, and a retry sends and signs
+that same value, read back from the stored request when the column is empty. A retry whose stored
+value breaks the rule answers 422 instead of sending the payment without it. Any other code stores
+either field only when it has exactly 5 or 9 digits.
+
 ### Reporting the requested payment operation
 
 A service payment (`transactionCode` `2`) and a phone recharge (`transactionCode` `3`) share
@@ -202,7 +214,7 @@ const { transaction, paymentRequest } = await sisp.tokens.pay({
 });
 ```
 
-`pay` charges an `active` token from the server. The input takes the fields of a payment form body (`amount`, `items`, `currency`, `locale`, the `customer_*` fields that 3-D Secure needs, and `entityCode` and `referenceNumber` for a service payment) plus `tokenId`, `ownerReference`, an optional `transactionCode` and an optional `request`. `transactionCode` is `'6'` (token purchase, the default), `'2'` (token service payment) or `'3'` (token recharge). A token pays only in the currency of the point of sale (the `currency` of the credentials, `132` for CVE by default): a `currency` in the input that differs from it is refused with `InvalidStoredTokenPaymentError`, even when `paymentValidation.allowedCurrencies` lists it, and a `currency` that is omitted, `null` or empty is signed as that currency. The token never comes from the input: a `token` or `tokenId` field in a payment form body is refused, and a `token` field in this input is refused the same way.
+`pay` charges an `active` token from the server. The input takes the fields of a payment form body (`amount`, `items`, `currency`, `locale`, the `customer_*` fields that 3-D Secure needs, and `entityCode` and `referenceNumber` for a service payment or a recharge, under the rules of [Service payment and recharge references](#service-payment-and-recharge-references)) plus `tokenId`, `ownerReference`, an optional `transactionCode` and an optional `request`. `transactionCode` is `'6'` (token purchase, the default), `'2'` (token service payment) or `'3'` (token recharge). A token pays only in the currency of the point of sale (the `currency` of the credentials, `132` for CVE by default): a `currency` in the input that differs from it is refused with `InvalidStoredTokenPaymentError`, even when `paymentValidation.allowedCurrencies` lists it, and a `currency` that is omitted, `null` or empty is signed as that currency. The token never comes from the input: a `token` or `tokenId` field in a payment form body is refused, and a `token` field in this input is refused the same way.
 
 `pay` works in this order, and writes nothing until the last step:
 

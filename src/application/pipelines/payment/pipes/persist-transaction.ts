@@ -5,10 +5,7 @@ import {
   SispError,
   UnableToGenerateUniquePaymentIdentifiersError,
 } from '../../../../domain/errors/exceptions';
-import {
-  serviceEntityCode,
-  serviceReferenceNumber,
-} from '../../../../domain/service-payment-reference';
+import { serviceReference } from '../../../../domain/service-payment-reference';
 import {
   customerDataFrom,
   customerDataToRecord,
@@ -84,8 +81,16 @@ export class PersistTransaction implements PaymentPipe {
         amount: paymentRequest.amount,
         currency: paymentRequest.currency,
         transactionCode: paymentRequest.transactionCode,
-        entityCode: serviceEntityCode(paymentRequest.entityCode),
-        referenceNumber: serviceReferenceNumber(paymentRequest.referenceNumber),
+        entityCode: serviceReference(
+          'entityCode',
+          paymentRequest.transactionCode,
+          paymentRequest.entityCode,
+        ),
+        referenceNumber: serviceReference(
+          'referenceNumber',
+          paymentRequest.transactionCode,
+          paymentRequest.referenceNumber,
+        ),
         tokenized: paymentRequestOperation(paymentRequest).tokenized,
         tokenId: context.tokenId,
         payload: storedPaymentRequestFields(paymentRequest, context.tokenId),

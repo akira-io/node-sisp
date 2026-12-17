@@ -1,4 +1,4 @@
-import { serviceEntityCode, serviceReferenceNumber } from '../../domain/service-payment-reference';
+import type { ServiceReferenceField } from '../../domain/service-payment-reference';
 import type { PaymentRequest } from '../../domain/value-objects/payment-request';
 import type { PaymentRequestData } from '../../domain/value-objects/payment-request-data';
 import type { TransactionRecord } from '../../infrastructure/storage/knex/records';
@@ -39,12 +39,9 @@ export class RetryPaymentAction {
       currency: transaction.currency,
       transactionCode: transaction.transaction_code,
       token,
-      entityCode:
-        transaction.entity_code ?? serviceEntityCode(storedField(transaction, 'entityCode')) ?? '',
+      entityCode: transaction.entity_code ?? storedReference(transaction, 'entityCode') ?? '',
       referenceNumber:
-        transaction.reference_number ??
-        serviceReferenceNumber(storedField(transaction, 'referenceNumber')) ??
-        '',
+        transaction.reference_number ?? storedReference(transaction, 'referenceNumber') ?? '',
       locale: transaction.locale,
       customerEmail: transaction.customer_email,
       customerCountry: transaction.customer_country,
@@ -56,14 +53,17 @@ export class RetryPaymentAction {
   }
 }
 
-function storedField(transaction: TransactionRecord, field: string): string {
+function storedReference(
+  transaction: TransactionRecord,
+  field: ServiceReferenceField,
+): string | null {
   const payload = transaction.payload;
 
   if (typeof payload !== 'object' || payload === null) {
-    return '';
+    return null;
   }
 
   const value = (payload as Record<string, unknown>)[field];
 
-  return typeof value === 'string' ? value : '';
+  return typeof value === 'string' ? value : null;
 }

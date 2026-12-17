@@ -9,9 +9,9 @@ import {
   resolvePaymentValidation,
 } from '../../domain/policies/payment-validation';
 import {
-  isServiceEntityCode,
-  isServiceReferenceNumber,
-  type ServiceReferenceField,
+  acceptsServiceReference,
+  carriesServiceReference,
+  SERVICE_REFERENCE_FIELDS,
   serviceReferenceMessage,
 } from '../../domain/service-payment-reference';
 import { normalizeTransactionCode } from '../../domain/transaction-code-input';
@@ -122,12 +122,15 @@ function validateOperation(
     addError(errors, 'transactionCode', UNSUPPORTED_TOKEN_LIFECYCLE_PAYMENT_MESSAGE);
     return;
   }
-  if (transactionCode !== TransactionCode.ServicePayment) {
+  if (!carriesServiceReference(transactionCode)) {
     return;
   }
 
-  requireDigits(body.entityCode, errors, 'entityCode', isServiceEntityCode);
-  requireDigits(body.referenceNumber, errors, 'referenceNumber', isServiceReferenceNumber);
+  for (const field of SERVICE_REFERENCE_FIELDS) {
+    if (!acceptsServiceReference(field, transactionCode, body[field])) {
+      addError(errors, field, serviceReferenceMessage(field, transactionCode));
+    }
+  }
 }
 
 function effectiveTransactionCode(
@@ -142,19 +145,6 @@ function effectiveTransactionCode(
   }
 
   return supplied;
-}
-
-function requireDigits(
-  value: unknown,
-  errors: Record<string, string[]>,
-  field: ServiceReferenceField,
-  accepts: (value: unknown) => boolean,
-): void {
-  if (accepts(value)) {
-    return;
-  }
-
-  addError(errors, field, serviceReferenceMessage(field));
 }
 
 function rejectSuppliedField(

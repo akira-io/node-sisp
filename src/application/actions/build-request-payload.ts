@@ -1,16 +1,14 @@
 import type { CredentialsResolver } from '../../core/contracts/credentials-resolver';
-import {
-  isTokenLifecycleTransactionCode,
-  TransactionCode,
-} from '../../domain/enums/transaction-code';
+import { isTokenLifecycleTransactionCode } from '../../domain/enums/transaction-code';
 import {
   InvalidServicePaymentReferenceError,
   MissingThreeDSecureDataError,
   UnsupportedTokenLifecyclePaymentError,
 } from '../../domain/errors/exceptions';
 import {
-  isServiceEntityCode,
-  isServiceReferenceNumber,
+  acceptsServiceReference,
+  carriesServiceReference,
+  SERVICE_REFERENCE_FIELDS,
 } from '../../domain/service-payment-reference';
 import type { PaymentRequest } from '../../domain/value-objects/payment-request';
 import {
@@ -79,16 +77,17 @@ export class BuildRequestPayloadAction {
 function ensureServicePaymentReference(
   request: Pick<GatewayRequestFields, 'transactionCode' | 'entityCode' | 'referenceNumber'>,
 ): void {
-  if (request.transactionCode !== TransactionCode.ServicePayment) {
+  const { transactionCode } = request;
+
+  if (!carriesServiceReference(transactionCode)) {
     return;
   }
 
-  const invalidFields = [
-    ...(isServiceEntityCode(request.entityCode) ? [] : ['entityCode']),
-    ...(isServiceReferenceNumber(request.referenceNumber) ? [] : ['referenceNumber']),
-  ];
+  const invalidFields = SERVICE_REFERENCE_FIELDS.filter(
+    (field) => !acceptsServiceReference(field, transactionCode, request[field]),
+  );
 
   if (invalidFields.length > 0) {
-    throw new InvalidServicePaymentReferenceError(invalidFields);
+    throw new InvalidServicePaymentReferenceError(invalidFields, transactionCode);
   }
 }
