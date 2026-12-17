@@ -109,6 +109,15 @@ describe('a signed response outside the protocol', () => {
     expect(rejectionReasons()).toEqual([reason]);
   });
 
+  it.each(['', '   '])('stores an empty description %j as null', async (tokenDescription) => {
+    await post(signedEnrollmentBody(enrollment, { tokenDescription }));
+
+    expect(await sisp.storage.tokens.findById(enrollment.id)).toMatchObject({
+      status: TokenStatus.Active,
+      description: null,
+    });
+  });
+
   it('accepts the protocol limits', async () => {
     await post(
       signedEnrollmentBody(enrollment, {
