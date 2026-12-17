@@ -9,7 +9,7 @@ import type { TokenRecord } from '../../../../domain/records';
 import type { TokenEnrollmentResponse } from '../../../../domain/value-objects/token-enrollment-response';
 import { nowIso } from '../../../../infrastructure/storage/knex/records';
 import { isUniqueConstraintError } from '../../../../support/database-errors';
-import { toCents } from '../../../../support/sisp-amount';
+import { toThousandths } from '../../../../support/sisp-amount';
 import { failedTokenChanges } from '../../../tokens/failed-token-changes';
 import type { TokenVault } from '../../../tokens/token-vault';
 import type { TokenCallbackContext, TokenOutcome } from '../token-callback-context';
@@ -111,7 +111,7 @@ export class ApplyTokenOutcome implements TokenCallbackPipe {
       description: description === '' ? null : description,
       pan_last4: response.pan.slice(-4),
       max_transactions: Number(response.maxNumberOfTransactions.trim()),
-      max_amount_cents: toCents(response.maxAmountAllowed.trim()),
+      max_amount_cents: Math.floor(toThousandths(response.maxAmountAllowed.trim()) / 10),
       limit_date: response.limitDate,
       enrollment_message_id: response.messageID.trim(),
       activated_at: nowIso(),

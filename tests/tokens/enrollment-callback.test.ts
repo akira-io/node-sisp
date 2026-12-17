@@ -89,10 +89,15 @@ describe('a verified enrollment response', () => {
     });
   });
 
-  it('stores the maximum amount from a value with surrounding blanks', async () => {
-    await post(signedEnrollmentBody(enrollment, { maxAmountAllowed: ' 20.125 ' }));
+  it.each([
+    ['1000.555', 100055],
+    [' 20.125 ', 2012],
+    ['20.129', 2012],
+    ['1500.5', 150050],
+  ])('stores the maximum amount %j as %i cents, dropping the half cent', async (amount, cents) => {
+    await post(signedEnrollmentBody(enrollment, { maxAmountAllowed: amount }));
 
-    expect((await row())?.max_amount_cents).toBe(2013);
+    expect((await row())?.max_amount_cents).toBe(cents);
   });
 });
 
