@@ -17,6 +17,7 @@ model SispTransaction {
   currency           String    @default("132")
   status             String    @default("pending")
   transactionCode    String?   @map("transaction_code")
+  // SQLite has no native VarChar types; the shipped schema parity test checks the widths.
   entityCode         String?   @map("entity_code")
   referenceNumber    String?   @map("reference_number")
   transactionId      String?   @map("transaction_id")

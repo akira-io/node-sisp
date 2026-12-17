@@ -246,6 +246,17 @@ CREATE INDEX CONCURRENTLY sisp_request_metadata_created_at_index ON sisp_request
 
 The migration detects an index that already exists and moves on, so a database prepared this way upgrades without taking the lock. The name has to be exactly `sisp_request_metadata_created_at_index`, the name knex generates: under any other name the migration does not recognise it and builds a second, duplicate index. MySQL 8 adds the index in place and sqlite databases are small, so neither needs this step.
 
+The service-payment reference columns are added by knex migration `0009_add_transaction_service_payment_reference`. Run it before upgrading the application, even if you do not use service payments. The adapter writes the new columns on transaction creation. Both columns are nullable, so existing rows do not need a backfill.
+
+If you manage the schema with Prisma, copy these fields from the shipped `prisma/sisp.prisma` into your `SispTransaction` model rather than overwriting any local changes:
+
+```prisma
+entityCode      String? @map("entity_code") @db.VarChar(5)
+referenceNumber String? @map("reference_number") @db.VarChar(9)
+```
+
+Create and review the migration, apply it before deploying the new package, and regenerate the Prisma Client. For SQLite, omit the `@db.VarChar` annotations; Prisma's SQLite connector does not support them.
+
 `appKey` can be rotated without losing rows: set the new key in `appKey`, keep the old one in `previousAppKeys`, and run `sisp rotate-key`. See [Security](07-security.md#rotating-appkey) for the procedure, the order the steps have to run in, and why the deploy cannot be rolled back afterwards. A key shorter than 32 characters is refused outside sandbox mode, so an installation still holding a short key needs `allowWeakAppKey: true` until the rotation onto a full-length key has finished.
 
 ## Request metadata retention
