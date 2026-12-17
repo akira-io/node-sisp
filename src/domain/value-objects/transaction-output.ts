@@ -2,9 +2,12 @@ import type { TransactionRecord } from '../records';
 import { storedRequestToken } from './stored-request-token';
 
 export function transactionForOutput(transaction: TransactionRecord): TransactionRecord {
-  const hiddenKey = carriesToken(transaction) ? isTokenOrFingerprintKey : isTokenKey;
+  const payload = omitTokens(transaction.payload);
 
-  return { ...transaction, payload: omitKeys(transaction.payload, hiddenKey) };
+  return {
+    ...transaction,
+    payload: carriesToken(transaction) ? withoutPaymentFingerprint(payload) : payload,
+  };
 }
 
 function carriesToken(transaction: TransactionRecord): boolean {
@@ -15,17 +18,19 @@ function carriesToken(transaction: TransactionRecord): boolean {
   );
 }
 
-function isTokenKey(key: string): boolean {
-  return key.toLowerCase().includes('token');
+function withoutPaymentFingerprint(payload: unknown): unknown {
+  if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
+    return payload;
+  }
+
+  const { fingerprint: _paymentFingerprint, ...rest } = payload as Record<string, unknown>;
+
+  return rest;
 }
 
-function isTokenOrFingerprintKey(key: string): boolean {
-  return isTokenKey(key) || key.toLowerCase().includes('fingerprint');
-}
-
-function omitKeys(value: unknown, hidden: (key: string) => boolean): unknown {
+function omitTokens(value: unknown): unknown {
   if (Array.isArray(value)) {
-    return value.map((entry) => omitKeys(entry, hidden));
+    return value.map(omitTokens);
   }
 
   if (value === null || typeof value !== 'object') {
@@ -34,7 +39,7 @@ function omitKeys(value: unknown, hidden: (key: string) => boolean): unknown {
 
   return Object.fromEntries(
     Object.entries(value)
-      .filter(([key]) => !hidden(key))
-      .map(([key, entry]) => [key, omitKeys(entry, hidden)]),
+      .filter(([key]) => !key.toLowerCase().includes('token'))
+      .map(([key, entry]) => [key, omitTokens(entry)]),
   );
 }

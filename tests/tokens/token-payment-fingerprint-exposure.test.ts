@@ -89,6 +89,41 @@ describe('the request fingerprint of a stored token payment', () => {
   });
 });
 
+describe('the reversal request of a stored token payment', () => {
+  beforeEach(async () => {
+    freezeCapeVerdeClock();
+    ({ sisp } = await createPaymentSisp());
+    events = recordEvents(sisp);
+  });
+
+  it('keeps its own signature in the refund response and the refund event', async () => {
+    const id = await activeToken(sisp);
+    const { transaction, paymentRequest } = await sisp.tokens.pay(tokenPayment(id));
+    await sisp.handlers.handleCallback(signedTokenPaymentCallback(paymentRequest));
+
+    const refund = await sisp.handlers.handleRefund(
+      { ...merchantRequest(), body: { amount: '10.00' } },
+      transaction.id,
+      () => true,
+    );
+    const prepared = events.find(({ name }) => name === 'transaction:refund-prepared');
+    const outputs = [
+      refund.type === 'json' ? (refund.data as { transaction: unknown }).transaction : null,
+      (prepared?.event as { transaction: unknown } | undefined)?.transaction,
+    ];
+
+    for (const output of outputs) {
+      const payload = (output as { payload: Record<string, unknown> }).payload;
+      const [entry] = payload.refunds as Array<{ request: Record<string, unknown> }>;
+
+      expect(payload).not.toHaveProperty('fingerprint');
+      expect(entry?.request.fingerprint).toEqual(expect.any(String));
+      expect(entry?.request.fingerprint).not.toBe('');
+      expect(entry?.request).toHaveProperty('fingerprintversion');
+    }
+  });
+});
+
 describe('the request fingerprint of a payment signed with a raw token', () => {
   beforeEach(async () => {
     freezeCapeVerdeClock();
