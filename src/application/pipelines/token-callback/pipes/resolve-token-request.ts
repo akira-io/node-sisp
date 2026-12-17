@@ -4,16 +4,13 @@ import {
   type CallbackRejectionReason,
   CallbackRejectionReasons,
 } from '../../../../domain/enums/callback-rejection-reason';
-import type { TokenRecord } from '../../../../domain/records';
 import type {
   TokenCallback,
   TokenCallbackContext,
-  TokenRequestKind,
+  TokenResolution,
 } from '../token-callback-context';
 
-type Resolution =
-  | { readonly record: TokenRecord; readonly request: TokenRequestKind }
-  | { readonly reason: CallbackRejectionReason };
+type Resolution = TokenResolution | { readonly reason: CallbackRejectionReason };
 
 export class ResolveTokenRequest implements TokenCallbackPipe {
   constructor(private readonly tokens: TokenRepository) {}
@@ -31,8 +28,7 @@ export class ResolveTokenRequest implements TokenCallbackPipe {
       return;
     }
 
-    context.record = resolution.record;
-    context.request = resolution.request;
+    context.resolution = resolution;
 
     await next();
   }
@@ -42,22 +38,20 @@ export class ResolveTokenRequest implements TokenCallbackPipe {
     merchantRef: string,
     merchantSession: string,
   ): Promise<Resolution> {
-    const enrollment =
-      callback.kind === 'cancellation'
-        ? null
-        : await this.tokens.findByEnrollmentRequest(merchantRef, merchantSession);
+    if (callback.kind !== 'cancellation') {
+      const record = await this.tokens.findByEnrollmentRequest(merchantRef, merchantSession);
 
-    if (enrollment !== null) {
-      return { record: enrollment, request: 'enrollment' };
+      if (record !== null) {
+        return { request: 'enrollment', record, callback };
+      }
     }
 
-    const cancellation =
-      callback.kind === 'enrollment'
-        ? null
-        : await this.tokens.findByCancellationRequest(merchantRef, merchantSession);
+    if (callback.kind !== 'enrollment') {
+      const record = await this.tokens.findByCancellationRequest(merchantRef, merchantSession);
 
-    if (cancellation !== null) {
-      return { record: cancellation, request: 'cancellation' };
+      if (record !== null) {
+        return { request: 'cancellation', record, callback };
+      }
     }
 
     if (

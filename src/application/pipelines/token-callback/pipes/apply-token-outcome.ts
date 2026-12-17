@@ -57,38 +57,35 @@ export class ApplyTokenOutcome implements TokenCallbackPipe {
     context: TokenCallbackContext,
     hashAlreadyTaken: boolean,
   ): Promise<TokenSettlement> {
-    const locked = await tokens.lockById(context.requireRecord().id);
+    const resolution = context.requireResolution();
+    const locked = await tokens.lockById(resolution.record.id);
 
     if (locked === null) {
       return rejectedToken(CallbackRejectionReasons.UnknownTokenRequest);
     }
 
     if (
-      !holdsRequestPair(
-        locked,
-        context.requireRequest(),
-        context.merchantRef,
-        context.merchantSession,
-      )
+      !holdsRequestPair(locked, resolution.request, context.merchantRef, context.merchantSession)
     ) {
       return rejectedToken(CallbackRejectionReasons.Replayed);
     }
 
-    const callback = context.requireCallback();
-
-    if (context.requireRequest() === 'cancellation') {
-      return settleTokenCancellation(tokens, locked, callback, context.requireVerifiedPosId());
+    if (resolution.request === 'cancellation') {
+      return settleTokenCancellation(
+        tokens,
+        locked,
+        resolution.callback,
+        context.requireVerifiedPosId(),
+      );
     }
+
+    const { callback } = resolution;
 
     if (locked.status !== TokenStatus.Pending) {
       return rejectedToken(CallbackRejectionReasons.Replayed);
     }
 
     if (locked.pos_id !== context.requireVerifiedPosId()) {
-      return rejectedToken(CallbackRejectionReasons.DetailsMismatch);
-    }
-
-    if (callback.kind === 'cancellation') {
       return rejectedToken(CallbackRejectionReasons.DetailsMismatch);
     }
 

@@ -6,7 +6,11 @@ import {
 import { TokenStatus } from '../../../domain/enums/token-status';
 import type { TokenRecord } from '../../../domain/records';
 import { nowIso } from '../../../infrastructure/storage/knex/records';
-import type { TokenCallback, TokenOutcome, TokenRequestKind } from './token-callback-context';
+import type {
+  CancellationRequestCallback,
+  TokenOutcome,
+  TokenRequestKind,
+} from './token-callback-context';
 
 export const GATEWAY_ERROR_REASON = 'gateway_error';
 
@@ -29,14 +33,14 @@ export function rejectedToken(reason: CallbackRejectionReason): TokenSettlement 
 export async function settleTokenCancellation(
   tokens: TokenRepository,
   locked: TokenRecord,
-  callback: TokenCallback,
+  callback: CancellationRequestCallback,
   verifiedPosId: string,
 ): Promise<TokenSettlement> {
   if (!acceptsCancellationResponse(locked.status, callback)) {
     return rejectedToken(CallbackRejectionReasons.Replayed);
   }
 
-  if (locked.pos_id !== verifiedPosId || callback.kind === 'enrollment') {
+  if (locked.pos_id !== verifiedPosId) {
     return rejectedToken(CallbackRejectionReasons.DetailsMismatch);
   }
 
@@ -66,7 +70,10 @@ export async function settleTokenCancellation(
   return settledToken(cancelled, 'cancellation', null);
 }
 
-function acceptsCancellationResponse(status: TokenStatus, callback: TokenCallback): boolean {
+function acceptsCancellationResponse(
+  status: TokenStatus,
+  callback: CancellationRequestCallback,
+): boolean {
   return (
     status === TokenStatus.Cancelling ||
     (status === TokenStatus.Active && callback.kind === 'cancellation')

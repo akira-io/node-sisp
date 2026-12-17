@@ -10,6 +10,25 @@ export type TokenCallback =
 
 export type TokenRequestKind = 'enrollment' | 'cancellation';
 
+export type EnrollmentRequestCallback = Extract<TokenCallback, { kind: 'enrollment' | 'error' }>;
+
+export type CancellationRequestCallback = Extract<
+  TokenCallback,
+  { kind: 'cancellation' | 'error' }
+>;
+
+export type TokenResolution =
+  | {
+      readonly request: 'enrollment';
+      readonly record: TokenRecord;
+      readonly callback: EnrollmentRequestCallback;
+    }
+  | {
+      readonly request: 'cancellation';
+      readonly record: TokenRecord;
+      readonly callback: CancellationRequestCallback;
+    };
+
 export interface TokenOutcome {
   readonly record: TokenRecord;
   readonly request: TokenRequestKind;
@@ -23,9 +42,7 @@ export class TokenCallbackContext {
 
   verifiedPosId: string | null = null;
 
-  record: TokenRecord | null = null;
-
-  request: TokenRequestKind | null = null;
+  resolution: TokenResolution | null = null;
 
   outcome: TokenOutcome | null = null;
 
@@ -63,20 +80,12 @@ export class TokenCallbackContext {
     return this.verifiedPosId;
   }
 
-  requireRecord(): TokenRecord {
-    if (this.record === null) {
+  requireResolution(): TokenResolution {
+    if (this.resolution === null) {
       throw new Error('The token request has not been resolved yet.');
     }
 
-    return this.record;
-  }
-
-  requireRequest(): TokenRequestKind {
-    if (this.request === null) {
-      throw new Error('The token request has not been resolved yet.');
-    }
-
-    return this.request;
+    return this.resolution;
   }
 
   fail(reason: CallbackRejectionReason): this {
