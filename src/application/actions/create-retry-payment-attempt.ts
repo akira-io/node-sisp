@@ -5,7 +5,10 @@ import {
   UnableToGenerateUniquePaymentIdentifiersError,
 } from '../../domain/errors/exceptions';
 import { serviceEntityCode, serviceReferenceNumber } from '../../domain/service-payment-reference';
-import type { PaymentRequest } from '../../domain/value-objects/payment-request';
+import {
+  type PaymentRequest,
+  storedPaymentRequest,
+} from '../../domain/value-objects/payment-request';
 import { runWithLogSource } from '../../infrastructure/storage/knex/log-context';
 import type {
   TransactionAttemptRecord,
@@ -39,7 +42,11 @@ export class CreateRetryPaymentAttemptAction {
 
       try {
         await this.storage.transaction(async (tx) => {
-          await tx.transactionAttempts.createForPayment(transaction, paymentRequest, true);
+          await tx.transactionAttempts.createForPayment(
+            transaction,
+            storedPaymentRequest(paymentRequest, transaction.token_id ?? null),
+            true,
+          );
 
           await runWithLogSource('retry', () =>
             tx.transactions.update(transaction.id, {

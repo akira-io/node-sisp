@@ -13,7 +13,10 @@ import {
   customerDataToRecord,
 } from '../../../../domain/value-objects/customer-data';
 import { paymentRequestOperation } from '../../../../domain/value-objects/payment-operation';
-import { storedPaymentRequestFields } from '../../../../domain/value-objects/payment-request';
+import {
+  storedPaymentRequest,
+  storedPaymentRequestFields,
+} from '../../../../domain/value-objects/payment-request';
 import { transactionItemCollection } from '../../../../domain/value-objects/transaction-item-data';
 import { runWithLogSource } from '../../../../infrastructure/storage/knex/log-context';
 import type { TransactionRecord } from '../../../../infrastructure/storage/knex/records';
@@ -88,7 +91,10 @@ export class PersistTransaction implements PaymentPipe {
         locale: paymentRequest.locale,
       });
 
-      await tx.transactionAttempts.createForPayment(created, paymentRequest);
+      await tx.transactionAttempts.createForPayment(
+        created,
+        storedPaymentRequest(paymentRequest, context.tokenId),
+      );
 
       const withCustomer = await runWithLogSource('customer-data', () =>
         tx.transactions.update(

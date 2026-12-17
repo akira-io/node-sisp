@@ -47,6 +47,17 @@ export function paymentRequestToFormFields(
   return fields;
 }
 
+export function storedPaymentRequest(
+  request: PaymentRequest,
+  tokenId: number | null,
+): PaymentRequest {
+  return {
+    ...request,
+    token: tokenId === null ? request.token : '',
+    fingerprint: carriesToken(request, tokenId) ? '' : request.fingerprint,
+  };
+}
+
 export function storedPaymentRequestFields(
   request: PaymentRequest,
   tokenId: number | null,
@@ -57,9 +68,13 @@ export function storedPaymentRequestFields(
     delete fields.token;
   }
 
-  if (tokenId !== null || request.token !== '') {
+  if (carriesToken(request, tokenId)) {
     delete fields.fingerprint;
   }
 
   return fields;
+}
+
+function carriesToken(request: PaymentRequest, tokenId: number | null): boolean {
+  return tokenId !== null || request.token !== '';
 }
