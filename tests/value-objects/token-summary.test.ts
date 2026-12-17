@@ -43,8 +43,6 @@ describe('tokenSummaryFrom', () => {
       maxTransactions: 12,
       maxAmount: 5000,
       limitDate: '2027-12-31',
-      usedTransactions: 0,
-      usedAmount: 0,
     });
   });
 

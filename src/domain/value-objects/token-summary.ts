@@ -14,8 +14,6 @@ export interface TokenSummary {
   readonly maxTransactions: number | null;
   readonly maxAmount: number | null;
   readonly limitDate: string | null;
-  readonly usedTransactions: number;
-  readonly usedAmount: number;
 }
 
 export function tokenSummaryFrom(record: TokenRecord): TokenSummary {
@@ -29,7 +27,5 @@ export function tokenSummaryFrom(record: TokenRecord): TokenSummary {
     maxTransactions: record.max_transactions,
     maxAmount: record.max_amount_cents === null ? null : fromCents(record.max_amount_cents),
     limitDate: record.limit_date,
-    usedTransactions: 0,
-    usedAmount: 0,
   });
 }

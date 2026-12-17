@@ -53,8 +53,6 @@ describe('sisp.tokens', () => {
       maxTransactions: null,
       maxAmount: null,
       limitDate: null,
-      usedTransactions: 0,
-      usedAmount: 0,
     });
   });
 
