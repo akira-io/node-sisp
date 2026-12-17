@@ -1,20 +1,28 @@
-const ENTITY_CODE_LENGTH = 5;
-const REFERENCE_NUMBER_LENGTH = 9;
+export const SERVICE_REFERENCE_LENGTHS = Object.freeze({
+  entityCode: 5,
+  referenceNumber: 9,
+} as const);
+
+export type ServiceReferenceField = keyof typeof SERVICE_REFERENCE_LENGTHS;
+
+export function serviceReferenceMessage(field: ServiceReferenceField): string {
+  return `The ${field} must be exactly ${SERVICE_REFERENCE_LENGTHS[field]} digits.`;
+}
 
 export function serviceEntityCode(value: string): string | null {
-  return exactDigitText(value, ENTITY_CODE_LENGTH);
+  return exactDigitText(value, SERVICE_REFERENCE_LENGTHS.entityCode);
 }
 
 export function serviceReferenceNumber(value: string): string | null {
-  return exactDigitText(value, REFERENCE_NUMBER_LENGTH);
+  return exactDigitText(value, SERVICE_REFERENCE_LENGTHS.referenceNumber);
 }
 
 export function isServiceEntityCode(value: unknown): boolean {
-  return exactDigitText(value, ENTITY_CODE_LENGTH) !== null;
+  return exactDigitText(value, SERVICE_REFERENCE_LENGTHS.entityCode) !== null;
 }
 
 export function isServiceReferenceNumber(value: unknown): boolean {
-  return exactDigitText(value, REFERENCE_NUMBER_LENGTH) !== null;
+  return exactDigitText(value, SERVICE_REFERENCE_LENGTHS.referenceNumber) !== null;
 }
 
 function exactDigitText(value: unknown, length: number): string | null {

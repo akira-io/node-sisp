@@ -7,6 +7,8 @@ import {
 import {
   isServiceEntityCode,
   isServiceReferenceNumber,
+  type ServiceReferenceField,
+  serviceReferenceMessage,
 } from '../../domain/service-payment-reference';
 import { toCents } from '../../support/sisp-amount';
 
@@ -114,8 +116,8 @@ function validateServicePaymentFields(
     return;
   }
 
-  requireDigits(body.entityCode, errors, 'entityCode', isServiceEntityCode, 5);
-  requireDigits(body.referenceNumber, errors, 'referenceNumber', isServiceReferenceNumber, 9);
+  requireDigits(body.entityCode, errors, 'entityCode', isServiceEntityCode);
+  requireDigits(body.referenceNumber, errors, 'referenceNumber', isServiceReferenceNumber);
 }
 
 function effectiveTransactionCode(
@@ -147,15 +149,14 @@ function suppliedTransactionCode(value: unknown): string | null {
 function requireDigits(
   value: unknown,
   errors: Record<string, string[]>,
-  field: string,
+  field: ServiceReferenceField,
   accepts: (value: unknown) => boolean,
-  length: number,
 ): void {
   if (accepts(value)) {
     return;
   }
 
-  addError(errors, field, `The ${field} must be exactly ${length} digits.`);
+  addError(errors, field, serviceReferenceMessage(field));
 }
 
 function rejectSuppliedField(
