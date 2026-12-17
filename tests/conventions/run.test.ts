@@ -1,4 +1,4 @@
-import { symlinkSync } from 'node:fs';
+import { mkdirSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -69,6 +69,21 @@ describe('checkConventions', () => {
     });
 
     expect(formatFindings(check())).toBe('src/refund.ts:1: comment not allowed: // Refunds.');
+  });
+
+  it('checks a source file reached through a symlink', () => {
+    repository.commitFiles('test: link a shared source', {
+      'docs/refund.ts': '// Refunds are stored in thousandths.\nexport const refund = 1000;\n',
+      'tests/refund.test.ts': "export const covered = 'yes';\n",
+    });
+    repository.git('rm', '--quiet', 'src/refund.ts');
+    mkdirSync(join(repository.path, 'src'), { recursive: true });
+    symlinkSync('../docs/refund.ts', join(repository.path, 'src/refund.ts'));
+    repository.commitFiles('test: share the refund source', {});
+
+    expect(formatFindings(check())).toBe(
+      'src/refund.ts:1: comment not allowed: // Refunds are stored in thousandths.',
+    );
   });
 
   it('skips binary files outside the code directories', () => {
