@@ -1,9 +1,10 @@
 import type { SispTables } from '../../../application/config';
 import { indexName, MYSQL_IDENTIFIER_LIMIT, uniqueName } from '../index-naming';
+import { quoteIdentifier as quote, type SqlDialect } from '../sql-identifier';
 import type { ColumnSpec, ColumnType, TableSpec } from './schema/spec';
 import { DEFAULT_STRING_LENGTH, SISP_TABLE_SPECS } from './schema/spec';
 
-export type DrizzleDialect = 'postgresql' | 'mysql' | 'sqlite';
+export type DrizzleDialect = SqlDialect;
 
 const COLUMN_TYPES: Record<DrizzleDialect, Record<ColumnType['kind'], string>> = {
   sqlite: {
@@ -46,14 +47,6 @@ const COLUMN_TYPES: Record<DrizzleDialect, Record<ColumnType['kind'], string>> =
     date: 'date',
   },
 };
-
-function quote(identifier: string, dialect: DrizzleDialect): string {
-  if (dialect === 'mysql') {
-    return `\`${identifier.replace(/`/g, '``')}\``;
-  }
-
-  return `"${identifier.replace(/"/g, '""')}"`;
-}
 
 function identifierLimit(dialect: DrizzleDialect): number | undefined {
   return dialect === 'mysql' ? MYSQL_IDENTIFIER_LIMIT : undefined;

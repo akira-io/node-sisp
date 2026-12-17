@@ -22,30 +22,20 @@ import {
   resolveRateLimiting,
 } from './rate-limiting';
 import type { SideEffectErrorHandler } from './side-effects';
+import { DEFAULT_TABLES, type SispTables } from './tables';
 import { resolveTokenLifecycle, type TokenLifecycleConfig } from './token-lifecycle-config';
 import {
   DEFAULT_TRANSACTION_STATUS,
   type TransactionStatusConfig,
 } from './transaction-status-config';
 
+export { DEFAULT_TABLES, type SispTables } from './tables';
+
 export { DEFAULT_TRANSACTION_STATUS, type TransactionStatusConfig };
 
 export interface SispPipelineCustomizers {
   payment?: (defaults: PaymentPipe[]) => PaymentPipe[];
   callback?: (defaults: CallbackPipe[]) => CallbackPipe[];
-}
-
-export interface SispTables {
-  transactions: string;
-  transactionItems: string;
-  transactionAttempts: string;
-  paymentIntents: string;
-  invoices: string;
-  requestMetadata: string;
-  rateLimits: string;
-  blacklist: string;
-  transactionLogs: string;
-  tokens: string;
 }
 
 export interface SispGenerators {
@@ -158,18 +148,6 @@ export interface ResolvedSispConfig extends ResolvedSharedConfig {
   pipelines: SispPipelineCustomizers;
 }
 
-export const DEFAULT_TABLES: SispTables = {
-  transactions: 'sisp_transactions',
-  transactionItems: 'sisp_transaction_items',
-  transactionAttempts: 'sisp_transaction_attempts',
-  paymentIntents: 'sisp_payment_intents',
-  invoices: 'sisp_invoices',
-  requestMetadata: 'sisp_request_metadata',
-  rateLimits: 'sisp_rate_limits',
-  blacklist: 'sisp_blacklist',
-  transactionLogs: 'sisp_transaction_logs',
-  tokens: 'sisp_tokens',
-};
 const DEFAULT_IDENTIFIER_GENERATION: IdentifierGenerationConfig = {
   maxAttempts: 5,
   collisionRetrySleepMs: 1000,

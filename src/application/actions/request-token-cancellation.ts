@@ -1,5 +1,5 @@
 import type { CredentialsResolver } from '../../core/contracts/credentials-resolver';
-import type { SispStorage, TokenRepository } from '../../core/contracts/storage';
+import type { SispStorage, SispStorageTx } from '../../core/contracts/storage';
 import { TokenStatus } from '../../domain/enums/token-status';
 import { TransactionCode } from '../../domain/enums/transaction-code';
 import {
@@ -29,7 +29,7 @@ function ownerReferenceOf(target: CancellationTarget): string | null {
   return trimmed === '' ? null : trimmed;
 }
 
-function isPreviousCancellationPair(
+function isCurrentCancellationPair(
   locked: TokenRecord,
   identifiers: { merchantRef: string; merchantSession: string },
 ): boolean {
@@ -56,18 +56,18 @@ export class RequestTokenCancellationAction {
 
     return withFreshIdentifiersOnCollision(this.config.identifierGeneration, () =>
       this.storage.transaction((tx) =>
-        this.cancelLocked(tx.tokens, { tokenId, ownerReference }, credentials, vault),
+        this.cancelLocked(tx, { tokenId, ownerReference }, credentials, vault),
       ),
     );
   }
 
   private async cancelLocked(
-    tokens: TokenRepository,
+    tx: SispStorageTx,
     target: CancellationTarget,
     credentials: SispCredentials,
     vault: TokenVault,
   ): Promise<PaymentRequest> {
-    const locked = await tokens.lockById(target.tokenId);
+    const locked = await tx.tokens.lockById(target.tokenId);
 
     if (
       locked === null ||
@@ -85,8 +85,8 @@ export class RequestTokenCancellationAction {
     );
 
     if (
-      isPreviousCancellationPair(locked, identifiers) ||
-      (await tokens.findByEnrollmentRequest(
+      isCurrentCancellationPair(locked, identifiers) ||
+      (await tx.tokens.findByEnrollmentRequest(
         identifiers.merchantRef,
         identifiers.merchantSession,
       )) !== null
@@ -101,7 +101,13 @@ export class RequestTokenCancellationAction {
       token: vault.open(locked.token),
     });
 
-    await tokens.update(locked.id, {
+    await tx.tokenRequestPairs.claim({
+      merchant_ref: request.merchantRef,
+      merchant_session: request.merchantSession,
+      token_id: locked.id,
+    });
+
+    await tx.tokens.update(locked.id, {
       status: TokenStatus.Cancelling,
       cancellation_merchant_ref: request.merchantRef,
       cancellation_merchant_session: request.merchantSession,

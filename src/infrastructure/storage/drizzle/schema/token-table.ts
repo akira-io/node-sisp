@@ -36,3 +36,16 @@ export const tokens: TableSpec = {
   ],
   indexes: [['owner_reference']],
 };
+
+export const tokenRequestPairs: TableSpec = {
+  key: 'tokenRequestPairs',
+  columns: [
+    { name: 'id', type: { kind: 'id' } },
+    { name: 'merchant_ref', type: REFERENCE, notNull: true },
+    { name: 'merchant_session', type: REFERENCE, notNull: true },
+    { name: 'token_id', type: { kind: 'bigint' }, notNull: true },
+    { name: 'created_at', type: { kind: 'timestamp' } },
+  ],
+  uniques: [['merchant_ref', 'merchant_session']],
+  indexes: [],
+};

@@ -12,6 +12,7 @@ import { PaymentIntent } from './models/payment-intent';
 import { RateLimit } from './models/rate-limit';
 import { RequestMetadata } from './models/request-metadata';
 import { Token } from './models/token';
+import { TokenRequestPair } from './models/token-request-pair';
 import { Transaction } from './models/transaction';
 import { TransactionAttempt } from './models/transaction-attempt';
 import { TransactionItem } from './models/transaction-item';
@@ -28,6 +29,7 @@ export class KnexStorage implements SispStorage {
   readonly rateLimits: RateLimit;
   readonly requestMetadata: RequestMetadata;
   readonly tokens: Token;
+  readonly tokenRequestPairs: TokenRequestPair;
   readonly maintenance: Maintenance;
 
   private constructor(
@@ -46,6 +48,7 @@ export class KnexStorage implements SispStorage {
     this.rateLimits = new RateLimit(db, tables);
     this.requestMetadata = new RequestMetadata(db, tables, cipher);
     this.tokens = new Token(db, tables);
+    this.tokenRequestPairs = new TokenRequestPair(db, tables);
     this.maintenance = new Maintenance(db, tables, cipher);
   }
 
@@ -96,6 +99,7 @@ export class KnexStorage implements SispStorage {
       rateLimits: this.rateLimits.withConnection(trx),
       requestMetadata: this.requestMetadata.withConnection(trx),
       tokens: this.tokens.withConnection(trx),
+      tokenRequestPairs: this.tokenRequestPairs.withConnection(trx),
       maintenance: this.maintenance.withConnection(trx),
     };
   }

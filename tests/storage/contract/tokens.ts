@@ -7,6 +7,7 @@ import { runTokenKeysContract } from './token-keys';
 import { runTokenListingContract } from './token-listing';
 import { runTokenLocksContract } from './token-locks';
 import { runTokenRekeyContract } from './token-rekey';
+import { runTokenRequestPairsContract } from './token-request-pairs';
 import { CONTRACT_APP_KEY, type GetContractSubject } from './types';
 
 export function runTokensContract(getSubject: GetContractSubject): void {
@@ -223,4 +224,5 @@ export function runTokensContract(getSubject: GetContractSubject): void {
   runTokenRekeyContract(getSubject);
   runTokenListingContract(getSubject);
   runTokenKeysContract(getSubject);
+  runTokenRequestPairsContract(getSubject);
 }

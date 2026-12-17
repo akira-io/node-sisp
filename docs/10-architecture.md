@@ -35,6 +35,8 @@ src/
       reencrypt-batch.ts the page walk and the counters behind reencryptBatch
       index-naming.ts    index and unique names shared by the knex and Drizzle DDL
       token-row.ts       sisp_tokens row mapping shared by the three adapters
+      token-request-pairs-backfill.ts  the 0013 backfill of sisp_token_request_pairs, shared by knex and Drizzle
+      sql-identifier.ts  identifier quoting per SQL dialect
       knex/              KnexStorage, the default built from the database config
         models/          repository implementations (Transaction, TransactionAttempt, PaymentIntent, ...)
         migrations/      bundled schema, mirror of the Laravel migrations
@@ -66,7 +68,7 @@ src/
 
 ## Storage adapters
 
-The persistence layer sits behind an ORM-neutral port, `SispStorage`, defined in `src/core/contracts/storage.ts`: eleven repositories, the `tokenCrypto()` port, plus a `transaction()` unit-of-work, an optional `migrate?()`, and `destroy()`. The port leaks no engine types.
+The persistence layer sits behind an ORM-neutral port, `SispStorage`, defined in `src/core/contracts/storage.ts`: twelve repositories, the `tokenCrypto()` port, plus a `transaction()` unit-of-work, an optional `migrate?()`, and `destroy()`. The port leaks no engine types.
 
 Three adapters ship with the package:
 

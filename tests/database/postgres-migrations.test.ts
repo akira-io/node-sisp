@@ -230,6 +230,41 @@ describe.skipIf(connectionString === undefined)('postgres migrations', () => {
   );
 
   it(
+    'creates the token request pairs table with one unique pair and no foreign key',
+    async () => {
+      const ran = await runMigrations(db, DEFAULT_TABLES);
+      expect(ran).toContain('0013_create_token_request_pairs_table');
+
+      const table = DEFAULT_TABLES.tokenRequestPairs;
+      const columns = await db(table).columnInfo();
+      const uniques = await db.raw(
+        `select indexdef from pg_indexes where schemaname = current_schema() and tablename = ? and indexdef like 'CREATE UNIQUE%'`,
+        [table],
+      );
+      const foreignKeys = await db.raw(
+        `select conname from pg_constraint where conrelid = ?::regclass and contype = 'f'`,
+        [table],
+      );
+
+      expect(columns.merchant_ref).toMatchObject({ maxLength: 15, nullable: false });
+      expect(columns.merchant_session).toMatchObject({ maxLength: 15, nullable: false });
+      expect(columns.token_id).toMatchObject({ type: 'bigint', nullable: false });
+      expect(columns.created_at).toMatchObject({ nullable: true });
+      const definitions = uniques.rows.map((row: { indexdef: string }) => row.indexdef);
+
+      expect(definitions).toHaveLength(2);
+      expect(definitions).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining('(id)'),
+          expect.stringContaining('(merchant_ref, merchant_session)'),
+        ]),
+      );
+      expect(foreignKeys.rows).toEqual([]);
+    },
+    POSTGRES_TIMEOUT,
+  );
+
+  it(
     'leaves the shared transaction usable when a migration re-adds an existing constraint',
     async () => {
       const ran = await runMigrations(db, DEFAULT_TABLES);

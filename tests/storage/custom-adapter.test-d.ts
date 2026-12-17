@@ -12,6 +12,7 @@ import type {
   MaintenanceRepository,
   NewRequestMetadata,
   NewTokenRecord,
+  NewTokenRequestPair,
   NewTransaction,
   PaymentIntentRecord,
   PaymentIntentRepository,
@@ -28,6 +29,7 @@ import type {
   TokenCrypto,
   TokenRecord,
   TokenRepository,
+  TokenRequestPairRepository,
   TokenUsage,
   TransactionAttemptChanges,
   TransactionAttemptRecord,
@@ -231,6 +233,12 @@ const tokens: TokenRepository = {
   },
 };
 
+const tokenRequestPairs: TokenRequestPairRepository = {
+  async claim(_pair: NewTokenRequestPair): Promise<void> {
+    return pending();
+  },
+};
+
 const maintenance: MaintenanceRepository = {
   async reencryptBatch(_spec: ReencryptSpec): Promise<ReencryptResult> {
     return pending();
@@ -248,6 +256,7 @@ class CustomStorage implements SispStorage {
   readonly rateLimits = rateLimits;
   readonly requestMetadata = requestMetadata;
   readonly tokens = tokens;
+  readonly tokenRequestPairs = tokenRequestPairs;
   readonly maintenance = maintenance;
 
   tokenCrypto(): TokenCrypto {

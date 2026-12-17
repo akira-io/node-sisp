@@ -1,6 +1,6 @@
 import type { ColumnSpec, TableSpec } from './spec';
 import { TIMESTAMPS } from './timestamps';
-import { tokens } from './token-table';
+import { tokenRequestPairs, tokens } from './token-table';
 
 const CUSTOMER_COLUMNS: readonly ColumnSpec[] = [
   { name: 'customer_name', type: { kind: 'string' } },
@@ -269,4 +269,5 @@ export const SISP_TABLE_SPECS: readonly TableSpec[] = [
   rateLimits,
   requestMetadata,
   tokens,
+  tokenRequestPairs,
 ];

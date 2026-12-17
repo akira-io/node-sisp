@@ -1,5 +1,5 @@
 import type { CredentialsResolver } from '../../core/contracts/credentials-resolver';
-import type { TokenRepository } from '../../core/contracts/storage';
+import type { SispStorage } from '../../core/contracts/storage';
 import { TokenStatus } from '../../domain/enums/token-status';
 import { TransactionCode } from '../../domain/enums/transaction-code';
 import { InvalidTokenEnrollmentError } from '../../domain/errors/exceptions';
@@ -25,7 +25,7 @@ export class RequestTokenEnrollmentAction {
   constructor(
     private readonly config: ResolvedSispConfig,
     private readonly credentialsResolver: CredentialsResolver,
-    private readonly tokens: TokenRepository,
+    private readonly storage: SispStorage,
     private readonly tokenVault: () => TokenVault,
   ) {}
 
@@ -46,22 +46,30 @@ export class RequestTokenEnrollmentAction {
         token: '',
       });
 
-      if (
-        (await this.tokens.findByCancellationRequest(
-          request.merchantRef,
-          request.merchantSession,
-        )) !== null
-      ) {
-        throw new TokenRequestIdentifiersTakenError();
-      }
+      await this.storage.transaction(async (tx) => {
+        if (
+          (await tx.tokens.findByCancellationRequest(
+            request.merchantRef,
+            request.merchantSession,
+          )) !== null
+        ) {
+          throw new TokenRequestIdentifiersTakenError();
+        }
 
-      await this.tokens.create({
-        pos_id: credentials.posId,
-        owner_reference: enrollment.ownerReference,
-        minimum_amount_cents: enrollment.minimumAmountCents,
-        status: TokenStatus.Pending,
-        enrollment_merchant_ref: request.merchantRef,
-        enrollment_merchant_session: request.merchantSession,
+        const token = await tx.tokens.create({
+          pos_id: credentials.posId,
+          owner_reference: enrollment.ownerReference,
+          minimum_amount_cents: enrollment.minimumAmountCents,
+          status: TokenStatus.Pending,
+          enrollment_merchant_ref: request.merchantRef,
+          enrollment_merchant_session: request.merchantSession,
+        });
+
+        await tx.tokenRequestPairs.claim({
+          merchant_ref: request.merchantRef,
+          merchant_session: request.merchantSession,
+          token_id: token.id,
+        });
       });
 
       return request;
