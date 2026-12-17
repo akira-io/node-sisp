@@ -121,6 +121,27 @@ describe('signGatewayRequest', () => {
     );
   });
 
+  it('signs an entity code and a reference number sent with a purchase, as SISP does', () => {
+    const request = signGatewayRequest(config, credentials, {
+      ...fields,
+      entityCode: '00007',
+      referenceNumber: '042',
+    });
+
+    expect(request.fingerprint).toBe(
+      sha512Base64(
+        `${secret}2026-12-17 09:00:00` +
+          '250750' +
+          'R20261217090000S20261217090000' +
+          '90051' +
+          '132' +
+          '1' +
+          '7' +
+          '42',
+      ),
+    );
+  });
+
   it('signs a token purchase with the token right after the transaction code', () => {
     const request = signGatewayRequest(config, credentials, {
       ...fields,
