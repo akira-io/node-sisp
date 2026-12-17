@@ -7,6 +7,7 @@ import { createDrizzleStorage } from '../../../src/infrastructure/storage/drizzl
 import { runStorageContract } from '../contract';
 import { CONTRACT_APP_KEY } from '../contract/types';
 import { postgresStoredJsonType } from '../json-type';
+import { whileRowLocked } from '../postgres/row-lock';
 
 const connectionString = process.env.SISP_TEST_POSTGRES_URL || undefined;
 
@@ -113,6 +114,7 @@ describe.skipIf(connectionString === undefined)('DrizzleStorage (postgres)', () 
           id,
         );
       },
+      whileRowLocked: (table, id, attempt) => whileRowLocked(pool, table, id, attempt),
     };
   });
 });
