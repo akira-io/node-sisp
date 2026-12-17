@@ -227,7 +227,7 @@ That serialization has no ceiling. A unit of work whose callback never settles, 
 
 ### Verified dialects
 
-The shared contract suite runs the Drizzle adapter on **sqlite and Postgres**. The Postgres run needs `SISP_TEST_POSTGRES_URL`; it executes the generated DDL, asserts the foreign keys the canonical schema declares, and then runs the same suite the sqlite and Prisma adapters run. CI sets that variable, so a green build means both dialects were executed.
+The shared storage contract runs Knex, Prisma and Drizzle on **SQLite and PostgreSQL**. Set `SISP_TEST_POSTGRES_URL` to a disposable database whose test user can create schemas. The PostgreSQL suites isolate their data in temporary schemas and initialize them with Knex migrations, the shipped Prisma schema, or Drizzle’s generated DDL. CI sets the URL; without it, the PostgreSQL cases are skipped.
 
 MySQL runs targeted suites against a real `mysql:8` service rather than the whole contract suite. They need `SISP_TEST_MYSQL_URL`, which CI sets. The cases cover the Drizzle rekey pass, concurrent rate-limit hits in Drizzle and knex, and knex's strict-mode checkout, callback record, and metadata retention writes. Everything else on that dialect, including the three divergent code paths (insert without `RETURNING`, `ON DUPLICATE KEY UPDATE`, `longtext` payload columns), is covered by parity tests and by a fake driver. Treat the rest as unverified until [#107](https://github.com/akira-io/node-sisp/issues/107) closes for it.
 
@@ -283,7 +283,7 @@ The `unreadableValues` list of one `reencryptBatch` call holds every value that 
 
 ## Contract suite
 
-The shared suite `tests/storage/contract.ts` runs against `KnexStorage`, `PrismaStorage` and `DrizzleStorage`, guaranteeing behavioral parity. If a future adapter passes the contract suite, it is safe to use in production. It runs on sqlite for all three adapters and on Postgres for `DrizzleStorage`; `KnexStorage` and `PrismaStorage` run on sqlite only ([#107](https://github.com/akira-io/node-sisp/issues/107)), so a green run is not by itself proof of parity for those two on Postgres or MySQL.
+The shared suite `tests/storage/contract.ts` checks adapter behavior on SQLite and PostgreSQL. MySQL coverage is limited to the targeted cases above. Passing the contract does not validate each production database configuration.
 
 The rekey pass takes a real row lock only on a server that has one. `tests/storage/postgres/reencrypt-lock.test.ts` holds `SELECT ... FOR UPDATE` on a row from another connection and asserts that the knex and Drizzle rotations wait for it. The Prisma adapter has no equivalent run against a real server: its suite is generated against a sqlite datasource, where `FOR UPDATE` is a no-op.
 
