@@ -181,7 +181,8 @@ The callback fingerprint concatenates `merchantRespTimeStamp`, `merchantRespRefe
 
 Known limits:
 
-- Because the comparison ignores leading zeros and SISP may echo the fields without padding, a few pairs with repeating digits can still be re-cut to read as the pair that was sent. Exact 5- and 9-digit echoes would close that, but the specification does not say SISP pads them.
+- The width rule is an upper bound and the comparison ignores leading zeros, so a few pairs with repeating digits can still be re-cut to read as the pair that was sent, whether SISP pads the echo or not. Requiring exact 5- and 9-digit echoes would close that, but the specification does not say SISP pads them, and a genuine unpadded echo would then fail.
+- A token payment response (`B`) that only the SISP Java formula verifies signs the receipt and the reload code between the timestamp and the reference, so the timestamp does not pin where the reference starts there, and more pairs can be re-cut. This needs a service payment or recharge paid with a stored token.
 - Reconciliation (`reconcileTransactionStatus`, `sisp reconcile-pending`) completes a pending payment from the transaction status API, which does not return the entity code or the reference, so a payer who swaps the pair and withholds the callback is not caught there.
 - A rejected success callback means SISP charged the card for the pair it echoed. The payment is failed, as with `callback_details_mismatch`, and a retry charges again; `callback:rejected` with `callback_reference_mismatch` is the signal to settle that charge with the payer.
 
