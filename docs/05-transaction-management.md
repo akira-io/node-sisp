@@ -141,7 +141,7 @@ SISP answers on `/tokens/callback`. The pipeline checks the fingerprint first an
 | `token:enrollment-failed` | The row became `failed` | `{ token: TokenSummary, reason }` |
 | `token:callback-rejected` | The callback was refused | `{ reason, merchantRef, merchantSession }` |
 
-`token:callback-rejected` means the callback changed nothing. Its `reason` is one of `invalid_callback_fingerprint`, `malformed_token_callback`, `unsupported_token_callback`, `unexpected_merchant_response`, `unknown_token_request`, `callback_replayed` and `callback_details_mismatch`; the last two fire once a row exists. It never carries the token or the payload.
+`token:callback-rejected` means the callback changed nothing, for enrollment and cancellation alike. Its `reason` is one of `invalid_callback_fingerprint`, `malformed_token_callback`, `unsupported_token_callback`, `unexpected_merchant_response`, `unknown_token_request`, `callback_replayed` and `callback_details_mismatch`; the last two fire once a row exists. It never carries the token or the payload.
 
 `token:enrollment-failed` means the row became `failed`. Its `reason` is the gateway `errorCode` of a `6` response (`gateway_error` when that code is empty), `token_already_enrolled`, or `user_cancelled`.
 
@@ -151,7 +151,28 @@ If the issued token is already active on another row of the same point of sale, 
 
 `sisp.forCredentials(...).tokens.enroll` throws `TokenEnrollmentCredentialsError` only when the scoped `posId` or `posAutCode` differs from the default credentials of the instance; other fields, such as `url` or `sandbox`, do not trigger it. It refuses those cases because the token callback verifies with the default credentials and could never activate the row. Enroll through the default instance; `find` and `listByOwner` still work on a scoped instance.
 
-Token cancellation and payment with a token are not implemented yet; they arrive in the next two pull requests of [#111](https://github.com/akira-io/node-sisp/issues/111). Until then the payment callback keeps rejecting `A` and `C` message types with `unsupported_token_lifecycle` after the fingerprint check (`verified: false`, `status: null`). Those messages change no transaction, attempt or invoice, emit no payment or verified-callback event, and consume no stateless correlation record. The payment builder, HTTP payment forms and retries also reject transaction codes `5` and `7`. When supplied, `transactionCode: '5'` or `'7'` causes the same rejection, including for error callbacks; the field is not covered by the callback fingerprint and only rejects an unsupported operation, never authorizes payment.
+## Token cancellation
+
+```ts
+const request = await sisp.tokens.cancel(id);
+```
+
+`cancel` locks the row and requires it to exist, to belong to the point of sale of the instance and to be `active`; otherwise it throws `StoredTokenUnavailableError` and writes nothing. It opens the stored token, signs a request with transaction code `7`, an amount of `0` and the token at the end of the fingerprint, moves the row to `cancelling` and records the cancellation `merchantRef` and `merchantSession`. Post the returned request to the gateway as you would a payment form; its `urlMerchantResponse` points at `/tokens/callback`. Without a current encryption key it throws `TokenEncryptionKeyMissingError` before reading the row, and on a scoped instance with other credentials it throws `TokenEnrollmentCredentialsError`, as `enroll` does.
+
+SISP answers on `/tokens/callback` with the same order as enrollment: fingerprint first, database after. A `C` response is verified with the cancellation fingerprint and must carry `merchantResp` `'0'` (`unexpected_merchant_response` otherwise), a message id of at most 20 characters and a `yyyy-MM-dd HH:mm:ss` timestamp (`malformed_token_callback` otherwise). A `C` resolves only by the cancellation identifiers, an `A` only by the enrollment identifiers, and a `6` tries the enrollment identifiers first and then the cancellation ones. A `C` whose identifiers match only an enrollment is rejected with `callback_details_mismatch`; identifiers that match nothing give `unknown_token_request`. SISP manuals disagree on the message type of a successful cancellation; the package follows MOP021 and the Java example, so a `B` on `/tokens/callback` stays `unsupported_token_callback`.
+
+On a `cancelling` row, a verified `C` sets the row to `cancelled`, deletes the token and its hash (`token` and `token_hash` become `null`), records `cancelled_at` and the message id, and emits `token:cancelled`. A verified `6` returns the row to `active`, because the token stays valid at SISP, records the message id and emits `token:cancellation-failed` with the gateway `errorCode` (`gateway_error` when empty). A request the user abandoned (`UserCancelled`) returns the row to `active` and emits `token:cancellation-failed` with `user_cancelled`. A response for a row in any other status is `callback_replayed`, and a row of another point of sale is `callback_details_mismatch`.
+
+| Event | When | Payload |
+|-------|------|---------|
+| `token:cancelled` | The row became `cancelled` | `{ token: TokenSummary, reason: null }` |
+| `token:cancellation-failed` | The row went back to `active` | `{ token: TokenSummary, reason }` |
+
+A `cancelling` row cannot be cancelled again: `cancel` throws `StoredTokenUnavailableError` until a response settles it. If SISP never answers and the user never comes back, the row stays `cancelling`; nothing cleans it up automatically yet. Once cancelled, the same card can be enrolled again, since the cleared hash no longer blocks it as `token_already_enrolled`.
+
+## Token payments
+
+Payment with a stored token is not implemented yet; it arrives in the next pull request of [#111](https://github.com/akira-io/node-sisp/issues/111). The payment callback keeps rejecting `A` and `C` message types with `unsupported_token_lifecycle` after the fingerprint check (`verified: false`, `status: null`). Those messages change no transaction, attempt or invoice, emit no payment or verified-callback event, and consume no stateless correlation record. The payment builder, HTTP payment forms and retries also reject transaction codes `5` and `7`. When supplied, `transactionCode: '5'` or `'7'` causes the same rejection, including for error callbacks; the field is not covered by the callback fingerprint and only rejects an unsupported operation, never authorizes payment.
 
 `SUCCESS_MESSAGE_TYPES` and `isSuccessMessageType` cover only the payment message types (`8`, `P`, `M`, `B`) and the reversal types (`10`, `?`); they are not proof of payment. Token request and cancellation (`A`, `C`) live in `TOKEN_LIFECYCLE_MESSAGE_TYPES`, checked by `isTokenLifecycleMessageType`, and `MerchantResponse` holds the `merchantResp` values (`Approved: 'C'`, `TokenApproved: '0'`). `mapTransactionStatus('A')` and `mapTransactionStatus('C')` return `pending` because no payment outcome is established.
 

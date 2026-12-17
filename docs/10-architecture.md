@@ -24,7 +24,7 @@ src/
     pipelines/
       payment/           context plus default payment pipes
       callback/          context plus default callback pipes
-      token-callback/    context plus the token enrollment callback pipes
+      token-callback/    context plus the token enrollment and cancellation callback pipes
   infrastructure/
     drivers/             SispManager, production, sandbox, TransactionStatusClient
     fingerprints/        token, payment, callback, refund algorithms
