@@ -3,6 +3,8 @@ import { createSisp } from '../../src/application/create-sisp';
 import type { Sisp } from '../../src/application/sisp';
 import type { HttpRequestInfo } from '../../src/infrastructure/http/request-info';
 import { validatePaymentInput } from '../../src/infrastructure/http/validate-payment-input';
+import { build } from '../stateless/handlers-harness';
+import { InMemoryPaymentCorrelationStore } from '../stateless/in-memory-correlation-store';
 
 const validBody = {
   amount: 1500,
@@ -90,5 +92,30 @@ describe('payment routes with a token in the body', () => {
       data: { message: 'The given data was invalid.', errors: { [field]: [message] } },
     });
     expect(await sisp.models.transactions.list()).toEqual([]);
+  });
+});
+
+describe('stateless payment routes with a token in the body', () => {
+  it.each([
+    ['token', '/sisp/payment', '123456789', TOKEN_MESSAGE],
+    ['tokenId', '/sisp/payment', 1, TOKEN_ID_MESSAGE],
+    ['token', '/sisp/payment/intent', '123456789', TOKEN_MESSAGE],
+    ['tokenId', '/sisp/payment/intent', 1, TOKEN_ID_MESSAGE],
+  ])('refuses %s on POST %s without recording a payment', async (field, path, value, message) => {
+    const correlation = new InMemoryPaymentCorrelationStore();
+    const { handlers } = build(correlation);
+    const request = paymentRequest(path, { ...validBody, [field]: value });
+
+    const result =
+      path === '/sisp/payment'
+        ? await handlers.handlePayment(request)
+        : await handlers.handlePaymentIntent(request);
+
+    expect(result).toEqual({
+      type: 'json',
+      status: 422,
+      data: { message: 'The given data was invalid.', errors: { [field]: [message] } },
+    });
+    expect(correlation.recorded).toEqual([]);
   });
 });
