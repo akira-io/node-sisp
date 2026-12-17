@@ -3,6 +3,7 @@ import { callbackPayloadFrom } from '../../src/domain/value-objects/callback-pay
 import {
   generateCallbackFingerprint,
   validateCallbackFingerprint,
+  verifiedCallbackPayload,
 } from '../../src/infrastructure/fingerprints/callback-fingerprint';
 import { sha512Base64 } from '../../src/infrastructure/fingerprints/hash';
 
@@ -100,5 +101,48 @@ describe('validateCallbackFingerprint on a token payment response B', () => {
         javaSigned({ messageType: '8', resultFingerPrint: sha512Base64(purchaseInput) }),
       ),
     ).toBe(false);
+  });
+
+  it('rejects a Java signed B whose amount was dropped and its digits shifted into the gateway id', () => {
+    const { merchantRespPurchaseAmount: _amount, ...withoutAmount } = basePost;
+    const shifted = callbackPayloadFrom({
+      ...withoutAmount,
+      merchantRespTid: '422550',
+      resultFingerPrint: sha512Base64(javaInput),
+    });
+
+    expect(shifted.amountProvided).toBe(false);
+    expect(validateCallbackFingerprint(secret, shifted)).toBe(false);
+  });
+});
+
+describe('verifiedCallbackPayload on a token payment response B', () => {
+  const unsigned = {
+    merchantRespPan: '************9999',
+    merchantRespAdditionalErrorMessage: 'forged note',
+    merchantRespErrorCode: 'E1',
+    merchantRespErrorDetail: 'forged detail',
+    merchantRespErrorDescription: 'forged description',
+  };
+
+  it('blanks the fields the Java formula does not sign', () => {
+    expect(verifiedCallbackPayload(secret, javaSigned(unsigned))).toMatchObject({
+      pan: '',
+      additionalErrorMessage: '',
+      errorCode: '',
+      errorDetail: '',
+      errorDescription: '',
+      merchantRef: ' REF1 ',
+    });
+  });
+
+  it('keeps the payload of a B the current formula signs', () => {
+    const signed = currentSigned(unsigned);
+
+    expect(verifiedCallbackPayload(secret, signed)).toBe(signed);
+  });
+
+  it('returns null for a B neither formula signs', () => {
+    expect(verifiedCallbackPayload('OTHER', javaSigned(unsigned))).toBeNull();
   });
 });

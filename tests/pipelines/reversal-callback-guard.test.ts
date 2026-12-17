@@ -10,6 +10,7 @@ import { sispCredentials } from '../../src/domain/value-objects/sisp-credentials
 
 vi.mock('../../src/infrastructure/fingerprints/callback-fingerprint', () => ({
   validateCallbackFingerprint: () => true,
+  verifiedCallbackPayload: (_token: string, payload: unknown) => payload,
 }));
 
 const credentials = new StaticCredentialsResolver(

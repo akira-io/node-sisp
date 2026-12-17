@@ -13,15 +13,40 @@ export function generateCallbackFingerprint(token: string, payload: CallbackPayl
 }
 
 export function validateCallbackFingerprint(token: string, payload: CallbackPayload): boolean {
-  const candidates = [() => generateCallbackFingerprint(token, payload)];
+  return verifiedCallbackPayload(token, payload) !== null;
+}
 
-  if (payload.messageType === MessageType.TokenPayment) {
-    candidates.push(() => sha512Base64(tokenPaymentFields(token, payload).join('')));
+export function verifiedCallbackPayload(
+  token: string,
+  payload: CallbackPayload,
+): CallbackPayload | null {
+  const current = matchesFingerprint(
+    () => generateCallbackFingerprint(token, payload),
+    payload.fingerprint,
+  );
+  const java =
+    payload.messageType === MessageType.TokenPayment &&
+    matchesFingerprint(
+      () => sha512Base64(tokenPaymentFields(token, payload).join('')),
+      payload.fingerprint,
+    );
+
+  if (current) {
+    return payload;
   }
 
-  const matches = candidates.map((candidate) => matchesFingerprint(candidate, payload.fingerprint));
+  return java && payload.amountProvided ? withoutFieldsJavaLeavesUnsigned(payload) : null;
+}
 
-  return matches.includes(true);
+function withoutFieldsJavaLeavesUnsigned(payload: CallbackPayload): CallbackPayload {
+  return Object.freeze({
+    ...payload,
+    pan: '',
+    additionalErrorMessage: '',
+    errorCode: '',
+    errorDetail: '',
+    errorDescription: '',
+  });
 }
 
 function matchesFingerprint(candidate: () => string, fingerprint: string): boolean {

@@ -25,10 +25,10 @@ export class StatefulCallbackVerifier implements CallbackVerifier<StoredCallback
     const outcome: StoredCallbackOutcome = {
       verified,
       status: verified
-        ? (context.settledStatus ?? mapTransactionStatus(payload.messageType))
+        ? (context.settledStatus ?? mapTransactionStatus(context.payload.messageType))
         : null,
       reason: context.replay ? CallbackRejectionReasons.Replayed : reason,
-      payload,
+      payload: context.payload,
       transaction: context.requireTransaction(),
       replay: context.replay,
     };

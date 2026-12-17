@@ -63,6 +63,24 @@ describe('settling a stored token payment', () => {
     });
   });
 
+  it('stores and emits no PAN that the Java formula of B left unsigned', async () => {
+    const id = await activeToken(sisp);
+    const completed = vi.fn();
+    sisp.on('payment:completed', completed);
+    const { transaction, paymentRequest } = await sisp.tokens.pay(tokenPayment(id));
+    const callback = javaSignedTokenPaymentCallback(paymentRequest);
+
+    await sisp.handlers.handleCallback({
+      ...callback,
+      body: { ...callback.body, merchantRespPan: '************4242' },
+    });
+    const attempts = await sisp.models.transactionAttempts.listByTransaction(transaction.id);
+
+    expect(completed).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(attempts)).not.toContain('4242');
+    expect(JSON.stringify(completed.mock.calls)).not.toContain('4242');
+  });
+
   it('refuses the next payment once the completed ones reach the number of payments', async () => {
     const id = await activeToken(sisp);
     await sisp.storage.tokens.update(id, { max_transactions: 1 });

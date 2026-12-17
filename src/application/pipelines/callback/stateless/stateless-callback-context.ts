@@ -10,7 +10,7 @@ export class StatelessCallbackContext {
   expected: ExpectedPayment | null = null;
 
   constructor(
-    readonly payload: CallbackPayload,
+    public payload: CallbackPayload,
     readonly provided: ExpectedPayment | null = null,
   ) {}
 

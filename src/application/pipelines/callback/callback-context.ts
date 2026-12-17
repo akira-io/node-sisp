@@ -18,7 +18,7 @@ export class CallbackContext {
 
   settledStatus: TransactionStatus | null = null;
 
-  constructor(readonly payload: CallbackPayload) {}
+  constructor(public payload: CallbackPayload) {}
 
   requireTransaction(): TransactionRecord {
     if (this.transaction === null) {
