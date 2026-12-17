@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GitRepository, isolatedEnvironment } from '../helpers/git-repository';
 
 const entryPoint = resolve(import.meta.dirname, '../../scripts/check-conventions.ts');
+const [nodeMajor = 0, nodeMinor = 0] = process.versions.node.split('.').map(Number);
+const supportsTypeStripping = nodeMajor > 22 || (nodeMajor === 22 && nodeMinor >= 6);
 
 let repository: GitRepository;
 
@@ -30,7 +32,7 @@ afterEach(() => {
   repository.remove();
 });
 
-describe('check-conventions', () => {
+describe.skipIf(!supportsTypeStripping)('check-conventions', () => {
   it('exits cleanly when the range follows the conventions', () => {
     const result = runCli({ CONVENTIONS_BASE: 'main', CONVENTIONS_HEAD: 'feature' });
 
