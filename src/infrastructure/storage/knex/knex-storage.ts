@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import type { SispDatabaseConfig, SispTables } from '../../../application/config';
-import type { SispStorage, SispStorageTx } from '../../../core/contracts/storage';
+import type { SispStorage, SispStorageTx, TokenCrypto } from '../../../core/contracts/storage';
+import { payloadTokenCrypto } from '../payload-token-crypto';
 import { runMigrations } from './auto-migrate';
 import { createKnexInstance } from './create-knex';
 import { PayloadCipher, type PayloadCipherKeys } from './encryption';
@@ -59,8 +60,8 @@ export class KnexStorage implements SispStorage {
     return new KnexStorage(db, database, tables, cipher);
   }
 
-  encryptionKeys(): PayloadCipherKeys {
-    return this.cipher.keys();
+  tokenCrypto(): TokenCrypto {
+    return payloadTokenCrypto(this.cipher);
   }
 
   async transaction<T>(work: (tx: SispStorageTx) => Promise<T>): Promise<T> {

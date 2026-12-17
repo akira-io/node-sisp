@@ -156,8 +156,15 @@ export interface PayloadCipherKeys {
   previous?: readonly string[];
 }
 
+export interface TokenCrypto {
+  hasCurrentKey(): boolean;
+  seal(token: string): string;
+  open(envelope: string): string;
+  lookupKeys(): readonly Buffer[];
+}
+
 export interface SispStorage extends SispStorageRepositories {
-  encryptionKeys(): PayloadCipherKeys;
+  tokenCrypto(): TokenCrypto;
   transaction<T>(work: (tx: SispStorageTx) => Promise<T>): Promise<T>;
   migrate?(): Promise<void>;
   destroy(): Promise<void>;

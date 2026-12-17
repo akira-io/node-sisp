@@ -103,9 +103,7 @@ describe('the issued token', () => {
     expect(JSON.stringify(rows)).not.toContain(ISSUED_TOKEN);
     expect(JSON.stringify(active)).not.toContain(ISSUED_TOKEN);
     expect(active?.token?.startsWith('sisp.v2:')).toBe(true);
-    expect(new TokenVault(sisp.storage.encryptionKeys()).open(active?.token ?? '')).toBe(
-      ISSUED_TOKEN,
-    );
+    expect(new TokenVault(sisp.storage.tokenCrypto()).open(active?.token ?? '')).toBe(ISSUED_TOKEN);
   });
 
   it('keeps the token callback out of the request metadata', async () => {

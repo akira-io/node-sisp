@@ -1,6 +1,7 @@
 import { DEFAULT_TABLES, type SispTables } from '../../../application/config';
-import type { SispStorage, SispStorageTx } from '../../../core/contracts/storage';
+import type { SispStorage, SispStorageTx, TokenCrypto } from '../../../core/contracts/storage';
 import { PayloadCipher, type PayloadCipherKeys } from '../knex/encryption';
+import { payloadTokenCrypto } from '../payload-token-crypto';
 import {
   DEFAULT_TRANSACTION_OPTIONS,
   type PrismaClientLike,
@@ -54,8 +55,8 @@ class PrismaStorage implements SispStorage {
     this.maintenance = makeMaintenanceRepository(prisma, tables, cipher, provider, txOptions);
   }
 
-  encryptionKeys(): PayloadCipherKeys {
-    return this.cipher.keys();
+  tokenCrypto(): TokenCrypto {
+    return payloadTokenCrypto(this.cipher);
   }
 
   async transaction<T>(work: (tx: SispStorageTx) => Promise<T>): Promise<T> {

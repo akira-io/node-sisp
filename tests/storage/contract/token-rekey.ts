@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { TokenVault } from '../../../src/application/tokens/token-vault';
 import { ENCRYPTED_COLUMNS } from '../../../src/core/contracts/maintenance';
+import { tokenVaultFor } from '../../helpers/token-vault';
 import { activated, CONTRACT_POS_ID, CONTRACT_TOKEN } from './token-fixtures';
 import { CONTRACT_APP_KEY, type GetContractSubject } from './types';
 
@@ -36,12 +36,12 @@ export function runTokenRekeyContract(getSubject: GetContractSubject): void {
       expect(result).toMatchObject({ processed: 1, rewritten: 1, unreadable: 0 });
 
       const after = await rotate.tokens.findById(token.id);
-      const vault = new TokenVault({ current: ROTATION_KEY, previous: [CONTRACT_APP_KEY] });
+      const vault = tokenVaultFor({ current: ROTATION_KEY, previous: [CONTRACT_APP_KEY] });
 
       expect(after?.token).toMatch(/^sisp\.v2:/);
       expect(after?.token).not.toBe(token.token);
       expect(after?.token_hash).toBe(token.token_hash);
-      expect(new TokenVault({ current: ROTATION_KEY }).open(after?.token as string)).toBe(
+      expect(tokenVaultFor({ current: ROTATION_KEY }).open(after?.token as string)).toBe(
         CONTRACT_TOKEN,
       );
       expect(

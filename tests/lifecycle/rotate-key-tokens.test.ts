@@ -5,8 +5,8 @@ import Database from 'better-sqlite3';
 import { afterAll, describe, expect, it } from 'vitest';
 import { DEFAULT_TABLES } from '../../src/application/config';
 import { createSisp } from '../../src/application/create-sisp';
-import { TokenVault } from '../../src/application/tokens/token-vault';
 import { TokenStatus } from '../../src/domain/enums/token-status';
+import { tokenVaultFor } from '../helpers/token-vault';
 
 const dir = mkdtempSync(join(tmpdir(), 'sisp-rotate-key-tokens-'));
 const TOKEN = '987654321';
@@ -40,7 +40,7 @@ describe('Sisp.rotateEncryptionKey over stored tokens', () => {
     let id = 0;
 
     try {
-      const sealed = new TokenVault({ current: 'old-key' }).seal(TOKEN);
+      const sealed = tokenVaultFor({ current: 'old-key' }).seal(TOKEN);
       const created = await before.storage.tokens.create({
         pos_id: '90051',
         owner_reference: 'customer-1',
@@ -66,7 +66,7 @@ describe('Sisp.rotateEncryptionKey over stored tokens', () => {
       expect(result.rewritten).toBe(1);
       expect(result.unreadableValues).toEqual([]);
 
-      const vault = new TokenVault({ current: 'new-key', previous: ['old-key'] });
+      const vault = tokenVaultFor({ current: 'new-key', previous: ['old-key'] });
       const found = await rotating.storage.tokens.findActiveByHash(
         '90051',
         vault.lookupHashes(TOKEN),
@@ -83,6 +83,6 @@ describe('Sisp.rotateEncryptionKey over stored tokens', () => {
     expect(rotated.token).not.toBe(original.token);
     expect(rotated.token).not.toContain(TOKEN);
     expect(rotated.token_hash).toBe(original.token_hash);
-    expect(new TokenVault({ current: 'new-key' }).open(rotated.token)).toBe(TOKEN);
+    expect(tokenVaultFor({ current: 'new-key' }).open(rotated.token)).toBe(TOKEN);
   });
 });

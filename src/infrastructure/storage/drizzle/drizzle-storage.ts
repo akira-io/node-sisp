@@ -1,6 +1,7 @@
 import { DEFAULT_TABLES, type SispTables } from '../../../application/config';
-import type { SispStorage, SispStorageTx } from '../../../core/contracts/storage';
+import type { SispStorage, SispStorageTx, TokenCrypto } from '../../../core/contracts/storage';
 import { PayloadCipher, type PayloadCipherKeys } from '../knex/encryption';
+import { payloadTokenCrypto } from '../payload-token-crypto';
 import type { DrizzleConnection, DrizzleDatabase } from './client';
 import { queryRunner, runInTransaction, runRaw, serialize } from './client';
 import type { DrizzleDialect } from './migrations';
@@ -77,8 +78,8 @@ class DrizzleStorage implements SispStorage {
     this.maintenance = built.maintenance;
   }
 
-  encryptionKeys(): PayloadCipherKeys {
-    return this.context.cipher.keys();
+  tokenCrypto(): TokenCrypto {
+    return payloadTokenCrypto(this.context.cipher);
   }
 
   async transaction<T>(work: (tx: SispStorageTx) => Promise<T>): Promise<T> {

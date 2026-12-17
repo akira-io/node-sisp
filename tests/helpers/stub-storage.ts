@@ -25,7 +25,12 @@ export function stubStorage(): SispStorage {
 
   return {
     ...repositories,
-    encryptionKeys: () => ({ current: null }),
+    tokenCrypto: () => ({
+      hasCurrentKey: () => false,
+      seal: unsupported,
+      open: unsupported,
+      lookupKeys: () => [],
+    }),
     transaction: <T>(work: (tx: SispStorageTx) => Promise<T>) => work(repositories),
     destroy: async () => {},
   };

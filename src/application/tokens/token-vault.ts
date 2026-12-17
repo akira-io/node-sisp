@@ -1,11 +1,6 @@
 import { createHmac } from 'node:crypto';
+import type { TokenCrypto } from '../../core/contracts/storage';
 import { TokenEncryptionKeyMissingError } from '../../domain/errors/exceptions';
-import {
-  looksLikeEnvelope,
-  PayloadCipher,
-  type PayloadCipherKeys,
-} from '../../infrastructure/storage/knex/encryption';
-import { deriveSispKey } from '../../support/key-derivation';
 
 export interface SealedToken {
   ciphertext: string;
@@ -13,26 +8,13 @@ export interface SealedToken {
 }
 
 export class TokenVault {
-  private readonly cipher: PayloadCipher;
-  private readonly lookupKeys: readonly Buffer[];
-  private readonly hasCurrentKey: boolean;
-
-  constructor(keys: PayloadCipherKeys) {
-    const current = keys.current === '' ? null : keys.current;
-    const previous = (keys.previous ?? []).filter((key) => key !== '');
-
-    this.hasCurrentKey = current !== null;
-    this.cipher = new PayloadCipher({ current, previous });
-    this.lookupKeys = (current === null ? previous : [current, ...previous]).map((key) =>
-      deriveSispKey(key, 'token-lookup'),
-    );
-  }
+  constructor(private readonly crypto: TokenCrypto) {}
 
   seal(token: string): SealedToken {
     const digits = this.normalize(token);
 
     return {
-      ciphertext: this.cipher.store(JSON.stringify(digits)) as string,
+      ciphertext: this.crypto.seal(digits),
       hash: lookupHash(this.currentLookupKey(), digits),
     };
   }
@@ -40,17 +22,7 @@ export class TokenVault {
   open(ciphertext: string): string {
     this.assertCurrentKey();
 
-    if (!looksLikeEnvelope(ciphertext)) {
-      throw new Error('The stored vinti4 token is not sealed.');
-    }
-
-    const token = this.cipher.read(ciphertext);
-
-    if (typeof token !== 'string') {
-      throw new Error('The sealed value does not hold a vinti4 token.');
-    }
-
-    return token;
+    return this.crypto.open(ciphertext);
   }
 
   hash(token: string): string {
@@ -60,11 +32,11 @@ export class TokenVault {
   lookupHashes(token: string): string[] {
     const digits = this.normalize(token);
 
-    return [...new Set(this.lookupKeys.map((key) => lookupHash(key, digits)))];
+    return [...new Set(this.crypto.lookupKeys().map((key) => lookupHash(key, digits)))];
   }
 
   assertCurrentKey(): void {
-    if (!this.hasCurrentKey) {
+    if (!this.crypto.hasCurrentKey()) {
       throw new TokenEncryptionKeyMissingError();
     }
   }
@@ -72,7 +44,7 @@ export class TokenVault {
   private currentLookupKey(): Buffer {
     this.assertCurrentKey();
 
-    const [key] = this.lookupKeys;
+    const [key] = this.crypto.lookupKeys();
 
     if (key === undefined) {
       throw new TokenEncryptionKeyMissingError();

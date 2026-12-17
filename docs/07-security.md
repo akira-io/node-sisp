@@ -72,7 +72,7 @@ A consumer reading the column directly with SQL, without going through `PayloadC
 
 ## Token storage and enrollment verification
 
-The token SISP issues is stored encrypted in `sisp_tokens.token`. Duplicate detection uses `sisp_tokens.token_hash`, an HMAC of the token. Both come from the keys of the storage (`SispStorage.encryptionKeys()`), not from `config.appKey` directly: with a caller-provided storage the adapter decides which keys apply. Without a current key `sisp.tokens.enroll` throws `TokenEncryptionKeyMissingError`.
+The token SISP issues is stored encrypted in `sisp_tokens.token`. Duplicate detection uses `sisp_tokens.token_hash`, an HMAC of the token. Both go through the token port of the storage (`SispStorage.tokenCrypto()`), not through `config.appKey` directly: with a caller-provided storage the adapter decides which keys apply. The port seals and opens with the adapter's cipher and hands out only HMAC keys already derived for the lookup; the master `appKey` and `previousAppKeys` never leave the adapter, and the cipher keeps only derived keys after construction. Without a current key `sisp.tokens.enroll` throws `TokenEncryptionKeyMissingError`.
 
 Rotation re-encrypts `token` under the current key but does not recompute `token_hash`. After a key is removed from `previousAppKeys`, a token whose hash was computed with that key is no longer found by the duplicate check, so the same card can be enrolled again. Keep an old key until the affected tokens are cancelled, or accept that exposure.
 

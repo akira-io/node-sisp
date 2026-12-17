@@ -1,8 +1,8 @@
-import { TokenVault } from '../../../src/application/tokens/token-vault';
 import type { SispStorage } from '../../../src/core/contracts/storage';
 import { TokenStatus } from '../../../src/domain/enums/token-status';
 import type { NewTokenRecord, TokenChanges } from '../../../src/domain/storage-types';
 import { toCents } from '../../../src/support/sisp-amount';
+import { tokenVaultFor } from '../../helpers/token-vault';
 import { CONTRACT_APP_KEY } from './types';
 
 export const CONTRACT_TOKEN = '123456789';
@@ -21,7 +21,7 @@ export function newToken(tag: string, overrides: Partial<NewTokenRecord> = {}): 
 }
 
 export function activation(token: string, overrides: TokenChanges = {}): TokenChanges {
-  const sealed = new TokenVault({ current: CONTRACT_APP_KEY }).seal(token);
+  const sealed = tokenVaultFor({ current: CONTRACT_APP_KEY }).seal(token);
 
   return {
     status: TokenStatus.Active,

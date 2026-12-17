@@ -233,7 +233,7 @@ MySQL runs targeted suites against a real `mysql:8` service rather than the whol
 
 ## Token storage
 
-Vinti4 tokens live in `sisp_tokens`. The knex migration is `0011_create_tokens_table`, and the Prisma schema carries the `SispToken` model; run the migration or regenerate the schema before enrolling. A custom adapter implements the `tokens` repository and `encryptionKeys()`. When `encryptionKeys()` returns no current key, `sisp.tokens.enroll` fails with `TokenEncryptionKeyMissingError`.
+Vinti4 tokens live in `sisp_tokens`. The knex migration is `0011_create_tokens_table`, and the Prisma schema carries the `SispToken` model; run the migration or regenerate the schema before enrolling. A custom adapter implements the `tokens` repository and `tokenCrypto()`. When `tokenCrypto().hasCurrentKey()` is `false`, `sisp.tokens.enroll` fails with `TokenEncryptionKeyMissingError`.
 
 ## Upgrading the schema
 
@@ -293,11 +293,11 @@ The rekey pass takes a real row lock only on a server that has one. `tests/stora
 
 ## Custom adapters
 
-Any ORM or persistence library can satisfy the `SispStorage` port. Implement the repository interfaces, including `tokens`, and the `encryptionKeys()`, `transaction()`, `destroy()`, and optional `migrate?()` methods, then inject the result.
+Any ORM or persistence library can satisfy the `SispStorage` port. Implement the repository interfaces, including `tokens`, and the `tokenCrypto()`, `transaction()`, `destroy()`, and optional `migrate?()` methods, then inject the result.
 
-`encryptionKeys()` returns the `PayloadCipherKeys` (`{ current, previous }`) the adapter encrypts with. The vinti4 token vault takes its keys from there and nowhere else. An adapter that encrypts nothing returns `{ current: null }`, and token enrollment then refuses to start.
+`tokenCrypto()` returns the `TokenCrypto` port the vinti4 token vault works through: `hasCurrentKey()`, `seal(token)` (an envelope written with the adapter's cipher), `open(envelope)` and `lookupKeys()` (HMAC keys already derived for the token lookup, the current one first). It never returns a master key. An adapter that encrypts nothing answers `hasCurrentKey()` with `false` and `lookupKeys()` with an empty list, and token enrollment then refuses to start.
 
-Every interface a custom adapter has to satisfy is exported from the package entry, along with the argument and return types its methods take: `PayloadCipherKeys`, `MaintenanceRepository` with `ReencryptSpec`, `ReencryptResult` and `EncryptedColumn`, and `NewTransaction`, `TransactionChanges`, `TransactionAttemptChanges`, `NewRequestMetadata`, `RateLimitHit`, `BlacklistEntry`, `TransactionItemData`, `ListTransactionsOptions` and `ListByTransactionOptions`. `tests/storage/custom-adapter.test-d.ts` implements the whole port from those exports alone, so the claim is checked rather than asserted:
+Every interface a custom adapter has to satisfy is exported from the package entry, along with the argument and return types its methods take: `TokenCrypto`, `MaintenanceRepository` with `ReencryptSpec`, `ReencryptResult` and `EncryptedColumn`, and `NewTransaction`, `TransactionChanges`, `TransactionAttemptChanges`, `NewRequestMetadata`, `RateLimitHit`, `BlacklistEntry`, `TransactionItemData`, `ListTransactionsOptions` and `ListByTransactionOptions`. `tests/storage/custom-adapter.test-d.ts` implements the whole port from those exports alone, so the claim is checked rather than asserted:
 
 ```ts
 import type { MaintenanceRepository, SispStorage } from '@akira-io/sisp';

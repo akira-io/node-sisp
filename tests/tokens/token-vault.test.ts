@@ -1,10 +1,10 @@
 import { createHmac } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { TokenEncryptionKeyMissingError } from '../../src';
-import { TokenVault } from '../../src/application/tokens/token-vault';
 import { SispError } from '../../src/domain/errors/exceptions';
 import { PayloadCipher } from '../../src/infrastructure/storage/knex/encryption';
 import { deriveSispKey } from '../../src/support/key-derivation';
+import { tokenVaultFor } from '../helpers/token-vault';
 
 const APP_KEY = 'token-vault-app-key';
 const OLD_KEY = 'token-vault-old-key';
@@ -16,7 +16,7 @@ function expectedHash(appKey: string, token: string): string {
 
 describe('TokenVault', () => {
   it('seals the token in a v2 envelope that opens back to the same digits', () => {
-    const vault = new TokenVault({ current: APP_KEY });
+    const vault = tokenVaultFor({ current: APP_KEY });
 
     const sealed = vault.seal(TOKEN);
 
@@ -26,13 +26,13 @@ describe('TokenVault', () => {
   });
 
   it('never produces the same ciphertext twice for one token', () => {
-    const vault = new TokenVault({ current: APP_KEY });
+    const vault = tokenVaultFor({ current: APP_KEY });
 
     expect(vault.seal(TOKEN).ciphertext).not.toBe(vault.seal(TOKEN).ciphertext);
   });
 
   it('hashes the trimmed token with a key derived for lookups', () => {
-    const vault = new TokenVault({ current: APP_KEY });
+    const vault = tokenVaultFor({ current: APP_KEY });
 
     expect(vault.hash(` ${TOKEN} `)).toBe(expectedHash(APP_KEY, TOKEN));
     expect(vault.hash(TOKEN)).toMatch(/^[0-9a-f]{64}$/);
@@ -43,13 +43,13 @@ describe('TokenVault', () => {
   it('does not reuse the payload encryption key for the lookup hash', () => {
     const payloadKey = deriveSispKey(APP_KEY, 'payload-encryption');
 
-    expect(new TokenVault({ current: APP_KEY }).hash(TOKEN)).not.toBe(
+    expect(tokenVaultFor({ current: APP_KEY }).hash(TOKEN)).not.toBe(
       createHmac('sha256', payloadKey).update(TOKEN).digest('hex'),
     );
   });
 
   it('offers the hash under the current key first, then under every previous key', () => {
-    const vault = new TokenVault({ current: APP_KEY, previous: [OLD_KEY] });
+    const vault = tokenVaultFor({ current: APP_KEY, previous: [OLD_KEY] });
 
     expect(vault.lookupHashes(TOKEN)).toEqual([
       expectedHash(APP_KEY, TOKEN),
@@ -59,22 +59,22 @@ describe('TokenVault', () => {
   });
 
   it('opens a token sealed under a previous key', () => {
-    const sealed = new TokenVault({ current: OLD_KEY }).seal(TOKEN);
+    const sealed = tokenVaultFor({ current: OLD_KEY }).seal(TOKEN);
 
-    expect(new TokenVault({ current: APP_KEY, previous: [OLD_KEY] }).open(sealed.ciphertext)).toBe(
+    expect(tokenVaultFor({ current: APP_KEY, previous: [OLD_KEY] }).open(sealed.ciphertext)).toBe(
       TOKEN,
     );
   });
 
   it('refuses to open a value that is not an envelope', () => {
-    const vault = new TokenVault({ current: APP_KEY });
+    const vault = tokenVaultFor({ current: APP_KEY });
 
     expect(() => vault.open(TOKEN)).toThrow(/sealed/);
     expect(() => vault.open(JSON.stringify(TOKEN))).toThrow(/sealed/);
   });
 
   it('refuses to open an envelope whose body was tampered with', () => {
-    const vault = new TokenVault({ current: APP_KEY });
+    const vault = tokenVaultFor({ current: APP_KEY });
     const parts = vault.seal(TOKEN).ciphertext.split(':');
     const body = Buffer.from(parts[4] as string, 'base64');
 
@@ -85,22 +85,22 @@ describe('TokenVault', () => {
   });
 
   it('refuses to open an envelope sealed under a key it does not know', () => {
-    const sealed = new TokenVault({ current: OLD_KEY }).seal(TOKEN).ciphertext;
+    const sealed = tokenVaultFor({ current: OLD_KEY }).seal(TOKEN).ciphertext;
 
-    expect(() => new TokenVault({ current: APP_KEY }).open(sealed)).toThrow(
+    expect(() => tokenVaultFor({ current: APP_KEY }).open(sealed)).toThrow(
       /no configured key matches the key id/,
     );
   });
 
   it('refuses to open an envelope that does not carry a token', () => {
-    const vault = new TokenVault({ current: APP_KEY });
+    const vault = tokenVaultFor({ current: APP_KEY });
     const sealedObject = new PayloadCipher(APP_KEY).store({ token: TOKEN }) as string;
 
     expect(() => vault.open(sealedObject)).toThrow(/token/);
   });
 
   it('refuses a blank token', () => {
-    const vault = new TokenVault({ current: APP_KEY });
+    const vault = tokenVaultFor({ current: APP_KEY });
 
     expect(() => vault.seal('   ')).toThrow(/blank/);
     expect(() => vault.hash('')).toThrow(/blank/);
@@ -111,8 +111,8 @@ describe('TokenVault', () => {
     { current: '' },
     { current: null, previous: [OLD_KEY] },
   ])('refuses every operation without a current appKey (%o)', (keys) => {
-    const vault = new TokenVault(keys);
-    const sealed = new TokenVault({ current: OLD_KEY }).seal(TOKEN).ciphertext;
+    const vault = tokenVaultFor(keys);
+    const sealed = tokenVaultFor({ current: OLD_KEY }).seal(TOKEN).ciphertext;
 
     expect(() => vault.seal(TOKEN)).toThrow(TokenEncryptionKeyMissingError);
     expect(() => vault.open(sealed)).toThrow(TokenEncryptionKeyMissingError);
@@ -122,14 +122,14 @@ describe('TokenVault', () => {
   });
 
   it('names the storage encryption key in the missing key error', () => {
-    const failure = () => new TokenVault({ current: null }).assertCurrentKey();
+    const failure = () => tokenVaultFor({ current: null }).assertCurrentKey();
 
     expect(failure).toThrow(/storage/);
     expect(failure).not.toThrow(/appKey/);
   });
 
   it('accepts a vault that holds a current appKey', () => {
-    expect(() => new TokenVault({ current: APP_KEY }).assertCurrentKey()).not.toThrow();
+    expect(() => tokenVaultFor({ current: APP_KEY }).assertCurrentKey()).not.toThrow();
   });
 
   it('reports the missing key as a SISP error', () => {

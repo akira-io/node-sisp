@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { TokenVault } from '../../../src/application/tokens/token-vault';
 import { TokenStatus } from '../../../src/domain/enums/token-status';
+import { tokenVaultFor } from '../../helpers/token-vault';
 import { activated, activation, CONTRACT_POS_ID, CONTRACT_TOKEN, newToken } from './token-fixtures';
 import { runTokenKeysContract } from './token-keys';
 import { runTokenLocksContract } from './token-locks';
@@ -147,7 +147,7 @@ export function runTokensContract(getSubject: GetContractSubject): void {
 
       expect(token.token).toMatch(/^sisp\.v2:/);
       expect(JSON.stringify(token)).not.toContain(CONTRACT_TOKEN);
-      expect(new TokenVault({ current: CONTRACT_APP_KEY }).open(token.token as string)).toBe(
+      expect(tokenVaultFor({ current: CONTRACT_APP_KEY }).open(token.token as string)).toBe(
         CONTRACT_TOKEN,
       );
     });

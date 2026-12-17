@@ -36,14 +36,16 @@ export class PayloadCipher {
   private readonly current: DerivedKey | null;
   private readonly byId: Map<string, Buffer>;
   private readonly all: readonly DerivedKey[];
-  private readonly configuredKeys: PayloadCipherKeys;
+  private readonly tokenLookups: readonly Buffer[];
 
   constructor(keys: string | null | PayloadCipherKeys) {
     const { current, previous = [] } = normalizeKeys(keys);
-
-    this.configuredKeys = Object.freeze({ current, previous: Object.freeze([...previous]) });
+    const masters = [current, ...previous].filter(
+      (key): key is string => key !== null && key !== '',
+    );
 
     this.current = current === null || current === '' ? null : derive(current);
+    this.tokenLookups = Object.freeze(masters.map((key) => deriveSispKey(key, 'token-lookup')));
 
     const others = previous.filter((key) => key !== '').map(derive);
 
@@ -64,8 +66,12 @@ export class PayloadCipher {
     this.byId = new Map(this.all.map(({ id, key }) => [id, key]));
   }
 
-  keys(): PayloadCipherKeys {
-    return this.configuredKeys;
+  hasCurrentKey(): boolean {
+    return this.current !== null;
+  }
+
+  tokenLookupKeys(): readonly Buffer[] {
+    return this.tokenLookups;
   }
 
   store(value: unknown): string | null {

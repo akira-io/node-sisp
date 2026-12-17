@@ -101,6 +101,7 @@ export type {
   RequestMetadataRepository,
   SispStorage,
   SispStorageTx,
+  TokenCrypto,
   TokenRepository,
   TransactionAttemptRepository,
   TransactionItemRepository,
