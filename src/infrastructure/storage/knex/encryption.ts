@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
+import type { PayloadCipherKeys } from '../../../core/contracts/storage';
 import { deriveSispKey } from '../../../support/key-derivation';
 
 const V1_PREFIX = 'sisp.v1';
@@ -12,10 +13,7 @@ const UNREADABLE_MESSAGE = 'Unable to decrypt SISP payload.';
 const KEY_ID_MAX_LENGTH = 32;
 const KEY_ID_PATTERN = new RegExp(`^[A-Za-z0-9_-]{1,${KEY_ID_MAX_LENGTH}}$`);
 
-export interface PayloadCipherKeys {
-  current: string | null;
-  previous?: readonly string[];
-}
+export type { PayloadCipherKeys };
 
 interface DerivedKey {
   id: string;
@@ -38,9 +36,12 @@ export class PayloadCipher {
   private readonly current: DerivedKey | null;
   private readonly byId: Map<string, Buffer>;
   private readonly all: readonly DerivedKey[];
+  private readonly configuredKeys: PayloadCipherKeys;
 
   constructor(keys: string | null | PayloadCipherKeys) {
     const { current, previous = [] } = normalizeKeys(keys);
+
+    this.configuredKeys = Object.freeze({ current, previous: Object.freeze([...previous]) });
 
     this.current = current === null || current === '' ? null : derive(current);
 
@@ -61,6 +62,10 @@ export class PayloadCipher {
     }
 
     this.byId = new Map(this.all.map(({ id, key }) => [id, key]));
+  }
+
+  keys(): PayloadCipherKeys {
+    return this.configuredKeys;
   }
 
   store(value: unknown): string | null {

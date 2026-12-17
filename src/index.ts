@@ -93,6 +93,7 @@ export type { SispDriver } from './core/contracts/sisp-driver';
 export type {
   BlacklistRepository,
   InvoiceRepository,
+  PayloadCipherKeys,
   PaymentIntentRepository,
   RateLimitRepository,
   RequestMetadataRepository,

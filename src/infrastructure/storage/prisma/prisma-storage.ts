@@ -54,6 +54,10 @@ class PrismaStorage implements SispStorage {
     this.maintenance = makeMaintenanceRepository(prisma, tables, cipher, provider, txOptions);
   }
 
+  encryptionKeys(): PayloadCipherKeys {
+    return this.cipher.keys();
+  }
+
   async transaction<T>(work: (tx: SispStorageTx) => Promise<T>): Promise<T> {
     return runInTransaction(this.prisma, (txc) => work(this.scoped(txc)), this.txOptions);
   }

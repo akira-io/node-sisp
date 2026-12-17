@@ -151,7 +151,13 @@ export interface SispStorageRepositories {
 
 export interface SispStorageTx extends SispStorageRepositories {}
 
+export interface PayloadCipherKeys {
+  current: string | null;
+  previous?: readonly string[];
+}
+
 export interface SispStorage extends SispStorageRepositories {
+  encryptionKeys(): PayloadCipherKeys;
   transaction<T>(work: (tx: SispStorageTx) => Promise<T>): Promise<T>;
   migrate?(): Promise<void>;
   destroy(): Promise<void>;

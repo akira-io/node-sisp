@@ -33,7 +33,7 @@ export class KnexStorage implements SispStorage {
     private readonly db: Knex,
     private readonly database: Required<SispDatabaseConfig>,
     private readonly tables: SispTables,
-    cipher: PayloadCipher,
+    private readonly cipher: PayloadCipher,
   ) {
     this.transactions = new Transaction(db, tables, cipher);
     this.transactionItems = new TransactionItem(db, tables);
@@ -57,6 +57,10 @@ export class KnexStorage implements SispStorage {
     const cipher = new PayloadCipher(appKey);
 
     return new KnexStorage(db, database, tables, cipher);
+  }
+
+  encryptionKeys(): PayloadCipherKeys {
+    return this.cipher.keys();
   }
 
   async transaction<T>(work: (tx: SispStorageTx) => Promise<T>): Promise<T> {

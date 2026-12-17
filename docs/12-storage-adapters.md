@@ -289,9 +289,11 @@ The rekey pass takes a real row lock only on a server that has one. `tests/stora
 
 ## Custom adapters
 
-Any ORM or persistence library can satisfy the `SispStorage` port. Implement the ten repository interfaces and the `transaction()`, `destroy()`, and optional `migrate?()` methods, then inject the result.
+Any ORM or persistence library can satisfy the `SispStorage` port. Implement the repository interfaces and the `encryptionKeys()`, `transaction()`, `destroy()`, and optional `migrate?()` methods, then inject the result.
 
-Every interface a custom adapter has to satisfy is exported from the package entry, along with the argument and return types its methods take: `MaintenanceRepository` with `ReencryptSpec`, `ReencryptResult` and `EncryptedColumn`, and `NewTransaction`, `TransactionChanges`, `TransactionAttemptChanges`, `NewRequestMetadata`, `RateLimitHit`, `BlacklistEntry`, `TransactionItemData`, `ListTransactionsOptions` and `ListByTransactionOptions`. `tests/storage/custom-adapter.test-d.ts` implements the whole port from those exports alone, so the claim is checked rather than asserted:
+`encryptionKeys()` returns the `PayloadCipherKeys` (`{ current, previous }`) the adapter encrypts with. The vinti4 token vault takes its keys from there and nowhere else. An adapter that encrypts nothing returns `{ current: null }`, and token enrollment then refuses to start.
+
+Every interface a custom adapter has to satisfy is exported from the package entry, along with the argument and return types its methods take: `PayloadCipherKeys`, `MaintenanceRepository` with `ReencryptSpec`, `ReencryptResult` and `EncryptedColumn`, and `NewTransaction`, `TransactionChanges`, `TransactionAttemptChanges`, `NewRequestMetadata`, `RateLimitHit`, `BlacklistEntry`, `TransactionItemData`, `ListTransactionsOptions` and `ListByTransactionOptions`. `tests/storage/custom-adapter.test-d.ts` implements the whole port from those exports alone, so the claim is checked rather than asserted:
 
 ```ts
 import type { MaintenanceRepository, SispStorage } from '@akira-io/sisp';

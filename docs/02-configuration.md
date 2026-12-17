@@ -65,6 +65,8 @@ const storage = createPrismaStorage(
 );
 ```
 
+Vinti4 tokens are sealed and looked up with the keys the adapter reports through `storage.encryptionKeys()`, never with `appKey` from the `createSisp` config, so a token sealed under the previous key stays readable for as long as the adapter carries that key.
+
 The rotation procedure in [Security](07-security.md#rotating-appkey) is otherwise the same.
 
 ## Guards

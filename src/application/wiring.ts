@@ -56,9 +56,13 @@ export function wireCredentialScopedServices(
   );
 
   const reconcileTransaction = new ReconcileTransactionStatusAction(manager, storage, events);
-  const tokenVault = new TokenVault({ current: config.appKey, previous: config.previousAppKeys });
   const tokens = new SispTokens(
-    new RequestTokenEnrollmentAction(config, credentialsResolver, storage.tokens, tokenVault),
+    new RequestTokenEnrollmentAction(
+      config,
+      credentialsResolver,
+      storage.tokens,
+      () => new TokenVault(storage.encryptionKeys()),
+    ),
     storage.tokens,
     credentialsResolver,
   );

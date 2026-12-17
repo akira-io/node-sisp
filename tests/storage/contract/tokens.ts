@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { TokenVault } from '../../../src/application/tokens/token-vault';
 import { TokenStatus } from '../../../src/domain/enums/token-status';
 import { activated, activation, CONTRACT_POS_ID, CONTRACT_TOKEN, newToken } from './token-fixtures';
+import { runTokenKeysContract } from './token-keys';
 import { runTokenLocksContract } from './token-locks';
 import { runTokenRekeyContract } from './token-rekey';
 import { CONTRACT_APP_KEY, type GetContractSubject } from './types';
@@ -200,4 +201,5 @@ export function runTokensContract(getSubject: GetContractSubject): void {
 
   runTokenLocksContract(getSubject);
   runTokenRekeyContract(getSubject);
+  runTokenKeysContract(getSubject);
 }

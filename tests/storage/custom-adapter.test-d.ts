@@ -12,6 +12,7 @@ import type {
   NewRequestMetadata,
   NewTokenRecord,
   NewTransaction,
+  PayloadCipherKeys,
   PaymentIntentRecord,
   PaymentIntentRepository,
   PaymentRequest,
@@ -239,6 +240,10 @@ class CustomStorage implements SispStorage {
   readonly requestMetadata = requestMetadata;
   readonly tokens = tokens;
   readonly maintenance = maintenance;
+
+  encryptionKeys(): PayloadCipherKeys {
+    return { current: null };
+  }
 
   async transaction<T>(_work: (tx: SispStorageTx) => Promise<T>): Promise<T> {
     return pending();

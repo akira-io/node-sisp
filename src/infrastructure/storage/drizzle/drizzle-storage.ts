@@ -77,6 +77,10 @@ class DrizzleStorage implements SispStorage {
     this.maintenance = built.maintenance;
   }
 
+  encryptionKeys(): PayloadCipherKeys {
+    return this.context.cipher.keys();
+  }
+
   async transaction<T>(work: (tx: SispStorageTx) => Promise<T>): Promise<T> {
     return runInTransaction(this.context.connection, (connection) =>
       work(repositories({ ...this.context, connection })),

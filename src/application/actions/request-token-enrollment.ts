@@ -26,11 +26,11 @@ export class RequestTokenEnrollmentAction {
     private readonly config: ResolvedSispConfig,
     private readonly credentialsResolver: CredentialsResolver,
     private readonly tokens: TokenRepository,
-    private readonly vault: TokenVault,
+    private readonly tokenVault: () => TokenVault,
   ) {}
 
   async handle(input: TokenEnrollmentInput): Promise<PaymentRequest> {
-    this.vault.assertCurrentKey();
+    this.tokenVault().assertCurrentKey();
 
     const enrollment = validatedEnrollment(input, this.config.paymentValidation.maxAmount);
     const credentials = this.credentialsResolver.resolve();
