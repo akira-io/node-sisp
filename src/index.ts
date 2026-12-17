@@ -111,6 +111,7 @@ export { MerchantResponse } from './domain/enums/merchant-response';
 export {
   isErrorMessageType,
   isSuccessMessageType,
+  isTokenLifecycleMessageType,
   MessageType,
   SUCCESS_MESSAGE_TYPES,
   TOKEN_LIFECYCLE_MESSAGE_TYPES,

@@ -84,6 +84,7 @@ const PACKAGE_ROOT_EXPORTS = [
   'isCallbackRejectionReason',
   'isErrorMessageType',
   'isSuccessMessageType',
+  'isTokenLifecycleMessageType',
   'mapTransactionStatus',
   'paymentAttemptOperation',
   'paymentRequestDataFrom',

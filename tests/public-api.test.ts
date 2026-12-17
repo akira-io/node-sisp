@@ -28,6 +28,11 @@ describe('public API', () => {
     }
   });
 
+  it('exports isTokenLifecycleMessageType next to the other message type predicates', () => {
+    expect(api.isTokenLifecycleMessageType('A')).toBe(true);
+    expect(api.isTokenLifecycleMessageType('8')).toBe(false);
+  });
+
   it('keeps PayloadCipher out of the package root API', () => {
     expect('PayloadCipher' in api).toBe(false);
   });
