@@ -152,7 +152,10 @@ function isReplayCallback(
     return false;
   }
 
-  if (attempt.status === TransactionStatus.Completed) {
+  if (
+    attempt.status === TransactionStatus.Completed ||
+    attempt.status === TransactionStatus.Refunded
+  ) {
     return true;
   }
 

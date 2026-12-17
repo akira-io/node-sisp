@@ -3,14 +3,18 @@ import { createSisp } from '../../src/application/create-sisp';
 import { SettleTotalReversal } from '../../src/application/pipelines/callback/pipes/settle-total-reversal';
 import type { Sisp } from '../../src/application/sisp';
 import { CallbackRejectionReasons } from '../../src/domain/enums/callback-rejection-reason';
+import { callbackPayloadToFormFields } from '../../src/domain/value-objects/callback-payload';
 import { requireKnex } from '../helpers/knex';
 import {
   listenToSettlement,
   preparedTotalRefund,
   refundEntriesOf,
+  reversalRef,
+  reversalSession,
   totalReversal,
 } from '../helpers/reversal';
-import { sideEffectConfig } from '../helpers/side-effect-sisp';
+import { callbackRequest, sideEffectConfig } from '../helpers/side-effect-sisp';
+import { signedCallback } from './callback-pipeline-harness';
 
 let sisp: Sisp;
 
@@ -97,5 +101,32 @@ describe('total reversal guards', () => {
     expect((await sisp.models.transactions.findById(prepared.id))?.status).toBe('completed');
     expect(events.failed).not.toHaveBeenCalled();
     expect(events.refunded).not.toHaveBeenCalled();
+  });
+
+  it('keeps a refunded legacy row refunded against a re-cut payment callback', async () => {
+    sisp = await createSisp(sideEffectConfig(vi.fn()));
+    const legacy = await sisp.models.transactions.create({
+      merchantRef: reversalRef,
+      merchantSession: reversalSession,
+      amount: 1500,
+      currency: '132',
+      transactionCode: '1',
+    });
+    const completed = await sisp.models.transactions.update(legacy.id, {
+      status: 'completed',
+      transaction_id: 'TID-12345',
+      response_code: '01',
+      message_type: '8',
+    });
+    await sisp.refund(completed).full().process();
+    await sisp.handleCallback(totalReversal());
+    const events = listenToSettlement(sisp);
+    const recut = signedCallback({ merchantRespCP: '0', merchantRespTid: '1TID-12345' });
+
+    await sisp.handlers.handleCallback(callbackRequest(callbackPayloadToFormFields(recut)));
+    await sisp.handleCallback(recut);
+
+    expect((await sisp.models.transactions.findById(legacy.id))?.status).toBe('refunded');
+    expect(events.completed).not.toHaveBeenCalled();
   });
 });
