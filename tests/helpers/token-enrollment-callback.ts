@@ -11,7 +11,7 @@ import { toThousandths } from '../../src/support/sisp-amount';
 
 export const TOKEN_POS_ID = '90051';
 export const TOKEN_POS_AUT_CODE = 'TEST_POS_AUT_CODE';
-export const ISSUED_TOKEN = '987650001234';
+export const ISSUED_TOKEN = '987650001';
 
 export const EVENT_NAMES: readonly SispEventName[] = [
   'payment:completed',

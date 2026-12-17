@@ -21,7 +21,7 @@ const basePost: Record<string, unknown> = {
   merchantResp: '00',
   merchantRespCP: '0000100',
   merchantRespTid: '0000042',
-  merchantRespTimeStamp: ' 2026-12-17 10:00:05 ',
+  merchantRespTimeStamp: '2026-12-17 10:00:05',
   merchantRespPan: '************3335',
   token: ' 123456789 ',
   tokenDescription: ' My card ',
@@ -34,7 +34,7 @@ const basePost: Record<string, unknown> = {
 const expectedInput =
   'SECRETAREF1SESS1MSG9' +
   '0010042' +
-  ' 2026-12-17 10:00:05 ' +
+  '2026-12-17 10:00:05' +
   '123456789My card' +
   '15005001220270331' +
   '3335';
@@ -123,6 +123,14 @@ describe('tokenEnrollmentResponseFrom', () => {
     ['an empty token', { token: '' }],
     ['a blank token', { token: '   ' }],
     ['an amount with more than three decimals', { maxAmountAllowed: '1500.0005' }],
+    ['a token of eight digits', { token: '12345678' }],
+    ['a token of ten digits', { token: '1234567890' }],
+    ['a token with a letter', { token: '12345678A' }],
+    ['a timestamp with surrounding blanks', { merchantRespTimeStamp: ' 2026-12-17 10:00:05 ' }],
+    ['a timestamp in ISO form', { merchantRespTimeStamp: '2026-12-17T10:00:05' }],
+    ['a timestamp without seconds', { merchantRespTimeStamp: '2026-12-17 10:00' }],
+    ['a timestamp with an extra digit', { merchantRespTimeStamp: '2026-12-17 10:00:051' }],
+    ['an empty timestamp', { merchantRespTimeStamp: '' }],
   ])('returns null for %s', (_name, overrides) => {
     expect(tokenEnrollmentResponseFrom({ ...basePost, ...overrides })).toBeNull();
   });

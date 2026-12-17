@@ -78,6 +78,8 @@ Rotation re-encrypts `token` under the current key but does not recompute `token
 
 The enrollment response (`messageType` `A`) is verified with its own fingerprint over the issued token and its limits, taken from the code example of the development package, section 4.7. The check runs before any database access: a response whose fields fall outside the protocol is rejected as `malformed_token_callback`, and one with an invalid fingerprint as `invalid_callback_fingerprint`, both without reading or writing `sisp_tokens`. The token never appears in events, HTTP responses or logs; in the sandbox it only travels in the auto-submitting form that stands in for the SISP post.
 
+That fingerprint concatenates its fields without separators. The package requires the token to be exactly nine digits and `merchantRespTimeStamp` to be `yyyy-MM-dd HH:mm:ss`, so no digit can be moved between the token, the timestamp and their neighbours while the signature still verifies. The boundaries between the description and `maxAmountAllowed`, and between `maxAmountAllowed` and `maxNumberOfTransactions`, come from the SISP formula and cannot be closed on this side. `maxAmount` and `maxTransactions` in a `TokenSummary` are therefore indicative: SISP holds the real limits and enforces them when a token payment is attempted.
+
 ## Signed URLs
 
 The stateful result URL (`GET /callback?transaction=`) expires 30 minutes after the callback issues it and no longer includes `merchant_session` in its JSON. Retry and cancel routes only respond to URLs signed with HMAC-SHA256 derived from `appKey`. Retry and cancel URLs expire after 30 minutes and are single-use. Tampering with any parameter, the path, or the expiry invalidates the signature.
