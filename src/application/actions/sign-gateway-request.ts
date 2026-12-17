@@ -31,7 +31,7 @@ export function signGatewayRequest(
     fields.transactionCode === TransactionCode.TokenCancel &&
     parseDecimalAmount(fields.amount) !== 0
   ) {
-    throw new InvalidTokenCancellationError();
+    throw new InvalidTokenCancellationError(['amount']);
   }
 
   const request: Omit<PaymentRequest, 'fingerprint'> = {

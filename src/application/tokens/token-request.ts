@@ -2,13 +2,45 @@ import { UnableToGenerateUniquePaymentIdentifiersError } from '../../domain/erro
 import type { PaymentRequest } from '../../domain/value-objects/payment-request';
 import type { SispCredentials } from '../../domain/value-objects/sisp-credentials';
 import { isUniqueConstraintError, sleep } from '../../support/database-errors';
+import { MERCHANT_IDENTIFIER_MAX_LENGTH } from '../../support/generators';
 import { type GatewayRequestFields, signGatewayRequest } from '../actions/sign-gateway-request';
-import { type IdentifierGenerationConfig, type ResolvedSispConfig, routeUrl } from '../config';
+import {
+  type IdentifierGenerationConfig,
+  type ResolvedSispConfig,
+  routeUrl,
+  type SispGenerators,
+} from '../config';
 
 export class TokenRequestIdentifiersTakenError extends Error {
   constructor() {
     super('The generated token request identifiers already belong to another token request.');
   }
+}
+
+export function fixedWidthIdentifiers(
+  generators: SispGenerators,
+  refuse: (invalidFields: string[]) => Error,
+): { merchantRef: string; merchantSession: string } {
+  const merchantRef = generators.merchantReference();
+  const merchantSession = generators.merchantSession();
+  const invalidFields = [
+    ...(isFixedWidth(merchantRef) ? [] : ['merchantRef']),
+    ...(isFixedWidth(merchantSession) ? [] : ['merchantSession']),
+  ];
+
+  if (invalidFields.length > 0) {
+    throw refuse(invalidFields);
+  }
+
+  return { merchantRef, merchantSession };
+}
+
+function isFixedWidth(identifier: unknown): boolean {
+  return (
+    typeof identifier === 'string' &&
+    identifier.length === MERCHANT_IDENTIFIER_MAX_LENGTH &&
+    identifier.trim() === identifier
+  );
 }
 
 export function signTokenRequest(

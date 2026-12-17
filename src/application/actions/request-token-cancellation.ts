@@ -2,12 +2,16 @@ import type { CredentialsResolver } from '../../core/contracts/credentials-resol
 import type { SispStorage, TokenRepository } from '../../core/contracts/storage';
 import { TokenStatus } from '../../domain/enums/token-status';
 import { TransactionCode } from '../../domain/enums/transaction-code';
-import { StoredTokenUnavailableError } from '../../domain/errors/exceptions';
+import {
+  InvalidTokenCancellationError,
+  StoredTokenUnavailableError,
+} from '../../domain/errors/exceptions';
 import type { TokenRecord } from '../../domain/records';
 import type { PaymentRequest } from '../../domain/value-objects/payment-request';
 import type { SispCredentials } from '../../domain/value-objects/sisp-credentials';
 import type { ResolvedSispConfig } from '../config';
 import {
+  fixedWidthIdentifiers,
   signTokenRequest,
   TokenRequestIdentifiersTakenError,
   withFreshIdentifiersOnCollision,
@@ -66,6 +70,10 @@ export class RequestTokenCancellationAction {
     }
 
     const request = signTokenRequest(this.config, credentials, {
+      ...fixedWidthIdentifiers(
+        this.config.generators,
+        (invalidFields) => new InvalidTokenCancellationError(invalidFields),
+      ),
       amount: 0,
       transactionCode: TransactionCode.TokenCancel,
       token: vault.open(locked.token),

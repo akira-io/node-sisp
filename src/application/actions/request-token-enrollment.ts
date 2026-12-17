@@ -6,10 +6,10 @@ import { InvalidTokenEnrollmentError } from '../../domain/errors/exceptions';
 import type { PaymentRequest } from '../../domain/value-objects/payment-request';
 import { TOKEN_OWNER_REFERENCE_MAX_LENGTH } from '../../domain/value-objects/token-summary';
 import { parseDecimalAmount } from '../../infrastructure/http/validate-payment-input';
-import { MERCHANT_IDENTIFIER_MAX_LENGTH } from '../../support/generators';
 import { fromCents, toCents } from '../../support/sisp-amount';
-import type { ResolvedSispConfig, SispGenerators } from '../config';
+import type { ResolvedSispConfig } from '../config';
 import {
+  fixedWidthIdentifiers,
   signTokenRequest,
   TokenRequestIdentifiersTakenError,
   withFreshIdentifiersOnCollision,
@@ -37,7 +37,10 @@ export class RequestTokenEnrollmentAction {
 
     return withFreshIdentifiersOnCollision(this.config.identifierGeneration, async () => {
       const request = signTokenRequest(this.config, credentials, {
-        ...fixedWidthIdentifiers(this.config.generators),
+        ...fixedWidthIdentifiers(
+          this.config.generators,
+          (invalidFields) => new InvalidTokenEnrollmentError(invalidFields),
+        ),
         amount: fromCents(enrollment.minimumAmountCents),
         transactionCode: TransactionCode.EnrollmentRequest,
         token: '',
@@ -83,32 +86,6 @@ function validatedEnrollment(input: TokenEnrollmentInput, maxAmount: number): Va
   }
 
   return { ownerReference, minimumAmountCents };
-}
-
-function fixedWidthIdentifiers(generators: SispGenerators): {
-  merchantRef: string;
-  merchantSession: string;
-} {
-  const merchantRef = generators.merchantReference();
-  const merchantSession = generators.merchantSession();
-  const invalidFields = [
-    ...(isFixedWidth(merchantRef) ? [] : ['merchantRef']),
-    ...(isFixedWidth(merchantSession) ? [] : ['merchantSession']),
-  ];
-
-  if (invalidFields.length > 0) {
-    throw new InvalidTokenEnrollmentError(invalidFields);
-  }
-
-  return { merchantRef, merchantSession };
-}
-
-function isFixedWidth(identifier: unknown): boolean {
-  return (
-    typeof identifier === 'string' &&
-    identifier.length === MERCHANT_IDENTIFIER_MAX_LENGTH &&
-    identifier.trim() === identifier
-  );
 }
 
 function validOwnerReference(ownerReference: unknown): string | null {

@@ -26,8 +26,10 @@ export class TokenEncryptionKeyMissingError extends SispError {
 }
 
 export class InvalidTokenCancellationError extends SispError {
-  constructor() {
-    super('A token cancellation request must carry an amount of 0.');
+  constructor(readonly invalidFields: readonly string[]) {
+    super(
+      `A token cancellation request requires an amount of 0 and a generated merchantRef and merchantSession of exactly ${MERCHANT_IDENTIFIER_MAX_LENGTH} characters each. Invalid fields: ${invalidFields.join(', ')}.`,
+    );
   }
 }
 

@@ -139,7 +139,7 @@ identifierGeneration: {
 
 > SISP caps `merchantRef` and `merchantSession` at **15 characters**. Longer values are truncated by the gateway before it recomputes the request fingerprint, so the payment is rejected with `messageType=6 / Fingerprint Invalid` and the card page never loads. The built-in generators stay within 15 characters; keep any custom generator within the limit too.
 
-Token requests need an exact width, not just the limit: for `sisp.tokens.enroll`, both generators must return exactly 15 characters with no leading or trailing spaces. The fingerprint of the SISP `A` response joins `merchantRef` and `merchantSession` with no separator, so with variable widths the pairs `('1', '23')` and `('12', '3')` would be signed as the same string. `enroll` refuses any other width with `InvalidTokenEnrollmentError` before it signs or stores anything. The built-in generators always return 15 characters.
+Token requests need an exact width, not just the limit: for `sisp.tokens.enroll` and `sisp.tokens.cancel`, both generators must return exactly 15 characters with no leading or trailing spaces. The fingerprints of the SISP `A` and `C` responses join `merchantRef` and `merchantSession` with no separator, so with variable widths the pairs `('1', '23')` and `('12', '3')` would be signed as the same string. `enroll` refuses any other width with `InvalidTokenEnrollmentError` and `cancel` with `InvalidTokenCancellationError`, before either signs or stores anything. The built-in generators always return 15 characters.
 
 ## Extension points
 

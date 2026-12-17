@@ -113,13 +113,15 @@ describe('signGatewayRequest', () => {
   });
 
   it('refuses a cancellation request with an amount other than zero', () => {
-    expect(() =>
+    const signing = () =>
       signGatewayRequest(config, credentials, {
         ...fields,
         transactionCode: '7',
         token: '123456789',
-      }),
-    ).toThrow(InvalidTokenCancellationError);
+      });
+
+    expect(signing).toThrow(InvalidTokenCancellationError);
+    expect(signing).toThrow(expect.objectContaining({ invalidFields: ['amount'] }));
   });
 
   it.each([
