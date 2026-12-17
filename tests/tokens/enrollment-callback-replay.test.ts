@@ -149,12 +149,26 @@ describe('a token already active on another row of the same POS', () => {
     expect(eventNames()).toEqual(['token:enrollment-failed']);
   });
 
-  it('gives up after one retry when the unique index keeps rejecting the hash', async () => {
+  it('settles as a duplicate when the unique index keeps rejecting the hash', async () => {
     vi.spyOn(Token.prototype, 'findActiveByHash').mockResolvedValue(null);
+    const before = await sisp.storage.tokens.findById(existing.id);
 
-    await expect(post(signedEnrollmentBody(enrollment))).rejects.toThrow();
+    await post(signedEnrollmentBody(enrollment));
 
-    expect((await sisp.storage.tokens.findById(enrollment.id))?.status).toBe(TokenStatus.Pending);
-    expect(events).toEqual([]);
+    expect(await sisp.storage.tokens.findById(enrollment.id)).toMatchObject({
+      status: TokenStatus.Failed,
+      token: null,
+      token_hash: null,
+    });
+    expect(await sisp.storage.tokens.findById(existing.id)).toEqual(before);
+    expect(events).toEqual([
+      {
+        name: 'token:enrollment-failed',
+        event: {
+          token: await sisp.tokens.find(enrollment.id),
+          reason: CallbackRejectionReasons.TokenAlreadyEnrolled,
+        },
+      },
+    ]);
   });
 });

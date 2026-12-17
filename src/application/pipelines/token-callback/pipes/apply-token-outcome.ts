@@ -40,19 +40,20 @@ export class ApplyTokenOutcome implements TokenCallbackPipe {
 
   private async settle(context: TokenCallbackContext): Promise<Settlement> {
     try {
-      return await this.storage.transaction((tx) => this.settleLocked(tx.tokens, context));
+      return await this.storage.transaction((tx) => this.settleLocked(tx.tokens, context, false));
     } catch (error) {
       if (!isUniqueConstraintError(error)) {
         throw error;
       }
 
-      return this.storage.transaction((tx) => this.settleLocked(tx.tokens, context));
+      return this.storage.transaction((tx) => this.settleLocked(tx.tokens, context, true));
     }
   }
 
   private async settleLocked(
     tokens: TokenRepository,
     context: TokenCallbackContext,
+    hashAlreadyTaken: boolean,
   ): Promise<Settlement> {
     const locked = await tokens.lockById(context.requireRecord().id);
 
@@ -79,21 +80,21 @@ export class ApplyTokenOutcome implements TokenCallbackPipe {
       return settled(failed, callback.payload.errorCode.trim());
     }
 
-    return this.activate(tokens, locked, callback.response);
+    return this.activate(tokens, locked, callback.response, hashAlreadyTaken);
   }
 
   private async activate(
     tokens: TokenRepository,
     locked: TokenRecord,
     response: TokenEnrollmentResponse,
+    hashAlreadyTaken: boolean,
   ): Promise<Settlement> {
     const vault = this.tokenVault();
-    const duplicate = await tokens.findActiveByHash(
-      locked.pos_id,
-      vault.lookupHashes(response.token),
-    );
 
-    if (duplicate !== null) {
+    if (
+      hashAlreadyTaken ||
+      (await tokens.findActiveByHash(locked.pos_id, vault.lookupHashes(response.token))) !== null
+    ) {
       const failed = await tokens.update(locked.id, failedTokenChanges(response.messageID.trim()));
 
       return settled(failed, CallbackRejectionReasons.TokenAlreadyEnrolled);
