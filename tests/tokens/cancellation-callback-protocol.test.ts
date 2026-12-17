@@ -42,6 +42,21 @@ describe('a cancellation response refused by its own content', () => {
       () => signedCancellationBody(cancellation, { merchantRespMessageID: 'M'.repeat(21) }),
       CallbackRejectionReasons.MalformedTokenCallback,
     ],
+    [
+      'a merchant response other than 0',
+      () => signedCancellationBody(cancellation, { merchantResp: '00' }),
+      CallbackRejectionReasons.UnexpectedMerchantResponse,
+    ],
+    [
+      'a timestamp in another format',
+      () => signedCancellationBody(cancellation, { merchantRespTimeStamp: '17/12/2026 11:00:05' }),
+      CallbackRejectionReasons.MalformedTokenCallback,
+    ],
+    [
+      'a B response',
+      () => signedCancellationBody(cancellation, { messageType: 'B' }),
+      CallbackRejectionReasons.UnsupportedTokenCallback,
+    ],
   ])('rejects %s before the database', async (_case, build, reason) => {
     const body = build();
     const cancellationLookup = vi.spyOn(Token.prototype, 'findByCancellationRequest');
@@ -59,5 +74,21 @@ describe('a cancellation response refused by its own content', () => {
       TokenStatus.Cancelling,
     );
     expect(events).toMatchObject([{ name: 'token:callback-rejected', event: { reason } }]);
+  });
+
+  it('looks the cancellation pair up for a valid response', async () => {
+    const cancellationLookup = vi.spyOn(Token.prototype, 'findByCancellationRequest');
+
+    await sisp.handlers.handleTokenCallback(
+      tokenCallbackRequest(signedCancellationBody(cancellation)),
+    );
+
+    expect(cancellationLookup).toHaveBeenCalledWith(
+      cancellation.merchantRef,
+      cancellation.merchantSession,
+    );
+    expect((await sisp.storage.tokens.findById(cancellation.id))?.status).toBe(
+      TokenStatus.Cancelled,
+    );
   });
 });
