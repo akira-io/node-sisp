@@ -1,4 +1,3 @@
-import { randomInt } from 'node:crypto';
 import type { CredentialsResolver } from '../core/contracts/credentials-resolver';
 import { MessageType } from '../domain/enums/message-type';
 import {
@@ -8,12 +7,15 @@ import {
 import type { PaymentRequestData } from '../domain/value-objects/payment-request-data';
 import { generateCallbackFingerprint } from '../infrastructure/fingerprints/callback-fingerprint';
 import { computeToken } from '../infrastructure/fingerprints/token';
+import { randomCharacters } from '../support/generators';
 import type { ResolvedSharedConfig } from './config';
 import { sandboxEnrollmentFields } from './sandbox-token-enrollment';
 
 type ResolvedCredentials = ReturnType<CredentialsResolver['resolve']>;
 
 export type SandboxStatus = 'success' | 'failed' | 'service-payment';
+
+export const TAMPERED_FINGERPRINT = 'tampered-fingerprint';
 
 const ROUTE_ONLY_STATUSES = ['cancelled', 'tampered'];
 
@@ -60,9 +62,7 @@ export class BuildSandboxPayloadAction {
       computeToken(credentials.posAutCode),
     );
 
-    return status === 'tampered'
-      ? { ...fields, resultFingerPrint: 'tampered-fingerprint' }
-      : fields;
+    return status === 'tampered' ? { ...fields, resultFingerPrint: TAMPERED_FINGERPRINT } : fields;
   }
 
   handle(
@@ -171,11 +171,5 @@ function successPost(
 const TOKEN_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
 
 function randomToken(length: number): string {
-  let token = '';
-
-  for (let index = 0; index < length; index += 1) {
-    token += TOKEN_ALPHABET.charAt(randomInt(TOKEN_ALPHABET.length));
-  }
-
-  return token;
+  return randomCharacters(TOKEN_ALPHABET, length);
 }

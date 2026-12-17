@@ -1,8 +1,9 @@
-import { randomInt } from 'node:crypto';
+import { MerchantResponse } from '../domain/enums/merchant-response';
 import { MessageType } from '../domain/enums/message-type';
 import { tokenEnrollmentResponseFrom } from '../domain/value-objects/token-enrollment-response';
 import { sha512Base64 } from '../infrastructure/fingerprints/hash';
 import { tokenEnrollmentFingerprintInput } from '../infrastructure/fingerprints/token-enrollment-fingerprint';
+import { randomCharacters } from '../support/generators';
 
 export interface SandboxEnrollmentIdentifiers {
   merchantRef: string;
@@ -14,6 +15,7 @@ const SANDBOX_MAX_AMOUNT_ALLOWED = '1000.000';
 const SANDBOX_MAX_NUMBER_OF_TRANSACTIONS = '12';
 const SANDBOX_TOKEN_DESCRIPTION = 'Sandbox card';
 const SANDBOX_PAN = '************1234';
+const DIGITS = '0123456789';
 
 export function sandboxEnrollmentFields(
   identifiers: SandboxEnrollmentIdentifiers,
@@ -24,7 +26,7 @@ export function sandboxEnrollmentFields(
     merchantRespMerchantRef: identifiers.merchantRef,
     merchantRespMerchantSession: identifiers.merchantSession,
     merchantRespMessageID: `MSG${randomDigits(8)}`,
-    merchantResp: '0',
+    merchantResp: MerchantResponse.TokenApproved,
     merchantRespCP: '01',
     merchantRespTid: randomDigits(7),
     merchantRespTimeStamp: identifiers.timeStamp,
@@ -56,11 +58,5 @@ function oneYearFromNow(): string {
 }
 
 function randomDigits(length: number): string {
-  let digits = '';
-
-  for (let index = 0; index < length; index += 1) {
-    digits += String(randomInt(10));
-  }
-
-  return digits;
+  return randomCharacters(DIGITS, length);
 }

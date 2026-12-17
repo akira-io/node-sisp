@@ -4,6 +4,7 @@ import {
   generateMerchantSession,
   generateTimeStamp,
   MERCHANT_IDENTIFIER_MAX_LENGTH,
+  randomCharacters,
 } from '../../src/support/generators';
 
 const fixedDate = new Date(2024, 0, 15, 14, 30, 5);
@@ -52,5 +53,13 @@ describe('generators', () => {
     expect(generateMerchantReference()).toMatch(/^R[0-9a-z]+$/);
     expect(generateMerchantSession()).toMatch(/^S[0-9a-z]+$/);
     expect(generateTimeStamp()).toMatch(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/);
+  });
+});
+
+describe('randomCharacters', () => {
+  it('draws the requested number of characters from the given alphabet only', () => {
+    expect(randomCharacters('0123456789', 9)).toMatch(/^\d{9}$/);
+    expect(randomCharacters('ab', 32)).toMatch(/^[ab]{32}$/);
+    expect(randomCharacters('xyz', 0)).toBe('');
   });
 });

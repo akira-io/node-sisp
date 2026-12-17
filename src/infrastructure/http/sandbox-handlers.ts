@@ -5,6 +5,7 @@ import {
   OBSERVED_SANDBOX_DECLINE,
   type SandboxErrorOverrides,
   type SandboxStatus,
+  TAMPERED_FINGERPRINT,
 } from '../../application/sandbox';
 import { TransactionCode } from '../../domain/enums/transaction-code';
 import { callbackPayloadToFormFields } from '../../domain/value-objects/callback-payload';
@@ -14,8 +15,6 @@ import { renderAutoSubmitForm } from './auto-submit-form';
 import type { HttpRequestInfo } from './request-info';
 import { type HttpResult, html, json } from './results';
 import { renderSandboxChooser } from './sandbox-chooser';
-
-const TAMPERED_FINGERPRINT = 'tampered-fingerprint';
 
 export interface SandboxHandlersDeps {
   config: ResolvedSharedConfig;
