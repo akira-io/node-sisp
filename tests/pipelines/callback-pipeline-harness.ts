@@ -12,6 +12,7 @@ import { ApplyTransactionStatus } from '../../src/application/pipelines/callback
 import { DispatchPaymentEvents } from '../../src/application/pipelines/callback/pipes/dispatch-payment-events';
 import { EnsureCallbackMatchesTransaction } from '../../src/application/pipelines/callback/pipes/ensure-callback-matches-transaction';
 import { ResolveTransaction } from '../../src/application/pipelines/callback/pipes/resolve-transaction';
+import { SettleTotalReversal } from '../../src/application/pipelines/callback/pipes/settle-total-reversal';
 import { ValidateFingerprint } from '../../src/application/pipelines/callback/pipes/validate-fingerprint';
 import { StaticCredentialsResolver } from '../../src/core/contracts/credentials-resolver';
 import { callbackPayloadFrom } from '../../src/domain/value-objects/callback-payload';
@@ -66,6 +67,7 @@ export function useCallbackPipeline(): CallbackPipelineHarness {
     h.pipeline = new HandleCallbackPipeline([
       new ResolveTransaction(h.storage),
       new ValidateFingerprint(credentialsResolver),
+      new SettleTotalReversal(h.storage, h.events),
       new EnsureCallbackMatchesTransaction(
         h.config,
         credentialsResolver,

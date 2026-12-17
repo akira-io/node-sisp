@@ -13,6 +13,7 @@ import { ApplyTransactionStatus } from './pipelines/callback/pipes/apply-transac
 import { DispatchPaymentEvents } from './pipelines/callback/pipes/dispatch-payment-events';
 import { EnsureCallbackMatchesTransaction } from './pipelines/callback/pipes/ensure-callback-matches-transaction';
 import { ResolveTransaction } from './pipelines/callback/pipes/resolve-transaction';
+import { SettleTotalReversal } from './pipelines/callback/pipes/settle-total-reversal';
 import { ValidateFingerprint } from './pipelines/callback/pipes/validate-fingerprint';
 import { BuildSandboxPayloadAction } from './sandbox';
 import type { SispModels } from './sisp';
@@ -43,6 +44,7 @@ export function wireCredentialScopedServices(
     customizePipes(config.pipelines.callback, [
       new ResolveTransaction(storage),
       new ValidateFingerprint(credentialsResolver),
+      new SettleTotalReversal(storage, events),
       new EnsureCallbackMatchesTransaction(config, credentialsResolver, failTransaction, events),
       new ApplyTransactionStatus(storage),
       new DispatchPaymentEvents(events),

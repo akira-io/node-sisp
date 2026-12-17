@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { refundEntries, refundEntryAmount } from '../../src/application/actions/refund-entries';
+import {
+  payloadWithRefundChanges,
+  refundEntries,
+  refundEntryAmount,
+  refundEntryRequest,
+} from '../../src/application/actions/refund-entries';
 import type { TransactionRecord } from '../../src/domain/records';
 
 function withPayload(payload: unknown): TransactionRecord {
@@ -29,5 +34,30 @@ describe('refund entries', () => {
     [{}, 0],
   ])('reads the amount of %j', (entry, expected) => {
     expect(refundEntryAmount(entry)).toBe(expected);
+  });
+
+  it.each([
+    [{ request: { transactionCode: '4' } }, { transactionCode: '4' }],
+    [{ request: ['4'] }, {}],
+    [{ request: 'signed' }, {}],
+    [{}, {}],
+  ])('reads the request of %j', (entry, expected) => {
+    expect(refundEntryRequest(entry)).toEqual(expected);
+  });
+
+  it('changes only the given entry and keeps the rest of the payload', () => {
+    const total = { amount: 1500, request: { transactionCode: '4' } };
+    const partial = { amount: 500, request: { transactionCode: '8' } };
+    const transaction = withPayload({ client_receipt: 'R', refunds: [partial, total, null] });
+    const [, refund] = refundEntries(transaction);
+
+    if (refund === undefined) throw new Error('refund missing');
+
+    expect(
+      payloadWithRefundChanges(transaction, refund, { submissionStatus: 'confirmed' }),
+    ).toEqual({
+      client_receipt: 'R',
+      refunds: [partial, { ...total, submissionStatus: 'confirmed' }, null],
+    });
   });
 });

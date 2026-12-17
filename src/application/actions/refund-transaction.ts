@@ -1,4 +1,5 @@
 import type { SispStorage, TransactionRepository } from '../../core/contracts/storage';
+import { RefundSubmissionStatus } from '../../domain/enums/refund-submission-status';
 import { TransactionStatus } from '../../domain/enums/transaction-status';
 import { SispError, TransactionStateError } from '../../domain/errors/exceptions';
 import { refundRequestToRecord } from '../../domain/value-objects/refund-request';
@@ -117,7 +118,12 @@ export class RefundTransactionAction {
       ...payload,
       refunds: [
         ...refunds,
-        { amount: request.amount, reason, request, submissionStatus: 'not_submitted' },
+        {
+          amount: request.amount,
+          reason,
+          request,
+          submissionStatus: RefundSubmissionStatus.NotSubmitted,
+        },
       ],
     };
   }
