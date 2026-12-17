@@ -84,6 +84,18 @@ describe.each(
     const outcome = await sisp.handleCallback(serviceCallback(type, swappedPair));
 
     expect(outcome.reason).toBe(CallbackRejectionReasons.ReferenceMismatch);
+    expect(correlation.processed[0]?.outcome.reason).toBe(
+      CallbackRejectionReasons.ReferenceMismatch,
+    );
+  });
+
+  it('rejects a pair re-cut across the reference and entity boundary', async () => {
+    const outcome = await makeSisp().handleCallback(
+      serviceCallback(type, { entityCode: '11', referenceNumber: '000000002112' }),
+      { amount: 1500, entityCode: '00011', referenceNumber: '000002112' },
+    );
+
+    expect(outcome.reason).toBe(CallbackRejectionReasons.ReferenceMismatch);
   });
 
   it('verifies a sandbox callback, which echoes the pair it was sent', async () => {

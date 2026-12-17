@@ -3,6 +3,7 @@ import { InvalidServicePaymentReferenceError } from '../../src/domain/errors/exc
 import { resolvePaymentValidation } from '../../src/domain/policies/payment-validation';
 import {
   acceptsServiceReference,
+  fitsEchoedServiceReference,
   isServiceReferenceSent,
   SERVICE_REFERENCE_LENGTHS,
   sameServiceReference,
@@ -159,5 +160,20 @@ describe('isServiceReferenceSent', () => {
     expect(isServiceReferenceSent(' ')).toBe(false);
     expect(isServiceReferenceSent(null)).toBe(false);
     expect(isServiceReferenceSent(undefined)).toBe(false);
+  });
+});
+
+describe('fitsEchoedServiceReference', () => {
+  it('accepts blank or digits within the protocol length', () => {
+    expect(fitsEchoedServiceReference('entityCode', '')).toBe(true);
+    expect(fitsEchoedServiceReference('entityCode', '00101')).toBe(true);
+    expect(fitsEchoedServiceReference('referenceNumber', '345')).toBe(true);
+    expect(fitsEchoedServiceReference('referenceNumber', '000012345')).toBe(true);
+  });
+
+  it('refuses a longer echo or one that is not digits', () => {
+    expect(fitsEchoedServiceReference('entityCode', '010010')).toBe(false);
+    expect(fitsEchoedServiceReference('referenceNumber', '000000002112')).toBe(false);
+    expect(fitsEchoedServiceReference('referenceNumber', '+12345')).toBe(false);
   });
 });

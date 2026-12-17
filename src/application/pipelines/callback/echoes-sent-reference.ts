@@ -1,5 +1,6 @@
 import { TransactionStatus } from '../../../domain/enums/transaction-status';
 import {
+  fitsEchoedServiceReference,
   isServiceReferenceSent,
   SERVICE_REFERENCE_FIELDS,
   type ServiceReferenceField,
@@ -25,6 +26,9 @@ export function echoesSentReference(sent: SentServiceReference, payload: Callbac
 
   return (
     isGatewayTimestamp(payload.timeStamp) &&
+    SERVICE_REFERENCE_FIELDS.every((field) =>
+      fitsEchoedServiceReference(field, echoed(payload, field)),
+    ) &&
     sentFields.every((field) => sameServiceReference(sent[field], echoed(payload, field)))
   );
 }

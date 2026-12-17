@@ -69,6 +69,12 @@ export function isServiceReferenceSent(value: unknown): boolean {
   return comparableReference(value) !== '';
 }
 
+export function fitsEchoedServiceReference(field: ServiceReferenceField, echoed: string): boolean {
+  const text = echoed.trim();
+
+  return isDigits(text) && text.length <= SERVICE_REFERENCE_LENGTHS[field];
+}
+
 export function carriesServiceReference(transactionCode: string): boolean {
   return transactionCode === TransactionCode.ServicePayment || isRecharge(transactionCode);
 }

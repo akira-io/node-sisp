@@ -73,6 +73,43 @@ describe.each(
     expect(await statusOf(transaction.id)).toBe('failed');
   });
 
+  it('rejects a pair re-cut across the reference and entity boundary', async () => {
+    const transaction = await serviceTransaction(sisp, type.transactionCode, {
+      entityCode: '00011',
+      referenceNumber: '000002112',
+    });
+    const genuine = serviceCallback(type, { entityCode: '11211', referenceNumber: '000000002' });
+    const forged = serviceCallback(type, { entityCode: '11', referenceNumber: '000000002112' });
+
+    const outcome = await sisp.handleCallback(forged);
+
+    expect(forged.fingerprint).toBe(genuine.fingerprint);
+    expect(outcome.reason).toBe(CallbackRejectionReasons.ReferenceMismatch);
+    expect(await statusOf(transaction.id)).toBe('failed');
+  });
+
+  it('checks a token payment callback', async () => {
+    const transaction = await serviceTransaction(sisp, type.transactionCode);
+
+    const outcome = await sisp.handleCallback(
+      serviceCallback({ ...type, messageType: 'B' }, swappedPair),
+    );
+
+    expect(outcome.reason).toBe(CallbackRejectionReasons.ReferenceMismatch);
+    expect(await statusOf(transaction.id)).toBe('failed');
+  });
+
+  it('leaves a callback that does not complete the payment alone', async () => {
+    const transaction = await serviceTransaction(sisp, type.transactionCode);
+
+    const outcome = await sisp.handleCallback(
+      serviceCallback({ ...type, messageType: 'X' }, swappedPair),
+    );
+
+    expect(outcome.reason).not.toBe(CallbackRejectionReasons.ReferenceMismatch);
+    expect(await statusOf(transaction.id)).toBe('pending');
+  });
+
   it('prefers the stored column over the stored request', async () => {
     const transaction = await serviceTransaction(sisp, type.transactionCode);
     await sisp.models.transactions.update(transaction.id, {
