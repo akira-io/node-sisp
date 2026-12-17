@@ -75,6 +75,31 @@ describe('HTTP total reversal callback', () => {
     );
   });
 
+  it.each([
+    [{ messageType: '?', transactionCode: '8' }, CallbackRejectionReasons.UnsupportedReversal],
+    [{ messageType: '10', transactionCode: '8' }, CallbackRejectionReasons.UnsupportedReversal],
+    [{ messageType: '10', transactionCode: '1' }, CallbackRejectionReasons.UnsupportedReversal],
+    [
+      { messageType: '10', transactionCode: '4', merchantRespPurchaseAmount: '1499' },
+      CallbackRejectionReasons.DetailsMismatch,
+    ],
+  ])('redirects a rejected reversal %j without touching the invoice', async (fields, reason) => {
+    const prepared = await preparedTotalRefund();
+    await sisp.models.invoices.createForTransaction(prepared);
+    const updateInvoice = vi.spyOn(sisp.models.invoices, 'updateStatus');
+    const rejected = vi.fn();
+    sisp.on('callback:rejected', rejected);
+
+    const response = await sisp.handlers.handleCallback(
+      callbackRequest(callbackPayloadToFormFields(signedCallback({ merchantResp: '', ...fields }))),
+    );
+
+    expect(response).toEqual({ type: 'redirect', location: sisp.config.redirectUrl });
+    expect((await sisp.models.transactions.findById(prepared.id))?.status).toBe('completed');
+    expect(updateInvoice).not.toHaveBeenCalled();
+    expect(rejected).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ reason }));
+  });
+
   it('answers a repeated reversal as a replay without refunding twice', async () => {
     await preparedTotalRefund();
     const refunded = vi.fn();

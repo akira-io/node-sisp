@@ -168,8 +168,7 @@ export class CallbackHandlers {
       outcome.replay ||
       outcome.reason === CallbackRejectionReasons.InvalidFingerprint ||
       outcome.reason === CallbackRejectionReasons.UnsupportedTokenLifecycle ||
-      outcome.reason === CallbackRejectionReasons.UnsupportedReversal ||
-      outcome.reason === CallbackRejectionReasons.UnmatchedReversal
+      (isReversalCallback(payload) && !outcome.verified)
     ) {
       return redirect(config.redirectUrl);
     }
