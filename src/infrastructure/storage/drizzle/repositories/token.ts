@@ -1,9 +1,14 @@
 import type { SQL } from 'drizzle-orm';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, gt, inArray } from 'drizzle-orm';
 import type { TokenRepository } from '../../../../core/contracts/storage';
 import { TokenStatus } from '../../../../domain/enums/token-status';
 import type { TokenRecord } from '../../../../domain/records';
-import type { NewTokenRecord, TokenChanges } from '../../../../domain/storage-types';
+import type {
+  ListTokensOptions,
+  NewTokenRecord,
+  TokenChanges,
+} from '../../../../domain/storage-types';
+import { tokenListWindow } from '../../../../domain/token-list-window';
 import { nowIso } from '../../knex/records';
 import { tokenInsertValues, tokenRecordFromRow, tokenUpdateValues } from '../../token-row';
 import type { DrizzleRow } from '../client';
@@ -95,11 +100,20 @@ export function makeTokenRepository(context: RepositoryContext): TokenRepository
       );
     },
 
-    async listByOwner(posId: string, ownerReference: string): Promise<TokenRecord[]> {
+    async listByOwner(
+      posId: string,
+      ownerReference: string,
+      options?: ListTokensOptions,
+    ): Promise<TokenRecord[]> {
+      const { limit, afterId } = tokenListWindow(options);
       const table = rows();
       const found = await table.all(
-        and(eq(table.column('pos_id'), posId), eq(table.column('owner_reference'), ownerReference)),
-        { orderBy: [table.ascending('id')] },
+        and(
+          eq(table.column('pos_id'), posId),
+          eq(table.column('owner_reference'), ownerReference),
+          gt(table.column('id'), afterId),
+        ),
+        { orderBy: [table.ascending('id')], limit },
       );
 
       return found.map(map);

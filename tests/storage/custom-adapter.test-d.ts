@@ -7,6 +7,7 @@ import type {
   InvoiceRepository,
   InvoiceStatus,
   ListByTransactionOptions,
+  ListTokensOptions,
   ListTransactionsOptions,
   MaintenanceRepository,
   NewRequestMetadata,
@@ -211,7 +212,11 @@ const tokens: TokenRepository = {
   async findActiveByHash(_posId: string, _hashes: readonly string[]) {
     return pending();
   },
-  async listByOwner(_posId: string, _ownerReference: string): Promise<TokenRecord[]> {
+  async listByOwner(
+    _posId: string,
+    _ownerReference: string,
+    _options?: ListTokensOptions,
+  ): Promise<TokenRecord[]> {
     return pending();
   },
   async lockById(_id: number) {

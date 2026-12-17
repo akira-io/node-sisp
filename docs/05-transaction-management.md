@@ -127,7 +127,8 @@ Allowed from `pending` and `failed`. Sets `cancelled_at`, records the reason, an
 ```ts
 const request = await sisp.tokens.enroll({ ownerReference: 'customer-42', minimumAmount: '25.00' });
 const summary = await sisp.tokens.find(id);
-const owned = await sisp.tokens.listByOwner('customer-42');
+const owned = await sisp.tokens.listByOwner('customer-42', { limit: 50 });
+const next = await sisp.tokens.listByOwner('customer-42', { limit: 50, afterId: owned.at(-1)?.id });
 ```
 
 `enroll` validates the input, writes a `pending` row in `sisp_tokens` and returns the signed gateway request. Its `urlMerchantResponse` points at `/tokens/callback`, not at the payment callback. Post that request to the gateway as you would a payment form. `find` and `listByOwner` return `TokenSummary` objects for the credentials of the instance and never include the token itself.

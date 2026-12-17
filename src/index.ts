@@ -163,6 +163,7 @@ export type {
 export type {
   BlacklistEntry,
   ListByTransactionOptions,
+  ListTokensOptions,
   ListTransactionsOptions,
   NewRequestMetadata,
   NewTokenRecord,

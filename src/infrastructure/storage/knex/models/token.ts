@@ -3,7 +3,12 @@ import type { SispTables } from '../../../../application/config';
 import type { TokenRepository } from '../../../../core/contracts/storage';
 import { TokenStatus } from '../../../../domain/enums/token-status';
 import type { TokenRecord } from '../../../../domain/records';
-import type { NewTokenRecord, TokenChanges } from '../../../../domain/storage-types';
+import type {
+  ListTokensOptions,
+  NewTokenRecord,
+  TokenChanges,
+} from '../../../../domain/storage-types';
+import { tokenListWindow } from '../../../../domain/token-list-window';
 import {
   TOKEN_TIMESTAMP_COLUMNS,
   tokenInsertValues,
@@ -72,11 +77,18 @@ export class Token implements TokenRepository {
     );
   }
 
-  async listByOwner(posId: string, ownerReference: string): Promise<TokenRecord[]> {
+  async listByOwner(
+    posId: string,
+    ownerReference: string,
+    options?: ListTokensOptions,
+  ): Promise<TokenRecord[]> {
+    const { limit, afterId } = tokenListWindow(options);
     const rows = await this.table()
       .where('pos_id', posId)
       .where('owner_reference', ownerReference)
-      .orderBy('id', 'asc');
+      .where('id', '>', afterId)
+      .orderBy('id', 'asc')
+      .limit(limit);
 
     return rows.map((row: Record<string, unknown>) => tokenRecordFromRow(row));
   }

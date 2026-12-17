@@ -91,6 +91,21 @@ describe('sisp.tokens', () => {
     expect(await sisp.tokens.listByOwner('  customer-42\t')).toHaveLength(1);
   });
 
+  it('pages the tokens of an owner with limit and afterId', async () => {
+    for (const minimumAmount of [1, 2, 3]) {
+      await sisp.tokens.enroll({ ownerReference: 'customer-42', minimumAmount });
+    }
+
+    const [first] = await sisp.tokens.listByOwner('customer-42', { limit: 1 });
+    const rest = await sisp.tokens.listByOwner('customer-42', { afterId: first?.id });
+
+    expect(first?.minimumAmount).toBe(1);
+    expect(rest.map((summary) => summary.minimumAmount)).toEqual([2, 3]);
+    await expect(sisp.tokens.listByOwner('customer-42', { limit: 501 })).rejects.toThrow(
+      /between 1 and 500/,
+    );
+  });
+
   it('measures the owner reference length after trimming it', async () => {
     const ownerReference = 'x'.repeat(255);
 

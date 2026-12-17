@@ -52,7 +52,7 @@
 |--------|-------------|
 | `enroll({ ownerReference, minimumAmount })` | `Promise<PaymentRequest>`. Writes a `pending` row and returns the signed enrollment request. `ownerReference` is trimmed and has 1 to 255 characters; `minimumAmount` is between 0.01 and the configured maximum payment amount |
 | `find(id)` | `Promise<TokenSummary \| null>`, `null` for an unknown id or another point of sale |
-| `listByOwner(ownerReference)` | `Promise<TokenSummary[]>` for the current point of sale |
+| `listByOwner(ownerReference, options?)` | `Promise<TokenSummary[]>` for the current point of sale, in id order. `options` is `ListTokensOptions` (`{ limit?, afterId? }`): `limit` defaults to 100 and cannot exceed 500, and `afterId` is the id of the last token of the previous page. Out-of-range values throw `SispError` |
 
 `TokenSummary` is `{ id, ownerReference, status, description, panLast4, minimumAmount, maxTransactions, maxAmount, limitDate, usedTransactions, usedAmount }`. `TokenStatus` is `pending`, `active`, `failed`, `cancelling` or `cancelled`. The token itself is never part of a summary. See [Token enrollment](05-transaction-management.md#token-enrollment).
 

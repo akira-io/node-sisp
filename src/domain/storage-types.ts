@@ -7,6 +7,11 @@ export interface ListByTransactionOptions {
   order?: 'asc' | 'desc';
 }
 
+export interface ListTokensOptions {
+  limit?: number;
+  afterId?: number;
+}
+
 export interface ListTransactionsOptions extends ListByTransactionOptions {
   status?: TransactionStatus;
 }

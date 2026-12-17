@@ -2,7 +2,12 @@ import type { SispTables } from '../../../../application/config';
 import type { TokenRepository } from '../../../../core/contracts/storage';
 import { TokenStatus } from '../../../../domain/enums/token-status';
 import type { TokenRecord } from '../../../../domain/records';
-import type { NewTokenRecord, TokenChanges } from '../../../../domain/storage-types';
+import type {
+  ListTokensOptions,
+  NewTokenRecord,
+  TokenChanges,
+} from '../../../../domain/storage-types';
+import { tokenListWindow } from '../../../../domain/token-list-window';
 import { nowIso } from '../../knex/records';
 import { tokenInsertValues, tokenUpdateValues } from '../../token-row';
 import { DELEGATE_NAMES, delegate, type PrismaClientLike, rawExec } from '../client';
@@ -62,10 +67,16 @@ export function makeTokenRepository(
       return first({ posId, status: TokenStatus.Active, tokenHash: { in: [...hashes] } });
     },
 
-    async listByOwner(posId: string, ownerReference: string): Promise<TokenRecord[]> {
+    async listByOwner(
+      posId: string,
+      ownerReference: string,
+      options?: ListTokensOptions,
+    ): Promise<TokenRecord[]> {
+      const { limit, afterId } = tokenListWindow(options);
       const rows = await model().findMany({
-        where: { posId, ownerReference },
+        where: { posId, ownerReference, id: { gt: BigInt(afterId) } },
         orderBy: { id: 'asc' },
+        take: limit,
       });
 
       return rows.map(mapToken);

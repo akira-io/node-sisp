@@ -13,6 +13,7 @@ import type {
 import type {
   BlacklistEntry,
   ListByTransactionOptions,
+  ListTokensOptions,
   ListTransactionsOptions,
   NewRequestMetadata,
   NewTokenRecord,
@@ -130,7 +131,11 @@ export interface TokenRepository {
     merchantSession: string,
   ): Promise<TokenRecord | null>;
   findActiveByHash(posId: string, hashes: readonly string[]): Promise<TokenRecord | null>;
-  listByOwner(posId: string, ownerReference: string): Promise<TokenRecord[]>;
+  listByOwner(
+    posId: string,
+    ownerReference: string,
+    options?: ListTokensOptions,
+  ): Promise<TokenRecord[]>;
   lockById(id: number): Promise<TokenRecord | null>;
   update(id: number, changes: TokenChanges): Promise<TokenRecord>;
 }
