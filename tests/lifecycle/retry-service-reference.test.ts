@@ -55,6 +55,27 @@ describe('retry a service payment', () => {
     expect(response.text).toContain("name='referenceNumber' value='123456789'");
   });
 
+  it('names only the field that cannot be recovered', async () => {
+    const created = await sisp.models.transactions.create({
+      merchantRef: 'R-HALF',
+      merchantSession: 'S-HALF',
+      amount: 1500,
+      transactionCode: '2',
+      payload: { entityCode: '01001', referenceNumber: '12345' },
+    });
+    const transaction = await sisp.models.transactions.update(created.id, {
+      status: 'failed',
+      transaction_id: 'TID-1',
+      message_type: '6',
+    });
+
+    const response = await request(app).post(sisp.signedRetryUrl(transaction.id)).expect(422);
+
+    expect(response.body.errors).toEqual({
+      referenceNumber: ['The referenceNumber must be exactly 9 digits.'],
+    });
+  });
+
   it('recovers the service reference from the stored request of a row created before migration 0009', async () => {
     const created = await sisp.models.transactions.create({
       merchantRef: 'R-LEGACY',
@@ -138,9 +159,12 @@ describe('retry a service payment', () => {
     });
 
     const response = await request(app).post(sisp.signedRetryUrl(transaction.id)).expect(200);
+    const retried = await sisp.models.transactions.findById(transaction.id);
 
     expect(response.text).toContain("name='entityCode' value='10010'");
     expect(response.text).toContain("name='referenceNumber' value='123456789'");
+    expect(retried?.entity_code).toBe('10010');
+    expect(retried?.reference_number).toBe('123456789');
   });
 
   it('answers 422 on the GET retry form when the service reference cannot be recovered', async () => {

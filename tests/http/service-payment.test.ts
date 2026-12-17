@@ -169,10 +169,13 @@ describe('service payment', () => {
     }
   });
 
-  it('answers the payment route contract when a replayed checkout intent cannot recover its service reference', async () => {
+  it.each([
+    '/sisp/payment',
+    '/sisp/payment/intent',
+  ])('answers the payment route contract when a checkout replayed on %s cannot recover its service reference', async (route) => {
     const checkout = { ...serviceBody, idempotency_key: 'legacy-service-intent' };
 
-    await request(app).post('/sisp/payment').type('form').send(checkout).expect(200);
+    await request(app).post(route).type('form').send(checkout).expect(200);
 
     const [created] = await requireKnex(sisp)(sisp.config.tables.transactions);
     await requireKnex(sisp)(sisp.config.tables.transactions)
@@ -185,7 +188,7 @@ describe('service payment', () => {
       message_type: '13',
     });
 
-    const replay = await request(app).post('/sisp/payment').type('form').send(checkout).expect(422);
+    const replay = await request(app).post(route).type('form').send(checkout).expect(422);
 
     expect(replay.body).toEqual(INVALID_SERVICE_REFERENCE_BODY);
   });
