@@ -18,8 +18,8 @@ export async function addTransactionServicePaymentReference(
     return;
   }
 
-  await withPostgresLockTimeout(db, async () => {
-    await db.schema.alterTable(tables.transactions, (table) => {
+  await withPostgresLockTimeout(db, async (connection) => {
+    await connection.schema.alterTable(tables.transactions, (table) => {
       if (!hasEntityCode) {
         table.string('entity_code', 5).nullable();
       }
@@ -31,14 +31,21 @@ export async function addTransactionServicePaymentReference(
   });
 }
 
-async function withPostgresLockTimeout(db: Knex, alter: () => Promise<void>): Promise<void> {
+async function withPostgresLockTimeout(
+  db: Knex,
+  alter: (connection: Knex) => Promise<void>,
+): Promise<void> {
   if (db.client.dialect !== 'postgresql') {
-    return alter();
+    return alter(db);
+  }
+
+  if (!db.isTransaction) {
+    return db.transaction((trx) => withPostgresLockTimeout(trx, alter));
   }
 
   const previous = await db.raw("select current_setting('lock_timeout') as value");
 
   await db.raw("select set_config('lock_timeout', ?, true)", [POSTGRES_LOCK_TIMEOUT]);
-  await alter();
+  await alter(db);
   await db.raw("select set_config('lock_timeout', ?, true)", [previous.rows[0].value]);
 }

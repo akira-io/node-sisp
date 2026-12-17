@@ -87,9 +87,11 @@ describe.skipIf(connectionString === undefined)('postgres migrations', () => {
     POSTGRES_TIMEOUT,
   );
 
-  it(
-    'gives up on the service-payment reference columns while another session holds the table',
-    async () => {
+  it.each(['pg', 'postgresql'])(
+    'gives up on the service-payment reference columns while another session holds the table (client %s)',
+    async (client) => {
+      await db.destroy();
+      db = knexFactory({ client, connection: connectionString });
       await runMigrations(db, DEFAULT_TABLES);
       await db.schema.alterTable(DEFAULT_TABLES.transactions, (table) => {
         table.dropColumn('entity_code');
