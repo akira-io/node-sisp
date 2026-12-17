@@ -4,6 +4,7 @@ import type {
   InvoiceRecord,
   PaymentIntentRecord,
   RequestMetadataRecord,
+  TokenRecord,
   TransactionAttemptRecord,
   TransactionItemRecord,
   TransactionLogRecord,
@@ -12,10 +13,13 @@ import type {
 import type {
   BlacklistEntry,
   ListByTransactionOptions,
+  ListTokensOptions,
   ListTransactionsOptions,
   NewRequestMetadata,
+  NewTokenRecord,
   NewTransaction,
   RateLimitHit,
+  TokenChanges,
   TransactionAttemptChanges,
   TransactionChanges,
 } from '../../domain/storage-types';
@@ -115,6 +119,27 @@ export interface RequestMetadataRepository {
   countOlderThan(cutoffIso: string): Promise<number>;
 }
 
+export interface TokenRepository {
+  create(input: NewTokenRecord): Promise<TokenRecord>;
+  findById(id: number): Promise<TokenRecord | null>;
+  findByEnrollmentRequest(
+    merchantRef: string,
+    merchantSession: string,
+  ): Promise<TokenRecord | null>;
+  findByCancellationRequest(
+    merchantRef: string,
+    merchantSession: string,
+  ): Promise<TokenRecord | null>;
+  findActiveByHash(posId: string, hashes: readonly string[]): Promise<TokenRecord | null>;
+  listByOwner(
+    posId: string,
+    ownerReference: string,
+    options?: ListTokensOptions,
+  ): Promise<TokenRecord[]>;
+  lockById(id: number): Promise<TokenRecord | null>;
+  update(id: number, changes: TokenChanges): Promise<TokenRecord>;
+}
+
 export interface SispStorageRepositories {
   transactions: TransactionRepository;
   transactionItems: TransactionItemRepository;
@@ -125,12 +150,26 @@ export interface SispStorageRepositories {
   blacklist: BlacklistRepository;
   rateLimits: RateLimitRepository;
   requestMetadata: RequestMetadataRepository;
+  tokens: TokenRepository;
   maintenance: MaintenanceRepository;
 }
 
 export interface SispStorageTx extends SispStorageRepositories {}
 
+export interface PayloadCipherKeys {
+  current: string | null;
+  previous?: readonly string[];
+}
+
+export interface TokenCrypto {
+  hasCurrentKey(): boolean;
+  seal(token: string): string;
+  open(envelope: string): string;
+  lookupKeys(): readonly Buffer[];
+}
+
 export interface SispStorage extends SispStorageRepositories {
+  tokenCrypto(): TokenCrypto;
   transaction<T>(work: (tx: SispStorageTx) => Promise<T>): Promise<T>;
   migrate?(): Promise<void>;
   destroy(): Promise<void>;

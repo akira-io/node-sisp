@@ -1,5 +1,7 @@
+import { MERCHANT_IDENTIFIER_MAX_LENGTH } from '../../support/generators';
 import { UNSUPPORTED_TOKEN_LIFECYCLE_PAYMENT_MESSAGE } from '../enums/transaction-code';
 import { SERVICE_REFERENCE_LENGTHS } from '../service-payment-reference';
+import { TOKEN_OWNER_REFERENCE_MAX_LENGTH } from '../value-objects/token-summary';
 
 export class SispError extends Error {}
 
@@ -14,6 +16,28 @@ export class TransactionStateError extends SispError {}
 export class UnsupportedTokenLifecyclePaymentError extends TransactionStateError {
   constructor(message: string = UNSUPPORTED_TOKEN_LIFECYCLE_PAYMENT_MESSAGE) {
     super(message);
+  }
+}
+
+export class TokenEncryptionKeyMissingError extends SispError {
+  constructor() {
+    super('Storing vinti4 tokens requires the storage to provide a current encryption key.');
+  }
+}
+
+export class TokenEnrollmentCredentialsError extends SispError {
+  constructor() {
+    super(
+      'Token enrollment requires the default credentials: the token callback verifies with them. Enroll through the default Sisp instance.',
+    );
+  }
+}
+
+export class InvalidTokenEnrollmentError extends SispError {
+  constructor(readonly invalidFields: readonly string[]) {
+    super(
+      `Token enrollment requires an ownerReference of 1 to ${TOKEN_OWNER_REFERENCE_MAX_LENGTH} characters, a minimumAmount between 0.01 and the configured maximum payment amount, and a generated merchantRef and merchantSession of exactly ${MERCHANT_IDENTIFIER_MAX_LENGTH} characters each. Invalid fields: ${invalidFields.join(', ')}.`,
+    );
   }
 }
 

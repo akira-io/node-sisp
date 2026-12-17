@@ -166,6 +166,43 @@ describe.skipIf(connectionString === undefined)('postgres migrations', () => {
   );
 
   it(
+    'creates the tokens table with the sealed token and its lookup columns',
+    async () => {
+      const ran = await runMigrations(db, DEFAULT_TABLES);
+      expect(ran).toContain('0011_create_tokens_table');
+
+      const columns = await db(DEFAULT_TABLES.tokens).columnInfo();
+
+      expect(columns.token).toMatchObject({ type: 'text', nullable: true });
+      expect(columns.token_hash).toMatchObject({ maxLength: 64, nullable: true });
+      expect(columns.pos_id).toMatchObject({ maxLength: 8, nullable: false });
+      expect(columns.minimum_amount_cents).toMatchObject({ type: 'bigint', nullable: false });
+      expect(columns.max_amount_cents).toMatchObject({ type: 'bigint', nullable: true });
+      expect(columns.minimum_amount).toBeUndefined();
+      expect(columns.limit_date).toMatchObject({
+        type: 'character varying',
+        maxLength: 10,
+        nullable: true,
+      });
+      expect(columns.status).toMatchObject({
+        nullable: false,
+        defaultValue: "'pending'::character varying",
+      });
+
+      const uniques = await db.raw(
+        `select indexdef from pg_indexes where tablename = ? and indexdef like 'CREATE UNIQUE%'`,
+        [DEFAULT_TABLES.tokens],
+      );
+      const definitions = uniques.rows.map((row: { indexdef: string }) => row.indexdef).join('\n');
+
+      expect(definitions).toContain('(pos_id, token_hash)');
+      expect(definitions).toContain('(enrollment_merchant_ref, enrollment_merchant_session)');
+      expect(definitions).toContain('(cancellation_merchant_ref, cancellation_merchant_session)');
+    },
+    POSTGRES_TIMEOUT,
+  );
+
+  it(
     'leaves the shared transaction usable when a migration re-adds an existing constraint',
     async () => {
       const ran = await runMigrations(db, DEFAULT_TABLES);

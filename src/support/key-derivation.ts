@@ -1,6 +1,10 @@
 import { hkdfSync } from 'node:crypto';
 
-export type SispKeyPurpose = 'payload-encryption' | 'url-signing' | 'payload-key-id';
+export type SispKeyPurpose =
+  | 'payload-encryption'
+  | 'url-signing'
+  | 'payload-key-id'
+  | 'token-lookup';
 
 const SISP_KEY_SALT = Buffer.from('akira-io/node-sisp', 'utf8');
 

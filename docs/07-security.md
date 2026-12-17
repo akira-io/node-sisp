@@ -18,12 +18,14 @@ The stored format is `sisp.v2:<kid>:<iv>:<tag>:<ciphertext>`, where `kid` identi
 
 ### Rotating `appKey`
 
-Rotating the key does not happen by editing configuration and redeploying. Follow this order:
+Rotating the key does not happen by editing configuration and redeploying. It takes two deploys, and the second one starts only when every instance runs the first. Follow this order:
 
-1. Put the new key in `appKey` and the key it replaces in `previousAppKeys`. On Prisma, Drizzle or an injected knex storage, `previousAppKeys` is refused next to a caller-provided `storage`: pass `{ current, previous }` to the adapter factory instead, as [Configuration](02-configuration.md#previousappkeys-with-your-own-storage) shows.
-2. Deploy.
-3. Run `sisp rotate-key`.
-4. Only after the command finishes, remove the old key from `previousAppKeys`.
+1. Add the new key to `previousAppKeys` and keep the current key in `appKey`. Deploy, and wait until no instance runs the old configuration. On Prisma, Drizzle or an injected knex storage, `previousAppKeys` is refused next to a caller-provided `storage`: pass `{ current, previous }` to the adapter factory instead, as [Configuration](02-configuration.md#previousappkeys-with-your-own-storage) shows.
+2. Promote the new key: put it in `appKey` and move the key it replaces to `previousAppKeys`. Deploy.
+3. Once every instance runs the second deploy, run `sisp rotate-key`.
+4. Only after the command finishes, remove the old key from `previousAppKeys`. The command has by then also recomputed `sisp_tokens.token_hash` under the new key, so the duplicate check on vinti4 tokens keeps finding every active token once the old key is gone.
+
+The first deploy exists because a deploy does not replace every instance at once. While the second one rolls out, instances that already promoted the new key write payloads and activate vinti4 tokens under it, and the instances still waiting for it go on serving the same tables. An instance that does not know the new key at all cannot decrypt those payloads, and it cannot find those tokens either: the duplicate check on an enrollment callback looks for `token_hash` under the keys the instance holds, so it misses a token activated under the new key and activates the same card again in another row. The unique index on `(pos_id, token_hash)` does not stop that row, because its hash was computed under a different key, and the next `sisp rotate-key` then fails with a unique violation when it recomputes both hashes under the same key. A key listed only in `previousAppKeys` already decrypts payloads and is already tried by the duplicate check, so after the first deploy every instance reads and finds what the others write, whichever of the two keys they write with.
 
 **Running `sisp rotate-key` makes the deploy irreversible.** Rows rewritten under the new key carry the `sisp.v2:<kid>:` prefix. A release older than this one reads that prefix as plaintext, hands the caller the literal envelope string instead of the payload, and re-encrypts it on the next write, producing a row that neither release can decrypt. Once step 3 has started, rolling back to a release older than this one corrupts data. Roll forward instead: keep both keys configured and re-run the command.
 
@@ -69,6 +71,18 @@ const {
 `sisp rotate-key` is idempotent and safe to interrupt and re-run. The command keeps no progress file: re-running it after an interruption re-scans the tables from the start and rewrites nothing that is already on the current key.
 
 A consumer reading the column directly with SQL, without going through `PayloadCipher`, sees the `sisp.v2` prefix once a row has been rewritten or newly written under this version.
+
+## Token storage and enrollment verification
+
+The token SISP issues is stored encrypted in `sisp_tokens.token`. Duplicate detection uses `sisp_tokens.token_hash`, an HMAC of the token. Both go through the token port of the storage (`SispStorage.tokenCrypto()`), not through `config.appKey` directly: with a caller-provided storage the adapter decides which keys apply. The port seals and opens with the adapter's cipher and hands out only HMAC keys already derived for the lookup; the master `appKey` and `previousAppKeys` never leave the adapter, and the cipher keeps only derived keys after construction. Without a current key `sisp.tokens.enroll` throws `TokenEncryptionKeyMissingError`.
+
+Rotation re-encrypts `token` under the current key and, in the same row write, recomputes `token_hash` with the lookup key derived from the current key. A row whose `token_hash` is empty (a failed or cancelled token) keeps it empty. From the first deploy of a [rotation](#rotating-appkey) to the end of `sisp rotate-key`, the duplicate check also tries the hashes of the keys in `previousAppKeys`, so a token hashed under either key is still found, whether an instance holds the new key as `appKey` or only in `previousAppKeys`.
+
+The enrollment response (`messageType` `A`) is verified with its own fingerprint over the issued token and its limits, taken from the code example of the development package, section 4.7. The check runs before any database access: a response whose fields fall outside the protocol is rejected as `malformed_token_callback`, and one with an invalid fingerprint as `invalid_callback_fingerprint`, both without reading or writing `sisp_tokens`. The token never appears in events, HTTP responses or logs; in the sandbox it only travels in the auto-submitting form that stands in for the SISP post.
+
+That fingerprint concatenates its fields without separators. The package requires the token to be exactly nine digits and `merchantRespTimeStamp` to be `yyyy-MM-dd HH:mm:ss`, so no digit can be moved between the token, the timestamp and their neighbours while the signature still verifies. The boundaries between the description and `maxAmountAllowed`, and between `maxAmountAllowed` and `maxNumberOfTransactions`, come from the SISP formula and cannot be closed on this side. `maxAmount` and `maxTransactions` in a `TokenSummary` are therefore indicative: SISP holds the real limits and enforces them when a token payment is attempted.
+
+Where the SISP Java example signs an empty value, the package rejects instead. MOP021 (p.18) says the response to a token request always carries `merchantRespPan` and `maxNumberOfTransactions`, so an `A` response without `maxNumberOfTransactions`, or without a PAN of at least four characters, is rejected as `malformed_token_callback` before its fingerprint is checked. The same holds for a `limitDate` that does not parse and an empty `maxAmountAllowed`, both `malformed_token_callback`.
 
 ## Signed URLs
 

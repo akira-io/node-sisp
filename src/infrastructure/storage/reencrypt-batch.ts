@@ -24,6 +24,7 @@ export interface LockedRow {
 
 export interface ReencryptDriver<Id> {
   readonly cipher: PayloadCipher;
+  hasTable?(spec: ReencryptSpec): Promise<boolean>;
   candidateIds(spec: ReencryptSpec): Promise<readonly Id[]>;
   rowId(id: Id): number;
   withLockedRow(
@@ -62,6 +63,10 @@ export async function reencryptBatch<Id>(
   driver: ReencryptDriver<Id>,
 ): Promise<ReencryptResult> {
   const tally = new ReencryptTally();
+
+  if (driver.hasTable !== undefined && !(await driver.hasTable(spec))) {
+    return tally.result();
+  }
 
   for (const id of await driver.candidateIds(spec)) {
     tally.visit(driver.rowId(id), await visitRow(spec, id, driver));

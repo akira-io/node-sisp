@@ -1,4 +1,5 @@
 import type { InvoiceStatus } from './enums/invoice-status';
+import type { TokenStatus } from './enums/token-status';
 import type { TransactionStatus } from './enums/transaction-status';
 
 export interface TransactionRecord {
@@ -149,6 +150,31 @@ export interface BlacklistRecord {
   notes: string | null;
   added_by: string | null;
   expires_at: string | null;
+  created_at: string | null;
+  updated_at: string | null;
+}
+
+export interface TokenRecord {
+  id: number;
+  pos_id: string;
+  owner_reference: string;
+  token: string | null;
+  token_hash: string | null;
+  description: string | null;
+  pan_last4: string | null;
+  minimum_amount_cents: number;
+  max_transactions: number | null;
+  max_amount_cents: number | null;
+  limit_date: string | null;
+  status: TokenStatus;
+  enrollment_merchant_ref: string;
+  enrollment_merchant_session: string;
+  cancellation_merchant_ref: string | null;
+  cancellation_merchant_session: string | null;
+  enrollment_message_id: string | null;
+  cancellation_message_id: string | null;
+  activated_at: string | null;
+  cancelled_at: string | null;
   created_at: string | null;
   updated_at: string | null;
 }

@@ -36,6 +36,10 @@ payment, pass `service-payment` explicitly. This does not change how real callba
 Suites written against an earlier version post to `/sandbox` without a status and expect the callback
 to be submitted for them. Add `status: 'success'` to keep that behaviour.
 
+### Token enrollment in the sandbox
+
+A request with transaction code `5`, such as the one `sisp.tokens.enroll` returns, auto-submits to `/tokens/callback` instead of the payment callback. `success` answers with a signed `A` response (`merchantResp` `'0'`, a random nine digit token, a limit date one year ahead), `failed` with a signed `6` response, `cancelled` with `UserCancelled`, and `tampered` with an `A` response whose fingerprint is invalid. `service-payment` does not apply to an enrollment and answers HTTP 400. The token only appears in the auto-submitting form.
+
 ### What the sandbox cannot prove
 
 The sandbox signs callbacks with `generateCallbackFingerprint`, the same function the verifier

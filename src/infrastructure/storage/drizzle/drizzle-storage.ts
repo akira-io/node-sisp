@@ -1,6 +1,7 @@
 import { DEFAULT_TABLES, type SispTables } from '../../../application/config';
-import type { SispStorage, SispStorageTx } from '../../../core/contracts/storage';
+import type { SispStorage, SispStorageTx, TokenCrypto } from '../../../core/contracts/storage';
 import { PayloadCipher, type PayloadCipherKeys } from '../knex/encryption';
+import { payloadTokenCrypto } from '../payload-token-crypto';
 import type { DrizzleConnection, DrizzleDatabase } from './client';
 import { queryRunner, runInTransaction, runRaw, serialize } from './client';
 import type { DrizzleDialect } from './migrations';
@@ -13,6 +14,7 @@ import { makeMaintenanceRepository } from './repositories/maintenance';
 import { makePaymentIntentRepository } from './repositories/payment-intent';
 import { makeRateLimitRepository } from './repositories/rate-limit';
 import { makeRequestMetadataRepository } from './repositories/request-metadata';
+import { makeTokenRepository } from './repositories/token';
 import { makeTransactionRepository } from './repositories/transaction';
 import { makeTransactionAttemptRepository } from './repositories/transaction-attempt';
 import { makeTransactionItemRepository } from './repositories/transaction-item';
@@ -39,6 +41,7 @@ function repositories(context: RepositoryContext): SispStorageTx {
     blacklist: makeBlacklistRepository(context),
     rateLimits: makeRateLimitRepository(context),
     requestMetadata: makeRequestMetadataRepository(context),
+    tokens: makeTokenRepository(context),
     maintenance: makeMaintenanceRepository(context),
   };
 }
@@ -53,6 +56,7 @@ class DrizzleStorage implements SispStorage {
   readonly blacklist: SispStorageTx['blacklist'];
   readonly rateLimits: SispStorageTx['rateLimits'];
   readonly requestMetadata: SispStorageTx['requestMetadata'];
+  readonly tokens: SispStorageTx['tokens'];
   readonly maintenance: SispStorageTx['maintenance'];
 
   constructor(
@@ -70,7 +74,12 @@ class DrizzleStorage implements SispStorage {
     this.blacklist = built.blacklist;
     this.rateLimits = built.rateLimits;
     this.requestMetadata = built.requestMetadata;
+    this.tokens = built.tokens;
     this.maintenance = built.maintenance;
+  }
+
+  tokenCrypto(): TokenCrypto {
+    return payloadTokenCrypto(this.context.cipher);
   }
 
   async transaction<T>(work: (tx: SispStorageTx) => Promise<T>): Promise<T> {

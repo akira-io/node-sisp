@@ -49,6 +49,7 @@ describe('sisp migrate', () => {
       'Migrated: 0008_add_request_metadata_created_at_index',
       'Migrated: 0009_add_transaction_service_payment_reference',
       'Migrated: 0010_add_transaction_tokenized',
+      'Migrated: 0011_create_tokens_table',
     ]);
   });
 

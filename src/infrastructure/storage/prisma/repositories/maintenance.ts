@@ -25,6 +25,8 @@ export const PRISMA_ENCRYPTED_FIELDS: Record<string, string> = {
   old_values: 'oldValues',
   new_values: 'newValues',
   custom_metadata: 'customMetadata',
+  token: 'token',
+  token_hash: 'tokenHash',
 };
 
 function field(column: string): string {
@@ -46,6 +48,10 @@ export function makeMaintenanceRepository(
 ): MaintenanceRepository {
   const driver: ReencryptDriver<bigint> = {
     cipher,
+
+    async hasTable(spec: ReencryptSpec): Promise<boolean> {
+      return delegate(client, DELEGATE_NAMES[spec.table]) !== undefined;
+    },
 
     async candidateIds(spec: ReencryptSpec): Promise<bigint[]> {
       const rows = await delegate(client, DELEGATE_NAMES[spec.table]).findMany({

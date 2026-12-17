@@ -40,10 +40,21 @@
 | `reconcilePending(options?)` | Batch reconciliation, `{ skipped, checked, reconciled }` |
 | `pruneRequestMetadata(options?)` | Deletes `sisp_request_metadata` rows older than `options.olderThanDays` (falls back to `security.metadataRetentionDays`) and returns `{ deleted }` for the whole run, not for the first batch. The window is required and must be a non-negative integer; `RetentionWindowRequiredError` and `RetentionWindowInvalidError` say which rule was broken. `options.batch` (default 500) must be an integer between 1 and 999 |
 | `countPrunableRequestMetadata(options?)` | Counts what `pruneRequestMetadata` would delete for the same window, without deleting it. Backs `prune-metadata --dry-run` |
-| `rotateEncryptionKey(options?)` | Re-encrypts every stored payload onto the current `appKey` in pages of `options.batch` (default 200, must be an integer between 1 and 999), returns `{ processed, rewritten, current, plaintext, unreadable, vanished, unreadableValues, unreadableValueCount, stoppedEarly, stoppedAtTable }`. `processed` counts rows and equals the sum of the five row counters; `unreadableValues` lists at most the first 50 failed values, each `{ table, id, column, reason }`, while `unreadableValueCount` counts them all. `stoppedEarly` is true when the rotation gave up because nothing in one table was readable, and `stoppedAtTable` names that table, or is `null` when `stoppedEarly` is false. See [Security](07-security.md#rotating-appkey) |
-| `forCredentials(credentials)` | `ScopedSisp` for multi-merchant setups |
+| `rotateEncryptionKey(options?)` | Re-encrypts every stored payload onto the current `appKey`, recomputing `sisp_tokens.token_hash` for every token it re-seals, in pages of `options.batch` (default 200, must be an integer between 1 and 999), returns `{ processed, rewritten, current, plaintext, unreadable, vanished, unreadableValues, unreadableValueCount, stoppedEarly, stoppedAtTable }`. `processed` counts rows and equals the sum of the five row counters; `unreadableValues` lists at most the first 50 failed values, each `{ table, id, column, reason }`, while `unreadableValueCount` counts them all. `stoppedEarly` is true when the rotation gave up because nothing in one table was readable, and `stoppedAtTable` names that table, or is `null` when `stoppedEarly` is false. See [Security](07-security.md#rotating-appkey) |
+| `tokens` | `SispTokens`, see below |
+| `forCredentials(credentials)` | `ScopedSisp` for multi-merchant setups. Its `tokens.enroll` throws `TokenEnrollmentCredentialsError` only when its `posId` or `posAutCode` differs from the default credentials |
 | `signedRetryUrl(id)` / `signedCancelUrl(ref)` | HMAC-signed lifecycle URLs |
 | `destroy()` | Closes the database pool |
+
+### `sisp.tokens`
+
+| Method | Description |
+|--------|-------------|
+| `enroll({ ownerReference, minimumAmount })` | `Promise<PaymentRequest>`. Writes a `pending` row and returns the signed enrollment request. `ownerReference` is trimmed and has 1 to 255 characters; `minimumAmount` is between 0.01 and the configured maximum payment amount |
+| `find(id)` | `Promise<TokenSummary \| null>`, `null` for an unknown id or another point of sale |
+| `listByOwner(ownerReference, options?)` | `Promise<TokenSummary[]>` for the current point of sale, in id order. `options` is `ListTokensOptions` (`{ limit?, afterId? }`): `limit` defaults to 100 and cannot exceed 500, and `afterId` is the id of the last token of the previous page. Out-of-range values throw `SispError` |
+
+`TokenSummary` is `{ id, ownerReference, status, description, panLast4, minimumAmount, maxTransactions, maxAmount, limitDate }`. `TokenStatus` is `pending`, `active`, `failed`, `cancelling` or `cancelled`. The token itself is never part of a summary. See [Token enrollment](05-transaction-management.md#token-enrollment).
 
 ### Events
 
@@ -55,6 +66,8 @@
 | `transaction:refund-prepared` | stateful only (local preparation, not submitted) | `{ transaction, amount, reason }` |
 | `transaction:refunded` | stateful only (a verified total reversal callback settled a prepared total refund) | `{ transaction, amount, reason }` |
 | `transaction:reconciled` | stateful only | `{ transaction }` after a confirmed status is saved |
+| `token:enrolled` / `token:enrollment-failed` | stateful only | `{ token: TokenSummary, reason }` |
+| `token:callback-rejected` | stateful only | `{ reason, merchantRef, merchantSession }`, never the token or the payload |
 
 ### Utilities
 
@@ -66,7 +79,9 @@
 
 ### Errors
 
-`SispError` is the base class for `BlacklistedIdentifierError`, `RateLimitExceededError`, `TransactionNotFoundError`, `TransactionStateError`, `DuplicatePaymentIdentifierError`, `PaymentIntentAlreadyProcessingError`, `IdempotencyKeyReusedError`, `PaymentRetryLimitExceededError`, `UnableToGenerateUniquePaymentIdentifiersError`, `MissingThreeDSecureDataError`, `TransactionStatusTransportError`, `CorrelationRequiredError`, and `RetentionWindowError`.
+`SispError` is the base class for `BlacklistedIdentifierError`, `RateLimitExceededError`, `TransactionNotFoundError`, `TransactionStateError`, `DuplicatePaymentIdentifierError`, `PaymentIntentAlreadyProcessingError`, `IdempotencyKeyReusedError`, `PaymentRetryLimitExceededError`, `UnableToGenerateUniquePaymentIdentifiersError`, `MissingThreeDSecureDataError`, `TransactionStatusTransportError`, `CorrelationRequiredError`, `RetentionWindowError`, `InvalidTokenEnrollmentError`, `TokenEncryptionKeyMissingError` and `TokenEnrollmentCredentialsError`.
+
+`InvalidTokenEnrollmentError` carries `invalidFields` (`ownerReference`, `minimumAmount`, and `merchantRef` or `merchantSession` when a generator returns an identifier that is not exactly 15 characters). `TokenEncryptionKeyMissingError` means the storage has no current encryption key. `TokenEnrollmentCredentialsError` means enrollment was attempted on a scoped instance whose `posId` or `posAutCode` differs from the default credentials. The rejection reasons for the token callback are listed in [Token enrollment](05-transaction-management.md#token-enrollment).
 
 `RetentionWindowError` is itself the base for `RetentionWindowRequiredError`, thrown when neither `olderThanDays` nor `security.metadataRetentionDays` is set, and `RetentionWindowInvalidError`, thrown when the window is negative, fractional or `NaN`. The `prune-metadata` command catches the base class and reports either as a usage error.
 

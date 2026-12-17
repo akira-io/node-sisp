@@ -3,8 +3,10 @@ import type { CallbackPipe, PaymentPipe } from '../core/contracts/pipes';
 import type { SispStorage } from '../core/contracts/storage';
 import { createSispManager, type SispManager } from '../infrastructure/drivers/sisp-manager';
 import { BuildRequestPayloadAction } from './actions/build-request-payload';
+import { FailPendingTokenEnrollmentAction } from './actions/fail-pending-token-enrollment';
 import { FailTransactionAction } from './actions/fail-transaction';
 import { ReconcileTransactionStatusAction } from './actions/reconcile-transaction-status';
+import { RequestTokenEnrollmentAction } from './actions/request-token-enrollment';
 import { UpdateInvoiceStatusAction } from './actions/update-invoice-status';
 import type { ResolvedSispConfig } from './config';
 import type { SispEventEmitter } from './events';
@@ -15,8 +17,17 @@ import { EnsureCallbackMatchesTransaction } from './pipelines/callback/pipes/ens
 import { ResolveTransaction } from './pipelines/callback/pipes/resolve-transaction';
 import { SettleTotalReversal } from './pipelines/callback/pipes/settle-total-reversal';
 import { ValidateFingerprint } from './pipelines/callback/pipes/validate-fingerprint';
+import { HandleTokenCallbackPipeline } from './pipelines/token-callback/handle-token-callback-pipeline';
+import { ApplyTokenOutcome } from './pipelines/token-callback/pipes/apply-token-outcome';
+import { DispatchTokenEvents } from './pipelines/token-callback/pipes/dispatch-token-events';
+import { EnsureTokenCallbackWithinProtocol } from './pipelines/token-callback/pipes/ensure-token-callback-within-protocol';
+import { ParseTokenCallback } from './pipelines/token-callback/pipes/parse-token-callback';
+import { ResolveTokenRequest } from './pipelines/token-callback/pipes/resolve-token-request';
+import { ValidateTokenFingerprint } from './pipelines/token-callback/pipes/validate-token-fingerprint';
 import { BuildSandboxPayloadAction } from './sandbox';
 import type { SispModels } from './sisp';
+import { SispTokens } from './tokens/sisp-tokens';
+import { TokenVault } from './tokens/token-vault';
 
 export interface CredentialScopedServices {
   manager: SispManager;
@@ -25,6 +36,9 @@ export interface CredentialScopedServices {
   callbackPipeline: HandleCallbackPipeline;
   updateInvoiceStatus: UpdateInvoiceStatusAction;
   reconcileTransaction: ReconcileTransactionStatusAction;
+  tokens: SispTokens;
+  tokenCallbackPipeline: HandleTokenCallbackPipeline;
+  failPendingTokenEnrollment: FailPendingTokenEnrollmentAction;
 }
 
 export function wireCredentialScopedServices(
@@ -33,6 +47,7 @@ export function wireCredentialScopedServices(
   events: SispEventEmitter,
   models: SispModels,
   credentialsResolver: CredentialsResolver,
+  assertCanEnrollTokens: () => void = () => {},
 ): CredentialScopedServices {
   const manager = createSispManager(config, credentialsResolver);
   const buildRequestPayload = new BuildRequestPayloadAction(config, credentialsResolver);
@@ -52,6 +67,21 @@ export function wireCredentialScopedServices(
   );
 
   const reconcileTransaction = new ReconcileTransactionStatusAction(manager, storage, events);
+  const tokenVault = () => new TokenVault(storage.tokenCrypto());
+  const tokens = new SispTokens(
+    new RequestTokenEnrollmentAction(config, credentialsResolver, storage.tokens, tokenVault),
+    storage.tokens,
+    credentialsResolver,
+    assertCanEnrollTokens,
+  );
+  const tokenCallbackPipeline = new HandleTokenCallbackPipeline([
+    new DispatchTokenEvents(events),
+    new ParseTokenCallback(),
+    new ValidateTokenFingerprint(credentialsResolver),
+    new EnsureTokenCallbackWithinProtocol(),
+    new ResolveTokenRequest(storage.tokens),
+    new ApplyTokenOutcome(storage, tokenVault),
+  ]);
 
   return {
     manager,
@@ -60,6 +90,13 @@ export function wireCredentialScopedServices(
     callbackPipeline,
     updateInvoiceStatus,
     reconcileTransaction,
+    tokens,
+    tokenCallbackPipeline,
+    failPendingTokenEnrollment: new FailPendingTokenEnrollmentAction(
+      storage,
+      credentialsResolver,
+      events,
+    ),
   };
 }
 

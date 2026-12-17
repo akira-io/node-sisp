@@ -1,6 +1,6 @@
 import type { Column } from 'drizzle-orm';
 import type { SispTables } from '../../../../application/config';
-import { indexName, uniqueName } from './naming';
+import { indexName, uniqueName } from '../../index-naming';
 import type { ColumnSpec, TableSpec } from './spec';
 import { SISP_TABLE_SPECS } from './spec';
 import type { SispDrizzleSchema, SispSchemaTable } from './types';

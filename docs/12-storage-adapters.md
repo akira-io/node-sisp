@@ -1,6 +1,6 @@
 # Storage Adapters
 
-The persistence layer sits behind `SispStorage`, an ORM-neutral port defined in `src/core/contracts/storage.ts`. It describes ten repositories plus a `transaction()` unit-of-work, an optional `migrate?()`, and `destroy()`. No engine types leak through the port.
+The persistence layer sits behind `SispStorage`, an ORM-neutral port defined in `src/core/contracts/storage.ts`. It describes eleven repositories plus a `transaction()` unit-of-work, an optional `migrate?()`, and `destroy()`. No engine types leak through the port.
 
 This port is for consumers who want the package's own tables (`sisp_transactions` and friends). If you already own transaction tables and want none of these repositories, see [Stateless Mode](13-stateless-mode.md) instead.
 
@@ -46,7 +46,7 @@ npm install @prisma/client
 
 **2. Copy the reference schema into your project:**
 
-The package ships a complete Prisma schema covering all nine `sisp_*` tables. Use the bundled CLI command to copy it:
+The package ships a complete Prisma schema covering all ten `sisp_*` tables. Use the bundled CLI command to copy it:
 
 ```bash
 # Copy the full schema (datasource + generator + models) to ./prisma/sisp.prisma
@@ -231,6 +231,14 @@ The shared storage contract runs Knex, Prisma and Drizzle on **SQLite and Postgr
 
 MySQL runs targeted suites against a real `mysql:8` service rather than the whole contract suite. They need `SISP_TEST_MYSQL_URL`, which CI sets. The cases cover the Drizzle rekey pass, concurrent rate-limit hits in Drizzle and knex, and knex's strict-mode checkout, callback record, and metadata retention writes. Everything else on that dialect, including the three divergent code paths (insert without `RETURNING`, `ON DUPLICATE KEY UPDATE`, `longtext` payload columns), is covered by parity tests and by a fake driver. Treat the rest as unverified until [#107](https://github.com/akira-io/node-sisp/issues/107) closes for it.
 
+## Token storage
+
+Vinti4 tokens live in `sisp_tokens`. The knex migration is `0011_create_tokens_table`, and the Prisma schema carries the `SispToken` model; run the migration or regenerate the schema before enrolling. `limit_date` is a `varchar(10)` holding the `yyyy-MM-dd` text SISP sent, not a `date`, so no driver time zone can shift it by a day.
+
+On MySQL with the default collation, `owner_reference` compares without regard to case or accents: `listByOwner('Customer-42')` also returns the tokens of `customer-42`. Use a binary collation on the column, or normalise the reference before enrolling, when those must stay apart.
+
+The migrations have no `down` step. Going back to a release without `sisp_tokens` support leaves the table in place, and running `sisp rotate-key` with that older release re-encrypts every other table but not `sisp_tokens.token`; run `rotate-key` again with this release before retiring the old key. A custom adapter implements the `tokens` repository and `tokenCrypto()`. Its `listByOwner(posId, ownerReference, options?)` returns rows in id order after `options.afterId` (default `0`), at most `options.limit` of them (default 100, at most 500); `tokenListWindow` is not exported, so validate the same bounds and throw for anything outside them. When `tokenCrypto().hasCurrentKey()` is `false`, `sisp.tokens.enroll` fails with `TokenEncryptionKeyMissingError`.
+
 ## Upgrading the schema
 
 Release 1.0.0-beta.6 adds `sisp_payment_intents.request_hash` (knex migration `0006`) and `sisp_transactions.pos_id` (`0007`), and the Prisma schema gains the unique constraints and indexes listed above. Both adapters write the new columns on every insert, so run the migrations before deploying the new package version:
@@ -263,7 +271,9 @@ Knex migration `0010_add_transaction_tokenized` adds `tokenized`, a non-null boo
 tokenized Boolean @default(false)
 ```
 
-`appKey` can be rotated without losing rows: set the new key in `appKey`, keep the old one in `previousAppKeys`, and run `sisp rotate-key`. See [Security](07-security.md#rotating-appkey) for the procedure, the order the steps have to run in, and why the deploy cannot be rolled back afterwards. A key shorter than 32 characters is refused outside sandbox mode, so an installation still holding a short key needs `allowWeakAppKey: true` until the rotation onto a full-length key has finished.
+Knex migration `0011_create_tokens_table` and the `SispToken` Prisma model add `sisp_tokens`. Key rotation does not need them: on knex with `autoMigrate: false` before 0011 has run, on Drizzle with `autoMigrate: false` and a schema migrated by Drizzle Kit before the table existed, or on a Prisma Client generated from a schema without `SispToken`, `sisp rotate-key` skips `sisp_tokens` and rotates the other tables. On PostgreSQL, knex and Drizzle both resolve the configured name through the `search_path`, the way an unqualified query does, keep its capitals, and accept only a table: a view or an index of that name does not count. On the other dialects Drizzle asks the catalog for a table of that exact name (`sqlite_master` on SQLite, `information_schema.tables` in the current database on MySQL) and knex uses its own `schema.hasTable`.
+
+`appKey` can be rotated without losing rows. It takes two deploys before `sisp rotate-key`: the first ships the new key only in `previousAppKeys`, the second promotes it to `appKey`. See [Security](07-security.md#rotating-appkey) for the procedure, the order the steps have to run in, and why the deploy cannot be rolled back afterwards. A key shorter than 32 characters is refused outside sandbox mode, so an installation still holding a short key needs `allowWeakAppKey: true` until the rotation onto a full-length key has finished.
 
 ## Request metadata retention
 
@@ -271,7 +281,7 @@ tokenized Boolean @default(false)
 
 ## Maintenance and key rotation
 
-`MaintenanceRepository.reencryptBatch(spec)` walks one page of a table in id order, decrypting each encrypted column under whatever key wrote it and re-encrypting it under the current key, one row at a time inside a row lock. All three adapters (knex, Prisma, Drizzle) implement it against the same tables and columns: `sisp_transactions.payload`, `sisp_transaction_attempts.payload` and `callback_payload`, `sisp_request_metadata.custom_metadata`, and the `payload` property nested inside `sisp_transaction_logs.old_values`/`new_values`.
+`MaintenanceRepository.reencryptBatch(spec)` walks one page of a table in id order, decrypting each encrypted column under whatever key wrote it and re-encrypting it under the current key, one row at a time inside a row lock. All three adapters (knex, Prisma, Drizzle) implement it against the same tables and columns: `sisp_transactions.payload`, `sisp_transaction_attempts.payload` and `callback_payload`, `sisp_request_metadata.custom_metadata`, `sisp_tokens.token` together with `sisp_tokens.token_hash`, and the `payload` property nested inside `sisp_transaction_logs.old_values`/`new_values`. An `EncryptedColumn` with a `lookupHashColumn` (`token` names `token_hash`) has that column rewritten in the same update whenever the value is re-sealed: the new value is the HMAC-SHA256 of the token under the first key of `tokenCrypto().lookupKeys()`. A lookup column that is empty stays empty.
 
 `sisp_transaction_logs` is the one table where the encrypted value is not a column on its own: `old_values` and `new_values` are JSON documents, and the payload is a property inside that document. `reencryptBatch` parses the document, rekeys the nested `payload` property, and writes the document back, leaving the rest of it untouched.
 
@@ -289,15 +299,17 @@ The rekey pass takes a real row lock only on a server that has one. `tests/stora
 
 ## Custom adapters
 
-Any ORM or persistence library can satisfy the `SispStorage` port. Implement the ten repository interfaces and the `transaction()`, `destroy()`, and optional `migrate?()` methods, then inject the result.
+Any ORM or persistence library can satisfy the `SispStorage` port. Implement the repository interfaces, including `tokens`, and the `tokenCrypto()`, `transaction()`, `destroy()`, and optional `migrate?()` methods, then inject the result.
 
-Every interface a custom adapter has to satisfy is exported from the package entry, along with the argument and return types its methods take: `MaintenanceRepository` with `ReencryptSpec`, `ReencryptResult` and `EncryptedColumn`, and `NewTransaction`, `TransactionChanges`, `TransactionAttemptChanges`, `NewRequestMetadata`, `RateLimitHit`, `BlacklistEntry`, `TransactionItemData`, `ListTransactionsOptions` and `ListByTransactionOptions`. `tests/storage/custom-adapter.test-d.ts` implements the whole port from those exports alone, so the claim is checked rather than asserted:
+`tokenCrypto()` returns the `TokenCrypto` port the vinti4 token vault works through: `hasCurrentKey()`, `seal(token)` (an envelope written with the adapter's cipher), `open(envelope)` and `lookupKeys()` (HMAC keys already derived for the token lookup, the current one first). It never returns a master key. An adapter that encrypts nothing answers `hasCurrentKey()` with `false` and `lookupKeys()` with an empty list, and token enrollment then refuses to start.
+
+Every interface a custom adapter has to satisfy is exported from the package entry, along with the argument and return types its methods take: `TokenCrypto`, `MaintenanceRepository` with `ReencryptSpec`, `ReencryptResult` and `EncryptedColumn`, `TokenRepository` with `TokenRecord`, `NewTokenRecord`, `TokenChanges` and `ListTokensOptions`, and `NewTransaction`, `TransactionChanges`, `TransactionAttemptChanges`, `NewRequestMetadata`, `RateLimitHit`, `BlacklistEntry`, `TransactionItemData`, `ListTransactionsOptions` and `ListByTransactionOptions`. `tests/storage/custom-adapter.test-d.ts` implements the whole port from those exports alone, so the claim is checked rather than asserted:
 
 ```ts
 import type { MaintenanceRepository, SispStorage } from '@akira-io/sisp';
 
 class SequelizeStorage implements SispStorage {
-  // ...implement all ten repositories
+  // ...implement all eleven repositories
 }
 
 const sisp = await createSisp({

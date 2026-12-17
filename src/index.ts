@@ -1,4 +1,5 @@
 export { mapTransactionStatus } from './application/actions/map-transaction-status';
+export type { TokenEnrollmentInput } from './application/actions/request-token-enrollment';
 export type {
   RotateEncryptionKeyFailure,
   RotateEncryptionKeyOptions,
@@ -34,6 +35,8 @@ export {
   SispEventEmitter,
   type SispEventMap,
   type SispEventName,
+  type TokenCallbackRejectedEvent,
+  type TokenEnrollmentEvent,
   type TransactionCancelledEvent,
   type TransactionReconciledEvent,
   type TransactionRefundedEvent,
@@ -65,6 +68,7 @@ export type {
 } from './application/stateless-config';
 export { resolveStatelessConfig } from './application/stateless-config';
 export { StatelessSisp } from './application/stateless-sisp';
+export { SispTokens } from './application/tokens/sisp-tokens';
 export type {
   CallbackOutcome,
   CallbackVerifier,
@@ -91,11 +95,14 @@ export type { SispDriver } from './core/contracts/sisp-driver';
 export type {
   BlacklistRepository,
   InvoiceRepository,
+  PayloadCipherKeys,
   PaymentIntentRepository,
   RateLimitRepository,
   RequestMetadataRepository,
   SispStorage,
   SispStorageTx,
+  TokenCrypto,
+  TokenRepository,
   TransactionAttemptRepository,
   TransactionItemRepository,
   TransactionLogRepository,
@@ -116,6 +123,7 @@ export {
   SUCCESS_MESSAGE_TYPES,
   TOKEN_LIFECYCLE_MESSAGE_TYPES,
 } from './domain/enums/message-type';
+export { TokenStatus } from './domain/enums/token-status';
 export { RefundTransactionCode, TransactionCode } from './domain/enums/transaction-code';
 export { TransactionStatus } from './domain/enums/transaction-status';
 export {
@@ -124,6 +132,7 @@ export {
   DuplicatePaymentIdentifierError,
   IdempotencyKeyReusedError,
   InvalidServicePaymentReferenceError,
+  InvalidTokenEnrollmentError,
   MissingThreeDSecureDataError,
   PaymentIntentAlreadyProcessingError,
   PaymentRetryLimitExceededError,
@@ -132,6 +141,8 @@ export {
   RetentionWindowInvalidError,
   RetentionWindowRequiredError,
   SispError,
+  TokenEncryptionKeyMissingError,
+  TokenEnrollmentCredentialsError,
   TransactionNotFoundError,
   TransactionStateError,
   TransactionStatusTransportError,
@@ -143,6 +154,7 @@ export type {
   InvoiceRecord,
   PaymentIntentRecord,
   RequestMetadataRecord,
+  TokenRecord,
   TransactionAttemptRecord,
   TransactionItemRecord,
   TransactionLogRecord,
@@ -151,10 +163,13 @@ export type {
 export type {
   BlacklistEntry,
   ListByTransactionOptions,
+  ListTokensOptions,
   ListTransactionsOptions,
   NewRequestMetadata,
+  NewTokenRecord,
   NewTransaction,
   RateLimitHit,
+  TokenChanges,
   TransactionAttemptChanges,
   TransactionChanges,
 } from './domain/storage-types';
@@ -181,6 +196,7 @@ export {
   paymentRequestDataFrom,
 } from './domain/value-objects/payment-request-data';
 export { type SispCredentials, sispCredentials } from './domain/value-objects/sisp-credentials';
+export type { TokenSummary } from './domain/value-objects/token-summary';
 export type { TransactionItemData } from './domain/value-objects/transaction-item-data';
 export { SispManager } from './infrastructure/drivers/sisp-manager';
 export {

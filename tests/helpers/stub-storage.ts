@@ -19,11 +19,18 @@ export function stubStorage(): SispStorage {
     blacklist: repository<SispStorage['blacklist']>(),
     rateLimits: repository<SispStorage['rateLimits']>(),
     requestMetadata: repository<SispStorage['requestMetadata']>(),
+    tokens: repository<SispStorage['tokens']>(),
     maintenance: repository<SispStorage['maintenance']>(),
   };
 
   return {
     ...repositories,
+    tokenCrypto: () => ({
+      hasCurrentKey: () => false,
+      seal: unsupported,
+      open: unsupported,
+      lookupKeys: () => [],
+    }),
     transaction: <T>(work: (tx: SispStorageTx) => Promise<T>) => work(repositories),
     destroy: async () => {},
   };

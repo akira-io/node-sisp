@@ -32,7 +32,7 @@ value.
 | `database` | required | `{ client, connection, autoMigrate }` passed to knex. `connection` is typed loosely (`string \| object \| (() => object \| Promise<object>)`) on the main entry so consumers do not need `knex` installed to typecheck; import `SispKnexDatabaseConfig` from `@akira-io/sisp/knex` for the fully-typed knex connection shapes, including knex's connection-provider function form for rotating credentials |
 | `database.autoMigrate` | same as `sandbox` | Bundled knex storage only. Run migrations before deploying if startup migrations are disabled. Injected storage manages its own schema. |
 | `appKey` | `null` | Key for payload encryption (AES-256-GCM) and signed URLs. Required by `createSisp` to persist payloads; at least 32 characters outside sandbox mode |
-| `previousAppKeys` | `[]` | Keys that used to be `appKey`, kept only so rows they encrypted stay readable during a rotation. Cannot be combined with a caller-provided `storage`; see below |
+| `previousAppKeys` | `[]` | Keys that used to be `appKey`, or the key about to become it, kept only so rows they encrypted stay readable and their tokens stay findable during a [rotation](07-security.md#rotating-appkey). Cannot be combined with a caller-provided `storage`; see below |
 | `baseUrl` | `''` | Absolute origin used when building route URLs |
 | `basePath` | `'/sisp'` | Mount path of the HTTP routes. Normalized to a leading slash and no trailing slash, so `pay`, `/pay` and `/pay/` all resolve to `/pay` |
 | `urlMerchantResponse` | callback route | Where SISP posts the payment result |
@@ -44,7 +44,7 @@ value.
 | `allowWeakAppKey` | `false` | Accept an `appKey` shorter than 32 characters outside sandbox mode, for installations that still have to rotate |
 | `idempotency.excludeFromHash` | `_token`, `_csrf`, `_method`, `csrf_token`, `authenticity_token` | Body fields left out of the idempotency request hash, on top of `idempotency.requestKeys` |
 | `allowRetry` | `true` | Enables the retry flow for failed payments |
-| `tables` | `sisp_*` | Override any of the package table names |
+| `tables` | `sisp_*` | Override any of the package table names, including `tables.tokens` (default `sisp_tokens`) |
 
 ### `previousAppKeys` with your own storage
 
@@ -64,6 +64,8 @@ const storage = createPrismaStorage(
   { provider: 'postgresql' },
 );
 ```
+
+Vinti4 tokens are sealed and looked up through the port the adapter exposes as `storage.tokenCrypto()`, never with `appKey` from the `createSisp` config, so a token sealed under the previous key stays readable for as long as the adapter carries that key.
 
 The rotation procedure in [Security](07-security.md#rotating-appkey) is otherwise the same.
 
@@ -136,6 +138,8 @@ identifierGeneration: {
 
 > SISP caps `merchantRef` and `merchantSession` at **15 characters**. Longer values are truncated by the gateway before it recomputes the request fingerprint, so the payment is rejected with `messageType=6 / Fingerprint Invalid` and the card page never loads. The built-in generators stay within 15 characters; keep any custom generator within the limit too.
 
+Token requests need an exact width, not just the limit: for `sisp.tokens.enroll`, both generators must return exactly 15 characters with no leading or trailing spaces. The fingerprint of the SISP `A` response joins `merchantRef` and `merchantSession` with no separator, so with variable widths the pairs `('1', '23')` and `('12', '3')` would be signed as the same string. `enroll` refuses any other width with `InvalidTokenEnrollmentError` before it signs or stores anything. The built-in generators always return 15 characters.
+
 ## Extension points
 
 | Key | Description |
@@ -144,7 +148,7 @@ identifierGeneration: {
 | `pipelines.payment` | `(defaults) => pipes` to reorder, remove, or add payment pipes |
 | `pipelines.callback` | Same for the callback pipeline. The defaults are `ResolveTransaction`, `ValidateFingerprint`, `SettleTotalReversal`, `EnsureCallbackMatchesTransaction`, `ApplyTransactionStatus`, `DispatchPaymentEvents`, in that order; pick pipes by `pipe.constructor.name` rather than by position |
 | `onEventListenerError` | Receives errors thrown by event listeners, and nothing else |
-| `onSideEffectError` | Stateful mode only. Receives errors from the audit side effects the package swallows: `create_invoice_stub`, `store_request_metadata`, `update_invoice_status`, `resolve_retry_availability`, `load_current_attempt`, `cancel_user_cancelled_transaction`. Stateless mode performs none of them, so it never fires |
+| `onSideEffectError` | Stateful mode only. Receives errors from the audit side effects the package swallows: `create_invoice_stub`, `store_request_metadata`, `update_invoice_status`, `resolve_retry_availability`, `load_current_attempt`, `cancel_user_cancelled_transaction`, `fail_user_cancelled_token_enrollment`. Stateless mode performs none of them, so it never fires |
 
 ```ts
 const sisp = await createSisp({

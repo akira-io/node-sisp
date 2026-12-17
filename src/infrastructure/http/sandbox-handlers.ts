@@ -5,7 +5,9 @@ import {
   OBSERVED_SANDBOX_DECLINE,
   type SandboxErrorOverrides,
   type SandboxStatus,
+  TAMPERED_FINGERPRINT,
 } from '../../application/sandbox';
+import { TransactionCode } from '../../domain/enums/transaction-code';
 import { callbackPayloadToFormFields } from '../../domain/value-objects/callback-payload';
 import { paymentRequestDataFrom } from '../../domain/value-objects/payment-request-data';
 import { allCountries } from '../../support/countries';
@@ -13,8 +15,6 @@ import { renderAutoSubmitForm } from './auto-submit-form';
 import type { HttpRequestInfo } from './request-info';
 import { type HttpResult, html, json } from './results';
 import { renderSandboxChooser } from './sandbox-chooser';
-
-const TAMPERED_FINGERPRINT = 'tampered-fingerprint';
 
 export interface SandboxHandlersDeps {
   config: ResolvedSharedConfig;
@@ -44,7 +44,9 @@ export class SandboxHandlers {
       );
     }
 
-    const callbackUrl = routeUrl(config, 'callback');
+    const requestData = paymentRequestDataFrom({ ...input, amount: input.amount ?? '0' });
+    const isEnrollment = requestData.transactionCode === TransactionCode.EnrollmentRequest;
+    const callbackUrl = routeUrl(config, isEnrollment ? 'tokens/callback' : 'callback');
 
     if (status === 'cancelled') {
       return html(
@@ -66,10 +68,19 @@ export class SandboxHandlers {
       );
     }
 
+    if (isEnrollment && status === 'service-payment') {
+      return json(
+        { message: 'The service-payment outcome does not apply to a token enrollment request.' },
+        400,
+      );
+    }
+
     return html(
       renderAutoSubmitForm(
         callbackUrl,
-        this.callbackFields(input, status),
+        isEnrollment && (status === 'success' || status === 'tampered')
+          ? this.deps.buildSandboxPayload.enrollmentFields(requestData, status)
+          : this.callbackFields(input, status),
         'SISP Sandbox - Processing',
       ),
     );

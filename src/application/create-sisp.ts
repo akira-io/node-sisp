@@ -122,6 +122,8 @@ export async function createSisp(config: SispConfig): Promise<Sisp> {
     rateLimits,
     urlSigner,
     events,
+    tokenCallbackPipeline: services.tokenCallbackPipeline,
+    failPendingTokenEnrollment: services.failPendingTokenEnrollment,
   });
 
   return new Sisp(
@@ -139,6 +141,7 @@ export async function createSisp(config: SispConfig): Promise<Sisp> {
     services.reconcileTransaction,
     urlSigner,
     statefulVerifier,
+    services.tokens,
   );
 }
 

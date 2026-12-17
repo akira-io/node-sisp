@@ -176,3 +176,33 @@ CREATE TABLE IF NOT EXISTS "sisp_request_metadata" (
   "created_at" DATETIME,
   "updated_at" DATETIME
 );
+
+CREATE TABLE IF NOT EXISTS "sisp_tokens" (
+  "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  "pos_id" TEXT NOT NULL,
+  "owner_reference" TEXT NOT NULL,
+  "token" TEXT,
+  "token_hash" TEXT,
+  "description" TEXT,
+  "pan_last4" TEXT,
+  "minimum_amount_cents" BIGINT NOT NULL,
+  "max_transactions" INTEGER,
+  "max_amount_cents" BIGINT,
+  "limit_date" TEXT,
+  "status" TEXT NOT NULL DEFAULT 'pending',
+  "enrollment_merchant_ref" TEXT NOT NULL,
+  "enrollment_merchant_session" TEXT NOT NULL,
+  "cancellation_merchant_ref" TEXT,
+  "cancellation_merchant_session" TEXT,
+  "enrollment_message_id" TEXT,
+  "cancellation_message_id" TEXT,
+  "activated_at" DATETIME,
+  "cancelled_at" DATETIME,
+  "created_at" DATETIME,
+  "updated_at" DATETIME
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "sisp_tokens_pos_id_token_hash_key" ON "sisp_tokens"("pos_id", "token_hash");
+CREATE UNIQUE INDEX IF NOT EXISTS "sisp_tokens_enrollment_merchant_ref_enrollment_merchant_session_key" ON "sisp_tokens"("enrollment_merchant_ref", "enrollment_merchant_session");
+CREATE UNIQUE INDEX IF NOT EXISTS "sisp_tokens_cancellation_merchant_ref_cancellation_merchant_session_key" ON "sisp_tokens"("cancellation_merchant_ref", "cancellation_merchant_session");
+CREATE INDEX IF NOT EXISTS "sisp_tokens_owner_reference_idx" ON "sisp_tokens"("owner_reference");

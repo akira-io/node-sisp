@@ -1,5 +1,5 @@
 import type { SispTables } from '../../../application/config';
-import { indexName, MYSQL_IDENTIFIER_LIMIT, uniqueName } from './schema/naming';
+import { indexName, MYSQL_IDENTIFIER_LIMIT, uniqueName } from '../index-naming';
 import type { ColumnSpec, ColumnType, TableSpec } from './schema/spec';
 import { DEFAULT_STRING_LENGTH, SISP_TABLE_SPECS } from './schema/spec';
 

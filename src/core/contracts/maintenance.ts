@@ -2,11 +2,13 @@ export type EncryptedTableKey =
   | 'transactions'
   | 'transactionAttempts'
   | 'transactionLogs'
-  | 'requestMetadata';
+  | 'requestMetadata'
+  | 'tokens';
 
 export interface EncryptedColumn {
   name: string;
   nestedProperty?: string;
+  lookupHashColumn?: string;
 }
 
 export interface ReencryptSpec {
@@ -54,4 +56,5 @@ export const ENCRYPTED_COLUMNS: readonly {
     ],
   },
   { table: 'requestMetadata', columns: [{ name: 'custom_metadata' }] },
+  { table: 'tokens', columns: [{ name: 'token', lookupHashColumn: 'token_hash' }] },
 ];

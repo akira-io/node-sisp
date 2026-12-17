@@ -9,12 +9,15 @@ The core exposes pure handlers (`sisp.handlers.*`) that take a normalized reques
 | POST | `/payment` | Validate, persist, and render the gateway form as **HTML** (auto-submitting) |
 | POST | `/payment/intent` | Same validate + persist, but return the gateway target as **JSON** for a SPA |
 | GET, POST | `/callback` | Payment result page and gateway notification |
+| GET, POST | `/tokens/callback` | Token enrollment notification from SISP (`A`, `6`) and the `UserCancelled` return; redirects to `redirectUrl` |
 | GET, POST | `/retry-payment` | Signed retry flow |
 | GET | `/cancel` | Signed cancel flow |
 | GET, POST | `/sandbox` | Local fake gateway (sandbox mode only) |
 | GET | `/countries` | ISO country catalog with numeric codes and flags |
 | GET | `/transactions/:ref` | Transaction status as JSON (`{ ref, status, amount, messageType, detail, error }`); `404` if unknown, `429` past the per-IP limit, `403` when `authorizeTransactionStatus` denies it (allowed by default; the hook runs after the per-IP limit) |
 | POST | `/refund/:transaction` | Refund, `429` past the per-IP limit, denied unless `authorizeRefund` allows it (the hook runs after the per-IP limit) |
+
+A proxy, WAF or firewall that allow-lists the SISP callback path must allow `{basePath}/tokens/callback` as well: token enrollment requests always name it as their `urlMerchantResponse`, whatever `urlMerchantResponse` the configuration sets for payments.
 
 Mount the adapter at `basePath` (default `/sisp`) so the signed URLs and the sandbox endpoint resolve correctly. Express and Fastify mount wherever you register them; the Nest module reads `basePath` off the instance and mounts its controller there for you.
 

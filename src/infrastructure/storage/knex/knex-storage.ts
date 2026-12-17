@@ -1,6 +1,7 @@
 import type { Knex } from 'knex';
 import type { SispDatabaseConfig, SispTables } from '../../../application/config';
-import type { SispStorage, SispStorageTx } from '../../../core/contracts/storage';
+import type { SispStorage, SispStorageTx, TokenCrypto } from '../../../core/contracts/storage';
+import { payloadTokenCrypto } from '../payload-token-crypto';
 import { runMigrations } from './auto-migrate';
 import { createKnexInstance } from './create-knex';
 import { PayloadCipher, type PayloadCipherKeys } from './encryption';
@@ -10,6 +11,7 @@ import { Maintenance } from './models/maintenance';
 import { PaymentIntent } from './models/payment-intent';
 import { RateLimit } from './models/rate-limit';
 import { RequestMetadata } from './models/request-metadata';
+import { Token } from './models/token';
 import { Transaction } from './models/transaction';
 import { TransactionAttempt } from './models/transaction-attempt';
 import { TransactionItem } from './models/transaction-item';
@@ -25,13 +27,14 @@ export class KnexStorage implements SispStorage {
   readonly blacklist: Blacklist;
   readonly rateLimits: RateLimit;
   readonly requestMetadata: RequestMetadata;
+  readonly tokens: Token;
   readonly maintenance: Maintenance;
 
   private constructor(
     private readonly db: Knex,
     private readonly database: Required<SispDatabaseConfig>,
     private readonly tables: SispTables,
-    cipher: PayloadCipher,
+    private readonly cipher: PayloadCipher,
   ) {
     this.transactions = new Transaction(db, tables, cipher);
     this.transactionItems = new TransactionItem(db, tables);
@@ -42,6 +45,7 @@ export class KnexStorage implements SispStorage {
     this.blacklist = new Blacklist(db, tables);
     this.rateLimits = new RateLimit(db, tables);
     this.requestMetadata = new RequestMetadata(db, tables, cipher);
+    this.tokens = new Token(db, tables);
     this.maintenance = new Maintenance(db, tables, cipher);
   }
 
@@ -54,6 +58,10 @@ export class KnexStorage implements SispStorage {
     const cipher = new PayloadCipher(appKey);
 
     return new KnexStorage(db, database, tables, cipher);
+  }
+
+  tokenCrypto(): TokenCrypto {
+    return payloadTokenCrypto(this.cipher);
   }
 
   async transaction<T>(work: (tx: SispStorageTx) => Promise<T>): Promise<T> {
@@ -87,6 +95,7 @@ export class KnexStorage implements SispStorage {
       blacklist: this.blacklist.withConnection(trx),
       rateLimits: this.rateLimits.withConnection(trx),
       requestMetadata: this.requestMetadata.withConnection(trx),
+      tokens: this.tokens.withConnection(trx),
       maintenance: this.maintenance.withConnection(trx),
     };
   }

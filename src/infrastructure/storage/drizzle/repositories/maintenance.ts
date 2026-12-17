@@ -10,12 +10,17 @@ import type { DrizzleRow } from '../client';
 import { runInTransaction } from '../client';
 import { drizzleColumnCodec } from '../column-codecs';
 import { normalizeRow } from '../mapping';
+import { drizzleTableExists } from '../table-exists';
 import type { RepositoryContext } from './context';
 import { gateway, scopedContext } from './context';
 
 export function makeMaintenanceRepository(context: RepositoryContext): MaintenanceRepository {
   const driver: ReencryptDriver<number> = {
     cipher: context.cipher,
+
+    async hasTable(spec: ReencryptSpec): Promise<boolean> {
+      return drizzleTableExists(context.connection, context.tables[spec.table]);
+    },
 
     async candidateIds(spec: ReencryptSpec): Promise<number[]> {
       const table = gateway(context, spec.table);

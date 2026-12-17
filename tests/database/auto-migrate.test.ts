@@ -32,6 +32,7 @@ describe('runMigrations', () => {
       '0008_add_request_metadata_created_at_index',
       '0009_add_transaction_service_payment_reference',
       '0010_add_transaction_tokenized',
+      '0011_create_tokens_table',
     ]);
 
     for (const table of Object.values(DEFAULT_TABLES)) {
@@ -49,7 +50,7 @@ describe('runMigrations', () => {
 
     const rows = await db(MIGRATIONS_TABLE).select('name');
 
-    expect(rows).toHaveLength(10);
+    expect(rows).toHaveLength(11);
   });
 
   it('serializes concurrent migration runs', async () => {
@@ -70,8 +71,9 @@ describe('runMigrations', () => {
       '0008_add_request_metadata_created_at_index',
       '0009_add_transaction_service_payment_reference',
       '0010_add_transaction_tokenized',
+      '0011_create_tokens_table',
     ]);
-    expect(await db(MIGRATIONS_TABLE).select('name')).toHaveLength(10);
+    expect(await db(MIGRATIONS_TABLE).select('name')).toHaveLength(11);
   });
 
   it('survives a lost control table when the schema already exists', async () => {
@@ -91,6 +93,7 @@ describe('runMigrations', () => {
       '0008_add_request_metadata_created_at_index',
       '0009_add_transaction_service_payment_reference',
       '0010_add_transaction_tokenized',
+      '0011_create_tokens_table',
     ]);
     expect(await db.schema.hasTable(DEFAULT_TABLES.transactions)).toBe(true);
   });
