@@ -20,13 +20,6 @@ import type {
   TransactionAttemptRepository,
   TransactionRepository,
 } from '../../core/contracts/storage';
-import {
-  BlacklistedIdentifierError,
-  IdempotencyKeyReusedError,
-  PaymentIntentAlreadyProcessingError,
-  PaymentRetryLimitExceededError,
-  RateLimitExceededError,
-} from '../../domain/errors/exceptions';
 import type { TransactionAttemptRecord } from '../../domain/records';
 import {
   type PaymentRequest,
@@ -38,6 +31,7 @@ import type { SispManager } from '../drivers/sisp-manager';
 import { renderAutoSubmitForm } from './auto-submit-form';
 import { CallbackHandlers } from './callback-handlers';
 import { buildGatewayFormAction } from './gateway-form-action';
+import { guardErrorResult } from './guard-error-result';
 import { LifecycleHandlers } from './lifecycle-handlers';
 import { PaymentContextResolver } from './payment-context-resolver';
 import { callbackErrorFrom } from './payment-response';
@@ -202,7 +196,7 @@ export class SispHttpHandlers implements StatelessHttpHandlers {
         (await this.paymentContexts.resolve(request)).requirePaymentRequest(),
       );
     } catch (error) {
-      return this.guardErrorResult(error);
+      return guardErrorResult(error);
     }
   }
 
@@ -224,7 +218,7 @@ export class SispHttpHandlers implements StatelessHttpHandlers {
         ref: paymentRequest.merchantRef,
       });
     } catch (error) {
-      return this.guardErrorResult(error);
+      return guardErrorResult(error);
     }
   }
 
@@ -277,24 +271,5 @@ export class SispHttpHandlers implements StatelessHttpHandlers {
     const ip = resolved ? resolved : request.ip;
 
     return ip === request.ip ? request : { ...request, ip };
-  }
-
-  private guardErrorResult(error: unknown): HttpResult {
-    if (error instanceof BlacklistedIdentifierError) {
-      return json({ message: error.message }, 403);
-    }
-    if (error instanceof RateLimitExceededError) {
-      return json({ message: error.message }, 429);
-    }
-    if (error instanceof PaymentIntentAlreadyProcessingError) {
-      return json({ message: error.message }, 409);
-    }
-    if (error instanceof IdempotencyKeyReusedError) {
-      return json({ message: error.message }, 409);
-    }
-    if (error instanceof PaymentRetryLimitExceededError) {
-      return json({ message: error.message }, 409);
-    }
-    throw error;
   }
 }

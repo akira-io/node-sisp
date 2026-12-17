@@ -11,6 +11,7 @@ import { generateCallbackFingerprint } from '../../src/infrastructure/fingerprin
 import { computeToken } from '../../src/infrastructure/fingerprints/token';
 import { sispRoutes } from '../../src/presentation/express';
 import { extractForm } from '../helpers/auto-submit-form';
+import { requireKnex } from '../helpers/knex';
 
 const POS_AUT_CODE = 'TEST_POS_AUT_CODE';
 
@@ -161,6 +162,27 @@ describe('service payment', () => {
     } finally {
       await clientCoded.destroy();
     }
+  });
+
+  it('answers 400 when a replayed checkout intent cannot recover its service reference', async () => {
+    const checkout = { ...serviceBody, idempotency_key: 'legacy-service-intent' };
+
+    await request(app).post('/sisp/payment').type('form').send(checkout).expect(200);
+
+    const [created] = await requireKnex(sisp)(sisp.config.tables.transactions);
+    await requireKnex(sisp)(sisp.config.tables.transactions)
+      .where('id', created.id)
+      .update({ entity_code: null, reference_number: null });
+    await sisp.models.transactions.update(Number(created.id), {
+      payload: {},
+      status: 'failed',
+      transaction_id: 'TID-FAILED',
+      message_type: '13',
+    });
+
+    const replay = await request(app).post('/sisp/payment').type('form').send(checkout).expect(400);
+
+    expect(replay.body.message).toContain('Invalid fields: entityCode, referenceNumber.');
   });
 
   it('keeps a purchase when the entity or reference is longer than the column', async () => {
