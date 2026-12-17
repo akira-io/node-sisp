@@ -1,6 +1,6 @@
-import { createHmac } from 'node:crypto';
 import type { TokenCrypto } from '../../core/contracts/storage';
 import { TokenEncryptionKeyMissingError } from '../../domain/errors/exceptions';
+import { tokenLookupHash } from '../../support/token-lookup-hash';
 
 export interface SealedToken {
   ciphertext: string;
@@ -15,7 +15,7 @@ export class TokenVault {
 
     return {
       ciphertext: this.crypto.seal(digits),
-      hash: lookupHash(this.currentLookupKey(), digits),
+      hash: tokenLookupHash(this.currentLookupKey(), digits),
     };
   }
 
@@ -26,13 +26,13 @@ export class TokenVault {
   }
 
   hash(token: string): string {
-    return lookupHash(this.currentLookupKey(), this.normalize(token));
+    return tokenLookupHash(this.currentLookupKey(), this.normalize(token));
   }
 
   lookupHashes(token: string): string[] {
     const digits = this.normalize(token);
 
-    return [...new Set(this.crypto.lookupKeys().map((key) => lookupHash(key, digits)))];
+    return [...new Set(this.crypto.lookupKeys().map((key) => tokenLookupHash(key, digits)))];
   }
 
   assertCurrentKey(): void {
@@ -64,8 +64,4 @@ export class TokenVault {
 
     return digits;
   }
-}
-
-function lookupHash(key: Buffer, token: string): string {
-  return createHmac('sha256', key).update(token, 'utf8').digest('hex');
 }

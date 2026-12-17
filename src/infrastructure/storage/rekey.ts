@@ -1,4 +1,5 @@
 import type { EncryptedColumn } from '../../core/contracts/maintenance';
+import { tokenLookupHash } from '../../support/token-lookup-hash';
 import { looksLikeEnvelope, type PayloadCipher } from './knex/encryption';
 
 export type RekeyOutcome =
@@ -72,7 +73,10 @@ export function rekeyRow(
       const outcome = rekeyColumn(cipher, read(column), column);
 
       if (outcome.status === 'rewritten') {
-        changes.push({ column, value: outcome.value });
+        changes.push(
+          { column, value: outcome.value },
+          ...rehashedLookup(cipher, column, outcome.value, read),
+        );
       }
 
       if (outcome.status === 'plaintext') {
@@ -88,6 +92,31 @@ export function rekeyRow(
   }
 
   return { changes, failures, plaintext };
+}
+
+function rehashedLookup(
+  cipher: PayloadCipher,
+  column: EncryptedColumn,
+  sealed: unknown,
+  read: (column: EncryptedColumn) => unknown,
+): RekeyChange[] {
+  if (column.lookupHashColumn === undefined) {
+    return [];
+  }
+
+  const hashColumn: EncryptedColumn = { name: column.lookupHashColumn };
+  const [currentKey] = cipher.tokenLookupKeys();
+  const token = cipher.read(sealed);
+
+  if (
+    (read(hashColumn) ?? null) === null ||
+    currentKey === undefined ||
+    typeof token !== 'string'
+  ) {
+    return [];
+  }
+
+  return [{ column: hashColumn, value: tokenLookupHash(currentKey, token) }];
 }
 
 function rekeyValue(cipher: PayloadCipher, value: unknown): RekeyOutcome {

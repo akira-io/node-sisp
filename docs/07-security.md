@@ -23,7 +23,7 @@ Rotating the key does not happen by editing configuration and redeploying. Follo
 1. Put the new key in `appKey` and the key it replaces in `previousAppKeys`. On Prisma, Drizzle or an injected knex storage, `previousAppKeys` is refused next to a caller-provided `storage`: pass `{ current, previous }` to the adapter factory instead, as [Configuration](02-configuration.md#previousappkeys-with-your-own-storage) shows.
 2. Deploy.
 3. Run `sisp rotate-key`.
-4. Only after the command finishes, remove the old key from `previousAppKeys`.
+4. Only after the command finishes, remove the old key from `previousAppKeys`. The command has by then also recomputed `sisp_tokens.token_hash` under the new key, so the duplicate check on vinti4 tokens keeps finding every active token once the old key is gone.
 
 **Running `sisp rotate-key` makes the deploy irreversible.** Rows rewritten under the new key carry the `sisp.v2:<kid>:` prefix. A release older than this one reads that prefix as plaintext, hands the caller the literal envelope string instead of the payload, and re-encrypts it on the next write, producing a row that neither release can decrypt. Once step 3 has started, rolling back to a release older than this one corrupts data. Roll forward instead: keep both keys configured and re-run the command.
 
@@ -74,7 +74,7 @@ A consumer reading the column directly with SQL, without going through `PayloadC
 
 The token SISP issues is stored encrypted in `sisp_tokens.token`. Duplicate detection uses `sisp_tokens.token_hash`, an HMAC of the token. Both go through the token port of the storage (`SispStorage.tokenCrypto()`), not through `config.appKey` directly: with a caller-provided storage the adapter decides which keys apply. The port seals and opens with the adapter's cipher and hands out only HMAC keys already derived for the lookup; the master `appKey` and `previousAppKeys` never leave the adapter, and the cipher keeps only derived keys after construction. Without a current key `sisp.tokens.enroll` throws `TokenEncryptionKeyMissingError`.
 
-Rotation re-encrypts `token` under the current key but does not recompute `token_hash`. After a key is removed from `previousAppKeys`, a token whose hash was computed with that key is no longer found by the duplicate check, so the same card can be enrolled again. Keep an old key until the affected tokens are cancelled, or accept that exposure.
+Rotation re-encrypts `token` under the current key and, in the same row write, recomputes `token_hash` with the lookup key derived from the current key. A row whose `token_hash` is empty (a failed or cancelled token) keeps it empty. Between the deploy and the end of the rotation, the duplicate check also tries the hashes of the keys in `previousAppKeys`, so a token hashed under the old key is still found.
 
 The enrollment response (`messageType` `A`) is verified with its own fingerprint over the issued token and its limits, taken from the code example of the development package, section 4.7. The check runs before any database access: a response whose fields fall outside the protocol is rejected as `malformed_token_callback`, and one with an invalid fingerprint as `invalid_callback_fingerprint`, both without reading or writing `sisp_tokens`. The token never appears in events, HTTP responses or logs; in the sandbox it only travels in the auto-submitting form that stands in for the SISP post.
 

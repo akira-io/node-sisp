@@ -18,7 +18,7 @@ function tokenColumns() {
 
 export function runTokenRekeyContract(getSubject: GetContractSubject): void {
   describe('maintenance.reencryptBatch over the tokens table', () => {
-    it('re-seals the token under the new key and leaves its lookup hash alone', async () => {
+    it('re-seals the token under the new key and recomputes its lookup hash', async () => {
       const subject = getSubject();
       const token = await activated(subject.storage, 'REKEY');
       const rotate = await subject.withKeys({
@@ -40,7 +40,8 @@ export function runTokenRekeyContract(getSubject: GetContractSubject): void {
 
       expect(after?.token).toMatch(/^sisp\.v2:/);
       expect(after?.token).not.toBe(token.token);
-      expect(after?.token_hash).toBe(token.token_hash);
+      expect(after?.token_hash).not.toBe(token.token_hash);
+      expect(after?.token_hash).toBe(tokenVaultFor({ current: ROTATION_KEY }).hash(CONTRACT_TOKEN));
       expect(tokenVaultFor({ current: ROTATION_KEY }).open(after?.token as string)).toBe(
         CONTRACT_TOKEN,
       );
@@ -48,6 +49,53 @@ export function runTokenRekeyContract(getSubject: GetContractSubject): void {
         (await rotate.tokens.findActiveByHash(CONTRACT_POS_ID, vault.lookupHashes(CONTRACT_TOKEN)))
           ?.id,
       ).toBe(token.id);
+    });
+
+    it('finds the token by the new key alone once the old key is retired', async () => {
+      const subject = getSubject();
+      const token = await activated(subject.storage, 'RETIRE');
+      const rotate = await subject.withKeys({
+        current: ROTATION_KEY,
+        previous: [CONTRACT_APP_KEY],
+      });
+
+      await rotate.maintenance.reencryptBatch({
+        table: 'tokens',
+        columns: tokenColumns(),
+        afterId: token.id - 1,
+        limit: 1,
+      });
+
+      const retired = tokenVaultFor({ current: ROTATION_KEY });
+
+      expect(
+        (
+          await rotate.tokens.findActiveByHash(
+            CONTRACT_POS_ID,
+            retired.lookupHashes(CONTRACT_TOKEN),
+          )
+        )?.id,
+      ).toBe(token.id);
+    });
+
+    it('leaves a row without a lookup hash without one', async () => {
+      const subject = getSubject();
+      const active = await activated(subject.storage, 'NOHASH');
+      const cleared = await subject.storage.tokens.update(active.id, { token_hash: null });
+      const rotate = await subject.withKeys({
+        current: ROTATION_KEY,
+        previous: [CONTRACT_APP_KEY],
+      });
+
+      const result = await rotate.maintenance.reencryptBatch({
+        table: 'tokens',
+        columns: tokenColumns(),
+        afterId: cleared.id - 1,
+        limit: 1,
+      });
+
+      expect(result).toMatchObject({ rewritten: 1 });
+      expect((await rotate.tokens.findById(cleared.id))?.token_hash).toBeNull();
     });
   });
 }

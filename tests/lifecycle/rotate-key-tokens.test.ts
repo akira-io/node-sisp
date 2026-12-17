@@ -82,7 +82,8 @@ describe('Sisp.rotateEncryptionKey over stored tokens', () => {
     expect(rotated.token).toMatch(/^sisp\.v2:/);
     expect(rotated.token).not.toBe(original.token);
     expect(rotated.token).not.toContain(TOKEN);
-    expect(rotated.token_hash).toBe(original.token_hash);
+    expect(rotated.token_hash).not.toBe(original.token_hash);
+    expect(rotated.token_hash).toBe(tokenVaultFor({ current: 'new-key' }).hash(TOKEN));
     expect(tokenVaultFor({ current: 'new-key' }).open(rotated.token)).toBe(TOKEN);
   });
 });

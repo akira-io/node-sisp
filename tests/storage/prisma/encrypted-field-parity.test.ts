@@ -3,13 +3,17 @@ import { ENCRYPTED_COLUMNS } from '../../../src/core/contracts/maintenance';
 import { PRISMA_ENCRYPTED_FIELDS } from '../../../src/infrastructure/storage/prisma/repositories/maintenance';
 
 const declared = [
-  ...new Set(ENCRYPTED_COLUMNS.flatMap(({ columns }) => columns.map((c) => c.name))),
+  ...new Set(
+    ENCRYPTED_COLUMNS.flatMap(({ columns }) =>
+      columns.flatMap((c) => [c.name, ...(c.lookupHashColumn ? [c.lookupHashColumn] : [])]),
+    ),
+  ),
 ]
   .sort()
   .join(',');
 
 describe('prisma encrypted field map', () => {
-  it('names exactly the columns ENCRYPTED_COLUMNS declares', () => {
+  it('names exactly the columns ENCRYPTED_COLUMNS declares, lookup hashes included', () => {
     expect(Object.keys(PRISMA_ENCRYPTED_FIELDS).sort().join(',')).toBe(declared);
   });
 
