@@ -15,18 +15,56 @@ Open an issue at https://github.com/akira-io/node-sisp/issues. Include:
 
 1. Fork the repo and create a branch from `main`.
 2. Add tests for the change.
-3. Run the full test command from the README before pushing.
-4. Use conventional commit messages — the changelog is generated from
-   them via [git-cliff](https://git-cliff.org).
+3. Run the checks listed under [Running the checks locally](#running-the-checks-locally)
+   before pushing.
+4. Follow the [conventions](#conventions) below.
 5. Open the PR against `main`. Keep the diff focused: refactors,
    feature work, and dependency bumps belong in separate PRs.
 
-## Style
+## Conventions
 
-- Match the existing project conventions (formatter / linter outputs
-  are the source of truth).
-- No drive-by refactors in feature PRs.
-- No emojis in code, copy, commit messages, or PR descriptions.
+Rules marked CI fail the `conventions` or `test` job and block the pull
+request. The others are checked in review.
+
+- Conventional Commits on every commit: `type(scope): subject`, with type
+  one of `feat`, `fix`, `perf`, `refactor`, `docs`, `style`, `test`, `ci`,
+  `chore` (the groups in `cliff.toml`). Merge commits are ignored. (CI)
+- A breaking change puts `!` before the colon: `feat(storage)!: rename the
+  transactions table`. A `BREAKING CHANGE:` footer can explain it but does
+  not replace the `!`.
+- One subject per commit. Split unrelated changes into separate commits.
+- No comments in `.ts` and `.js` files under `src/`, `tests/` and
+  `scripts/`. Name things so the code explains itself. Allowed: `// TODO:`,
+  `// FIXME:`, `biome-ignore`, `@ts-expect-error`, `@ts-ignore`, shebangs.
+  Generated files are exempt. (CI)
+- At most 300 lines per file in `src/` and `tests/`, generated files
+  excepted. Split the file rather than raising the limit. (CI, via
+  `npm run lint`)
+- A pull request that changes `src/` also changes `tests/`. (CI)
+- No secrets in any commit of the pull request, checked with gitleaks. (CI)
+- No emojis in code, docs, commit messages, or the pull request title and
+  body. (CI)
+- Match the formatter and linter output; no drive-by refactors in feature
+  pull requests.
+
+### Running the checks locally
+
+```bash
+npm run typecheck
+npm run lint
+npm test
+npm run check:conventions
+```
+
+`check:conventions` needs Node 22.18 or later. It checks the tracked files
+and the commits between `origin/main` and `HEAD`; set `CONVENTIONS_BASE`
+and `CONVENTIONS_HEAD` to check another range, and `PR_TITLE` and
+`PR_BODY` to check pull request text. To scan for secrets, install
+[gitleaks](https://github.com/gitleaks/gitleaks) and run:
+
+```bash
+gitleaks git --log-opts="origin/main..HEAD"
+```
 
 ## Generated fixtures and parity vectors
 
