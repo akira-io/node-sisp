@@ -5,8 +5,8 @@ import {
   StoredTokenLimit,
   StoredTokenLimitExceededError,
   StoredTokenUnavailableError,
+  TokenCredentialsError,
   TokenEncryptionKeyMissingError,
-  TokenEnrollmentCredentialsError,
 } from '../../src';
 import type { StoredTokenPaymentInput } from '../../src/application/actions/pay-with-stored-token';
 import { TokenStatus } from '../../src/domain/enums/token-status';
@@ -201,9 +201,7 @@ describe('sisp.tokens.pay refusals', () => {
     const id = await activeToken(sisp);
     const scoped = sisp.forCredentials({ posId: '70001', posAutCode: 'OTHER' });
 
-    await expect(scoped.tokens.pay(tokenPayment(id))).rejects.toBeInstanceOf(
-      TokenEnrollmentCredentialsError,
-    );
+    await expect(scoped.tokens.pay(tokenPayment(id))).rejects.toBeInstanceOf(TokenCredentialsError);
     expect(await sisp.models.transactions.list()).toEqual([]);
   });
 
