@@ -106,6 +106,9 @@ function validateClientControlledFields(
   if (!options.allowClientTransactionCode) {
     rejectSuppliedField(body, errors, 'transactionCode');
   }
+
+  rejectSuppliedField(body, errors, 'token');
+  rejectSuppliedField(body, errors, 'tokenId');
 }
 
 function validateOperation(
