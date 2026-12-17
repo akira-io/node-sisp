@@ -19,12 +19,18 @@ function writeWorkspaceFile(path: string, contents: string): void {
   writeFileSync(absolutePath, contents);
 }
 
-function flaggedForLength(path: string): boolean {
-  const result = spawnSync(biomeBinary, ['lint', path], { cwd: workspace, encoding: 'utf8' });
+function lintFile(path: string) {
+  const result = spawnSync(biomeBinary, ['lint', '--no-errors-on-unmatched', path], {
+    cwd: workspace,
+    encoding: 'utf8',
+  });
 
-  return `${result.stdout}${result.stderr}`.includes(
-    `${path}:1:1 lint/style/noExcessiveLinesPerFile`,
-  );
+  return {
+    blocked: result.status !== 0,
+    flagged: `${result.stdout}${result.stderr}`.includes(
+      `${path}:1:1 lint/style/noExcessiveLinesPerFile`,
+    ),
+  };
 }
 
 beforeAll(() => {
@@ -44,18 +50,21 @@ afterAll(() => {
 
 describe('file length limit', () => {
   it('rejects a source file above 300 lines', () => {
-    expect(flaggedForLength('src/over-limit.ts')).toBe(true);
+    expect(lintFile('src/over-limit.ts')).toEqual({ blocked: true, flagged: true });
   });
 
   it('rejects a test file above 300 lines', () => {
-    expect(flaggedForLength('tests/over-limit.test.ts')).toBe(true);
+    expect(lintFile('tests/over-limit.test.ts')).toEqual({ blocked: true, flagged: true });
   });
 
   it('accepts a file of exactly 300 lines', () => {
-    expect(flaggedForLength('src/at-limit.ts')).toBe(false);
+    expect(lintFile('src/at-limit.ts')).toEqual({ blocked: false, flagged: false });
   });
 
   it('ignores generated files', () => {
-    expect(flaggedForLength('src/support/over-limit.generated.ts')).toBe(false);
+    expect(lintFile('src/support/over-limit.generated.ts')).toEqual({
+      blocked: false,
+      flagged: false,
+    });
   });
 });

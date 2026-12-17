@@ -43,6 +43,8 @@ describe('checkCommitHeader', () => {
     'feat(): add refunds',
     'feat add refunds',
     'feat!:',
+    'WIP feat: add refunds',
+    'Revert "feat: add refunds"',
   ])('rejects %j', (message) => {
     expect(headerIsValid(message)).toBe(false);
   });

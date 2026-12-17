@@ -30,6 +30,17 @@ describe('findDisallowedComments', () => {
       `export const total = \`${interpolation('1 /* one */')}\`;\n`,
       ['src/sample.ts:1'],
     ],
+    [
+      'a TODO that is not the first word',
+      '// see TODO: x\nexport const a = 1;\n',
+      ['src/sample.ts:1'],
+    ],
+    ['a TODO without a colon', '// TODO drop this\nexport const a = 1;\n', ['src/sample.ts:1']],
+    [
+      'a word that only starts like biome-ignore',
+      '// biome-ignored\nexport const a = 1;\n',
+      ['src/sample.ts:1'],
+    ],
   ])('flags %s', (_, source, expected) => {
     expect(commentLines(source)).toEqual(expected);
   });
@@ -61,6 +72,19 @@ describe('findDisallowedComments', () => {
     expect(commentLines(source)).toEqual([]);
   });
 
+  it('allows a biome-ignore block comment inside JSX', () => {
+    const source = [
+      'export const link = (',
+      '  <a>',
+      '    {/* biome-ignore lint/a11y/useValidAnchor: fixture */}',
+      '  </a>',
+      ');',
+      '',
+    ].join('\n');
+
+    expect(commentLines(source, 'src/link.tsx')).toEqual([]);
+  });
+
   it('ignores slashes in JSX text and attributes but flags JSX comments', () => {
     const source = [
       'export const link = (',
@@ -82,6 +106,9 @@ describe('isCommentCheckedPath', () => {
     ['tests/lifecycle/reconcile.test.ts', true],
     ['scripts/check-conventions.ts', true],
     ['scripts/tool.mjs', true],
+    ['src/presentation/view.tsx', true],
+    ['src/node_modules/package/index.ts', false],
+    ['scripts/dist/bundle.js', false],
     ['src/support/countries.generated.ts', false],
     ['dist/index.js', false],
     ['vitest.config.ts', false],
