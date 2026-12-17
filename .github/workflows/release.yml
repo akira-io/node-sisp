@@ -6,70 +6,23 @@ on:
       - "v[0-9]+.[0-9]+.[0-9]+"
       - "v[0-9]+.[0-9]+.[0-9]+-*"
 
-permissions:
-  contents: write
-  pull-requests: read
+permissions: {}
 
 jobs:
   release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v5.0.1
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
         with:
           fetch-depth: 0
-
-      - name: Extract version from tag
-        id: version
-        run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+          persist-credentials: false
 
       - name: Install git-cliff
         uses: taiki-e/install-action@873c7452cadb7c034694a1282227095d93fbdf92 # v2.62.59
         with:
           tool: git-cliff
-
-      - name: Generate CHANGELOG
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: git-cliff --config cliff.toml --tag "$GITHUB_REF_NAME" --output CHANGELOG.md
-
-      - name: Ensure CHANGELOG contains tag
-        run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          DATE="$(date -u +%F)"
-          if ! grep -q "^## \\[$VERSION\\]" CHANGELOG.md; then
-            awk -v version="$VERSION" -v date="$DATE" '
-              BEGIN {
-                inserted = 0
-                entry = "## [" version "] - " date "\n\n### Changed\n\n- Release v" version ".\n"
-              }
-              /^## \[/ && inserted == 0 {
-                print entry
-                inserted = 1
-              }
-              { print }
-              END {
-                if (inserted == 0) {
-                  print ""
-                  print entry
-                }
-              }
-            ' CHANGELOG.md > CHANGELOG.md.tmp
-            mv CHANGELOG.md.tmp CHANGELOG.md
-          fi
-
-      - name: Bump package version
-        env:
-          VERSION: ${{ steps.version.outputs.version }}
-        run: npm version "$VERSION" --no-git-tag-version --allow-same-version
-
-      - name: Commit release files
-        run: |
-          DEFAULT_BRANCH="$(git remote show origin | sed -n 's/.*HEAD branch: //p')"
-          git config user.name "$(git show -s --format='%an' HEAD)"
-          git config user.email "$(git show -s --format='%ae' HEAD)"
-          git add CHANGELOG.md package.json package-lock.json
-          git diff --cached --quiet || git commit -m "chore(changelog): $GITHUB_REF_NAME"
-          git push origin "HEAD:${DEFAULT_BRANCH}" || true
 
       - name: Extract release notes
         id: notes
@@ -113,3 +66,131 @@ jobs:
           footer_title: "Node SISP"
           footer_icon_url: "https://avatars.githubusercontent.com/u/116525492?s=96&v=4"
           footer_timestamp: true
+
+  changelog:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install git-cliff
+        uses: taiki-e/install-action@873c7452cadb7c034694a1282227095d93fbdf92 # v2.62.59
+        with:
+          tool: git-cliff
+
+      - name: Generate CHANGELOG
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: git-cliff --config cliff.toml --tag "$GITHUB_REF_NAME" --output CHANGELOG.md
+
+      - name: Ensure CHANGELOG contains tag
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          DATE="$(date -u +%F)"
+          if ! grep -q "^## \\[$VERSION\\]" CHANGELOG.md; then
+            awk -v version="$VERSION" -v date="$DATE" '
+              BEGIN {
+                inserted = 0
+                entry = "## [" version "] - " date "\n\n### Changed\n\n- Release v" version ".\n"
+              }
+              /^## \[/ && inserted == 0 {
+                print entry
+                inserted = 1
+              }
+              { print }
+              END {
+                if (inserted == 0) {
+                  print ""
+                  print entry
+                }
+              }
+            ' CHANGELOG.md > CHANGELOG.md.tmp
+            mv CHANGELOG.md.tmp CHANGELOG.md
+          fi
+
+      - name: Open release pull request
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+          TAG_AUTHOR: ${{ github.actor }}
+          OWNER: kidiatoliny
+          RELEASE_LABEL: release
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          RELEASE_BRANCH="release/${GITHUB_REF_NAME}"
+          RELEASE_FILES=(CHANGELOG.md package.json package-lock.json)
+          export GIT_CONFIG_COUNT=1
+          export GIT_CONFIG_KEY_0="http.https://github.com/.extraheader"
+          BASIC_CREDENTIAL="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+          echo "::add-mask::${BASIC_CREDENTIAL}"
+          export GIT_CONFIG_VALUE_0="AUTHORIZATION: basic ${BASIC_CREDENTIAL}"
+
+          NEWEST_TAG="$(git -c versionsort.suffix=- tag --list 'v[0-9]*' --sort=-version:refname | sed -n 1p)"
+          if [ "$NEWEST_TAG" != "$GITHUB_REF_NAME" ]; then
+            echo "::notice::${GITHUB_REF_NAME} is not the newest release tag (${NEWEST_TAG}); ${DEFAULT_BRANCH} keeps its release files."
+            exit 0
+          fi
+
+          git config user.name "$(git show -s --format='%an' HEAD)"
+          git config user.email "$(git show -s --format='%ae' HEAD)"
+          GENERATED_CHANGELOG="$(mktemp)"
+          cp CHANGELOG.md "$GENERATED_CHANGELOG"
+          git checkout --quiet -- CHANGELOG.md
+          git fetch --quiet origin "+refs/heads/${DEFAULT_BRANCH}:refs/remotes/origin/${DEFAULT_BRANCH}"
+          git switch --quiet --no-track --create "$RELEASE_BRANCH" "origin/${DEFAULT_BRANCH}"
+          cp "$GENERATED_CHANGELOG" CHANGELOG.md
+          npm version "$VERSION" --no-git-tag-version --allow-same-version --ignore-scripts >/dev/null
+          git add "${RELEASE_FILES[@]}"
+          if git diff --cached --quiet; then
+            echo "${DEFAULT_BRANCH} already carries the release files for ${GITHUB_REF_NAME}; no pull request needed."
+            exit 0
+          fi
+          git commit --quiet -m "chore(changelog): ${GITHUB_REF_NAME}"
+
+          OPEN_PR="$(gh pr list --head "$RELEASE_BRANCH" --base "$DEFAULT_BRANCH" --state open --json url,isCrossRepository --jq '[.[] | select(.isCrossRepository | not)][0].url // empty')"
+          if [ -n "$OPEN_PR" ]; then
+            echo "Release pull request already open: ${OPEN_PR}"
+            exit 0
+          fi
+
+          if git ls-remote --exit-code --heads origin "$RELEASE_BRANCH" >/dev/null; then
+            git fetch --quiet origin "refs/heads/${RELEASE_BRANCH}"
+            if [ "$(git rev-parse FETCH_HEAD^)" != "$(git rev-parse "origin/${DEFAULT_BRANCH}")" ] \
+              || ! git diff --quiet FETCH_HEAD HEAD \
+              || [ "$(git log -1 --format=%B FETCH_HEAD)" != "$(git log -1 --format=%B HEAD)" ]; then
+              echo "::error::${RELEASE_BRANCH} already exists on origin and is not the commit this job builds; delete it and re-run this job."
+              exit 1
+            fi
+            echo "${RELEASE_BRANCH} already exists on origin as the commit this job builds; reusing it."
+          else
+            git push --quiet origin "HEAD:refs/heads/${RELEASE_BRANCH}"
+          fi
+
+          ASSIGNEE="$TAG_AUTHOR"
+          if ! gh api "repos/${GITHUB_REPOSITORY}/assignees/${ASSIGNEE}" --silent 2>/dev/null; then
+            ASSIGNEE="$OWNER"
+          fi
+
+          LABEL_ARGS=()
+          LABELS="$(gh label list --limit 200 --json name --jq '.[].name')"
+          if grep -qxF "$RELEASE_LABEL" <<<"$LABELS"; then
+            LABEL_ARGS=(--label "$RELEASE_LABEL")
+          fi
+
+          gh pr create \
+            --base "$DEFAULT_BRANCH" \
+            --head "$RELEASE_BRANCH" \
+            --title "chore(changelog): ${GITHUB_REF_NAME}" \
+            --assignee "$ASSIGNEE" \
+            "${LABEL_ARGS[@]}" \
+            --body "Updates CHANGELOG.md and the package version on ${DEFAULT_BRANCH} for ${GITHUB_REF_NAME}.
+
+          npm and the GitHub Release are published from the tag by their own jobs and do not wait for this pull request.
+
+          This pull request was opened with GITHUB_TOKEN. If the required checks have not started, approve the pending workflow runs, or close and reopen the pull request."
