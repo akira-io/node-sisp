@@ -37,6 +37,16 @@ describe('findDisallowedComments', () => {
     ],
     ['a TODO without a colon', '// TODO drop this\nexport const a = 1;\n', ['src/sample.ts:1']],
     [
+      'narration behind a v8 prefix',
+      '// v8 ignore this, refunds are odd\nexport const a = 1;\n',
+      ['src/sample.ts:1'],
+    ],
+    [
+      'narration dressed as a reference',
+      '/// <reference-notes> refunds\nexport const a = 1;\n',
+      ['src/sample.ts:1'],
+    ],
+    [
       'a word that only starts like biome-ignore',
       '// biome-ignored\nexport const a = 1;\n',
       ['src/sample.ts:1'],

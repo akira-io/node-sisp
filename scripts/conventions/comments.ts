@@ -7,7 +7,7 @@ const CHECKED_DIRECTORIES = ['src/', 'tests/', 'scripts/'];
 const CHECKED_EXTENSION = /\.(?:[cm]?[jt]s|[jt]sx)$/;
 const BUILD_OUTPUT = /(?:^|\/)(?:dist|node_modules)\//;
 const ALLOWED_COMMENT =
-  /^(?:\/\/\/\s*<reference\b|\/[/*]\s*(?:TODO:|FIXME:|biome-ignore\b|@ts-expect-error\b|@ts-ignore\b|v8 ignore\b))/;
+  /^(?:\/\/\/\s*<reference\s|\/[/*]\s*(?:TODO:|FIXME:|biome-ignore\b|@ts-expect-error\b|@ts-ignore\b|v8 ignore (?:next|start|stop|if|else|file)\b))/;
 
 const SCRIPT_KINDS: Record<string, ts.ScriptKind> = {
   '.tsx': ts.ScriptKind.TSX,

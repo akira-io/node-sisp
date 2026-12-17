@@ -34,7 +34,7 @@
     },
     {
       "id": "no-narrative-comments",
-      "rule": "Flag comments that narrate or explain what the code does, docblocks that restate a signature, and section dividers. Only TODO:, FIXME:, biome-ignore, @ts-expect-error and @ts-ignore comments are allowed; suggest a clearer name instead.",
+      "rule": "Flag comments that narrate or explain what the code does, docblocks that restate a signature, and section dividers. Only TODO:, FIXME:, biome-ignore, @ts-expect-error, @ts-ignore, /// <reference ... /> and /* v8 ignore ... */ comments are allowed; suggest a clearer name instead.",
       "scope": ["src/**", "tests/**", "scripts/**"],
       "severity": "medium"
     },
