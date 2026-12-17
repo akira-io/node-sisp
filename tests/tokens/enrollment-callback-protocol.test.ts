@@ -90,6 +90,18 @@ describe('a signed response outside the protocol', () => {
       CallbackRejectionReasons.InvalidFingerprint,
     ],
     [
+      'an enrollment without a PAN',
+      signedEnrollmentBody,
+      { merchantRespPan: '' },
+      CallbackRejectionReasons.MalformedTokenCallback,
+    ],
+    [
+      'an enrollment with a PAN shorter than four characters',
+      signedEnrollmentBody,
+      { merchantRespPan: '321' },
+      CallbackRejectionReasons.MalformedTokenCallback,
+    ],
+    [
       'an enrollment with an empty merchant response',
       signedEnrollmentBody,
       { merchantResp: '' },

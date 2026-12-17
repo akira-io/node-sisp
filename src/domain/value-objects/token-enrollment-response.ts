@@ -25,9 +25,11 @@ export function tokenEnrollmentResponseFrom(
   const maxNumberOfTransactions = text(data.maxNumberOfTransactions);
   const limitDate = text(data.limitDate);
   const timeStamp = text(data.merchantRespTimeStamp);
+  const pan = text(data.merchantRespPan);
 
   if (
     !/^\d{9}$/.test(token) ||
+    pan.length < 4 ||
     !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(timeStamp) ||
     !/^\d{1,13}(?:\.\d{1,3})?$/.test(maxAmountAllowed.trim()) ||
     !/^\d{1,2}$/.test(maxNumberOfTransactions.trim()) ||
@@ -45,7 +47,7 @@ export function tokenEnrollmentResponseFrom(
     clearingPeriod: text(data.merchantRespCP),
     transactionID: text(data.merchantRespTid),
     timeStamp,
-    pan: text(data.merchantRespPan),
+    pan,
     tokenDescription: text(data.tokenDescription),
     maxAmountAllowed,
     maxNumberOfTransactions,

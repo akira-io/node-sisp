@@ -80,7 +80,7 @@ The enrollment response (`messageType` `A`) is verified with its own fingerprint
 
 That fingerprint concatenates its fields without separators. The package requires the token to be exactly nine digits and `merchantRespTimeStamp` to be `yyyy-MM-dd HH:mm:ss`, so no digit can be moved between the token, the timestamp and their neighbours while the signature still verifies. The boundaries between the description and `maxAmountAllowed`, and between `maxAmountAllowed` and `maxNumberOfTransactions`, come from the SISP formula and cannot be closed on this side. `maxAmount` and `maxTransactions` in a `TokenSummary` are therefore indicative: SISP holds the real limits and enforces them when a token payment is attempted.
 
-Where the SISP Java example signs an empty value, the package rejects instead. MOP021 (p.18) says the response to a token request always carries `merchantRespPan` and `maxNumberOfTransactions`, so an `A` response without `maxNumberOfTransactions` is rejected as `malformed_token_callback`, and one without a PAN of at least four characters as `invalid_callback_fingerprint`, because its last four digits cannot be signed. The same holds for a `limitDate` that does not parse and an empty `maxAmountAllowed`, both `malformed_token_callback`.
+Where the SISP Java example signs an empty value, the package rejects instead. MOP021 (p.18) says the response to a token request always carries `merchantRespPan` and `maxNumberOfTransactions`, so an `A` response without `maxNumberOfTransactions`, or without a PAN of at least four characters, is rejected as `malformed_token_callback` before its fingerprint is checked. The same holds for a `limitDate` that does not parse and an empty `maxAmountAllowed`, both `malformed_token_callback`.
 
 ## Signed URLs
 

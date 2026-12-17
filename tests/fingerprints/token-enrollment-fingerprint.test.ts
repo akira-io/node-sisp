@@ -90,12 +90,6 @@ describe('validateTokenEnrollmentFingerprint', () => {
     expect(validateTokenEnrollmentFingerprint(secret, forged)).toBe(false);
   });
 
-  it('rejects a PAN shorter than four characters', () => {
-    expect(validateTokenEnrollmentFingerprint(secret, response({ merchantRespPan: '123' }))).toBe(
-      false,
-    );
-  });
-
   it('rejects a non numeric clearing period without throwing', () => {
     expect(validateTokenEnrollmentFingerprint(secret, response({ merchantRespCP: 'AB' }))).toBe(
       false,
@@ -131,6 +125,8 @@ describe('tokenEnrollmentResponseFrom', () => {
     ['a timestamp without seconds', { merchantRespTimeStamp: '2026-12-17 10:00' }],
     ['a timestamp with an extra digit', { merchantRespTimeStamp: '2026-12-17 10:00:051' }],
     ['an empty timestamp', { merchantRespTimeStamp: '' }],
+    ['a missing PAN', { merchantRespPan: undefined }],
+    ['a PAN of three characters', { merchantRespPan: '123' }],
   ])('returns null for %s', (_name, overrides) => {
     expect(tokenEnrollmentResponseFrom({ ...basePost, ...overrides })).toBeNull();
   });
