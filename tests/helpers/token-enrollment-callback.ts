@@ -94,12 +94,20 @@ export function enrollmentFingerprint(secret: string, body: Record<string, unkno
       field('merchantRespTimeStamp'),
       field('token').trim(),
       field('tokenDescription').trim(),
-      String(toThousandths(field('maxAmountAllowed'))),
+      signedAmount(field('maxAmountAllowed')),
       field('maxNumberOfTransactions').trim(),
       field('limitDate').replaceAll('-', ''),
       field('merchantRespPan').slice(-4),
     ].join(''),
   );
+}
+
+function signedAmount(amount: string): string {
+  try {
+    return String(toThousandths(amount));
+  } catch {
+    return amount;
+  }
 }
 
 export function signedEnrollmentBody(
@@ -112,7 +120,7 @@ export function signedEnrollmentBody(
     merchantRespMerchantRef: enrollment.merchantRef,
     merchantRespMerchantSession: enrollment.merchantSession,
     merchantRespMessageID: 'MSG000777',
-    merchantResp: 'C',
+    merchantResp: '0',
     merchantRespCP: '20261217',
     merchantRespTid: '0000555',
     merchantRespTimeStamp: '2026-12-17 10:00:05',

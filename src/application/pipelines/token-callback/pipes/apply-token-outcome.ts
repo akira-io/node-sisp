@@ -14,8 +14,6 @@ import { failedTokenChanges } from '../../../actions/fail-pending-token-enrollme
 import type { TokenVault } from '../../../tokens/token-vault';
 import type { TokenCallbackContext, TokenOutcome } from '../token-callback-context';
 
-const DESCRIPTION_MAX_LENGTH = 100;
-
 type Settlement =
   | { kind: 'settled'; outcome: TokenOutcome }
   | { kind: 'rejected'; reason: CallbackRejectionReason };
@@ -102,7 +100,7 @@ export class ApplyTokenOutcome implements TokenCallbackPipe {
     }
 
     const sealed = vault.seal(response.token);
-    const description = response.tokenDescription.trim().slice(0, DESCRIPTION_MAX_LENGTH);
+    const description = response.tokenDescription.trim();
     const activated = await tokens.update(locked.id, {
       status: TokenStatus.Active,
       token: sealed.ciphertext,

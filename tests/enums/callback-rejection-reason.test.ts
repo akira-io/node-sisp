@@ -21,6 +21,10 @@ describe('CallbackRejectionReasons', () => {
     expect(CallbackRejectionReasons.UnknownTokenRequest).toBe('unknown_token_request');
     expect(CallbackRejectionReasons.TokenAlreadyEnrolled).toBe('token_already_enrolled');
     expect(CallbackRejectionReasons.UnsupportedTokenCallback).toBe('unsupported_token_callback');
+    expect(CallbackRejectionReasons.MalformedTokenCallback).toBe('malformed_token_callback');
+    expect(CallbackRejectionReasons.UnexpectedMerchantResponse).toBe(
+      'unexpected_merchant_response',
+    );
   });
 
   it('narrows arbitrary strings', () => {

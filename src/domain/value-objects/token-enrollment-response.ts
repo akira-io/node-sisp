@@ -28,7 +28,7 @@ export function tokenEnrollmentResponseFrom(
   if (
     token === '' ||
     !/^\d+(?:\.\d{1,3})?$/.test(maxAmountAllowed.trim()) ||
-    !/^\d+$/.test(maxNumberOfTransactions.trim()) ||
+    !/^\d{1,2}$/.test(maxNumberOfTransactions.trim()) ||
     !isCalendarDate(limitDate)
   ) {
     return null;

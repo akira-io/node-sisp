@@ -11,6 +11,8 @@ export const CallbackRejectionReasons = {
   UnknownTokenRequest: 'unknown_token_request',
   TokenAlreadyEnrolled: 'token_already_enrolled',
   UnsupportedTokenCallback: 'unsupported_token_callback',
+  MalformedTokenCallback: 'malformed_token_callback',
+  UnexpectedMerchantResponse: 'unexpected_merchant_response',
 } as const;
 
 export type CallbackRejectionReason =

@@ -20,6 +20,7 @@ import { ValidateFingerprint } from './pipelines/callback/pipes/validate-fingerp
 import { HandleTokenCallbackPipeline } from './pipelines/token-callback/handle-token-callback-pipeline';
 import { ApplyTokenOutcome } from './pipelines/token-callback/pipes/apply-token-outcome';
 import { DispatchTokenEvents } from './pipelines/token-callback/pipes/dispatch-token-events';
+import { EnsureTokenCallbackWithinProtocol } from './pipelines/token-callback/pipes/ensure-token-callback-within-protocol';
 import { ParseTokenCallback } from './pipelines/token-callback/pipes/parse-token-callback';
 import { ResolveTokenRequest } from './pipelines/token-callback/pipes/resolve-token-request';
 import { ValidateTokenFingerprint } from './pipelines/token-callback/pipes/validate-token-fingerprint';
@@ -75,6 +76,7 @@ export function wireCredentialScopedServices(
     new DispatchTokenEvents(events),
     new ParseTokenCallback(),
     new ValidateTokenFingerprint(credentialsResolver),
+    new EnsureTokenCallbackWithinProtocol(),
     new ResolveTokenRequest(storage.tokens),
     new ApplyTokenOutcome(storage, tokenVault),
   ]);
