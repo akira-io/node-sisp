@@ -52,9 +52,19 @@ describe('generatePaymentFingerprint', () => {
     ).toBe(sha512Base64(head));
   });
 
+  it.each([
+    ['+2389912345', '2389912345'],
+    ['-0005', '-5'],
+    ['-000', '0'],
+  ])('reads the signed reference %j as Java Long.parseLong does, %s', (referenceNumber, signed) => {
+    expect(generatePaymentFingerprint(secret, { ...base, referenceNumber })).toBe(
+      sha512Base64(`${head}${signed}`),
+    );
+  });
+
   it('signs a reference that is not a number as trimmed text', () => {
-    expect(generatePaymentFingerprint(secret, { ...base, referenceNumber: ' +238 991 ' })).toBe(
-      sha512Base64(`${head}+238 991`),
+    expect(generatePaymentFingerprint(secret, { ...base, referenceNumber: ' 238 991 ' })).toBe(
+      sha512Base64(`${head}238 991`),
     );
   });
 

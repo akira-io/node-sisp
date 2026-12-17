@@ -1,6 +1,5 @@
 import { toThousandths } from '../../support/sisp-amount';
 import { sha512Base64 } from './hash';
-import { javaLong } from './java-long';
 
 export interface PaymentFingerprintData {
   amount: number | string;
@@ -34,6 +33,14 @@ export function generatePaymentFingerprint(token: string, data: PaymentFingerpri
 
 function withoutLeadingZeros(value: string | undefined): string {
   const trimmed = value?.trim() ?? '';
+  const parsed = /^([+-]?)(\d+)$/.exec(trimmed);
 
-  return /^\d+$/.test(trimmed) ? javaLong(trimmed) : trimmed;
+  if (parsed === null) {
+    return trimmed;
+  }
+
+  const [, sign, rawDigits = ''] = parsed;
+  const digits = rawDigits.replace(/^0+(?=\d)/, '');
+
+  return sign === '-' && digits !== '0' ? `-${digits}` : digits;
 }
