@@ -246,7 +246,7 @@ CREATE INDEX CONCURRENTLY sisp_request_metadata_created_at_index ON sisp_request
 
 The migration detects an index that already exists and moves on, so a database prepared this way upgrades without taking the lock. The name has to be exactly `sisp_request_metadata_created_at_index`, the name knex generates: under any other name the migration does not recognise it and builds a second, duplicate index. MySQL 8 adds the index in place and sqlite databases are small, so neither needs this step.
 
-The service-payment reference columns are added by knex migration `0009_add_transaction_service_payment_reference`. Run it before upgrading the application, even if you do not use service payments. The adapter writes the new columns on transaction creation. Both columns are nullable, so existing rows do not need a backfill.
+The service-payment reference columns are added by knex migration `0009_add_transaction_service_payment_reference`. Run it before upgrading the application, even if you do not use service payments. The adapter writes the new columns on transaction creation. Both columns are nullable, so existing rows do not need a backfill. On PostgreSQL the migration sets a 5 second `lock_timeout` for its `ALTER TABLE` and restores the previous value afterwards. If another session holds the transactions table for longer, the migration fails with `55P03` (`lock_not_available`) and rolls back instead of queueing every later query on that table behind it; run it again once the table is quiet.
 
 If you manage the schema with Prisma, copy these fields from the shipped `prisma/sisp.prisma` into your `SispTransaction` model rather than overwriting any local changes:
 

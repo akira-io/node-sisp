@@ -5,10 +5,14 @@ import {
   MIGRATIONS_TABLE,
   runMigrations,
 } from '../../src/infrastructure/storage/knex/auto-migrate';
+import { addTransactionServicePaymentReference } from '../../src/infrastructure/storage/knex/migrations/add-transaction-service-payment-reference';
+import { sleep } from '../../src/support/database-errors';
 
 const connectionString = process.env.SISP_TEST_POSTGRES_URL;
 
 const POSTGRES_TIMEOUT = 30_000;
+
+const LOCK_WAIT_BUDGET_MS = 15_000;
 
 describe.skipIf(connectionString === undefined)('postgres migrations', () => {
   let db: Knex;
@@ -79,6 +83,67 @@ describe.skipIf(connectionString === undefined)('postgres migrations', () => {
         maxLength: 9,
         nullable: true,
       });
+    },
+    POSTGRES_TIMEOUT,
+  );
+
+  it(
+    'gives up on the service-payment reference columns while another session holds the table',
+    async () => {
+      await runMigrations(db, DEFAULT_TABLES);
+      await db.schema.alterTable(DEFAULT_TABLES.transactions, (table) => {
+        table.dropColumn('entity_code');
+        table.dropColumn('reference_number');
+      });
+      await db(MIGRATIONS_TABLE)
+        .where('name', '0009_add_transaction_service_payment_reference')
+        .delete();
+
+      const reader = knexFactory({ client: 'pg', connection: connectionString });
+      const readerTransaction = await reader.transaction();
+      await readerTransaction.raw('lock table ?? in access share mode', [
+        DEFAULT_TABLES.transactions,
+      ]);
+
+      const migration = runMigrations(db, DEFAULT_TABLES).then(
+        () => 'migrated',
+        (error: { code?: string }) => error.code,
+      );
+
+      try {
+        const outcome = await Promise.race([
+          migration,
+          sleep(LOCK_WAIT_BUDGET_MS).then(() => 'still waiting for the lock'),
+        ]);
+
+        expect(outcome).toBe('55P03');
+      } finally {
+        await readerTransaction.rollback();
+        await migration;
+        await reader.destroy();
+      }
+    },
+    POSTGRES_TIMEOUT,
+  );
+
+  it(
+    'restores the session lock timeout after adding the service-payment reference columns',
+    async () => {
+      await runMigrations(db, DEFAULT_TABLES);
+      await db.schema.alterTable(DEFAULT_TABLES.transactions, (table) => {
+        table.dropColumn('entity_code');
+        table.dropColumn('reference_number');
+      });
+
+      const lockTimeout = await db.transaction(async (trx) => {
+        await trx.raw("set local lock_timeout = '42s'");
+        await addTransactionServicePaymentReference(trx, DEFAULT_TABLES);
+
+        return (await trx.raw("select current_setting('lock_timeout') as value")).rows[0].value;
+      });
+
+      expect(lockTimeout).toBe('42s');
+      expect(await db.schema.hasColumn(DEFAULT_TABLES.transactions, 'entity_code')).toBe(true);
     },
     POSTGRES_TIMEOUT,
   );
