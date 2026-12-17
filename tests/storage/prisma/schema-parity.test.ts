@@ -43,7 +43,9 @@ function fieldTypesByModel(schemaPath: string): Record<string, Record<string, st
       const column = trimmed.match(/@map\("([^"]+)"\)/)?.[1] ?? name;
       const unique = /(^|\s)@unique(\s|$|\()/.test(trimmed) ? ' @unique' : '';
 
-      fields[name] = `${field[2] as string} @${column}${unique}`;
+      const native = trimmed.match(/(?:^|\s)(@db\.\w+(?:\([^)]*\))?)/)?.[1];
+
+      fields[name] = `${field[2] as string} @${column}${unique}${native ? ` ${native}` : ''}`;
     }
 
     result[match[1] as string] = fields;
@@ -58,7 +60,7 @@ const SQLITE_SUBSTITUTIONS: Record<string, string> = {
 };
 
 function substituteType(declaration: string): string {
-  const [type, ...rest] = declaration.split(' ');
+  const [type, ...rest] = declaration.replace(/ @db\.\w+(?:\([^)]*\))?$/, '').split(' ');
 
   return [SQLITE_SUBSTITUTIONS[type as string] ?? type, ...rest].join(' ');
 }
@@ -112,6 +114,13 @@ describe('prisma schema parity', () => {
     }
 
     expect(fixture).toEqual(expected);
+  });
+
+  it('declares the native service-payment reference lengths in the shipped schema', () => {
+    const fields = fieldTypesByModel(shippedSchema).SispTransaction;
+
+    expect(fields?.entityCode).toBe('String? @entity_code @db.VarChar(5)');
+    expect(fields?.referenceNumber).toBe('String? @reference_number @db.VarChar(9)');
   });
 
   it('declares every column the adapter writes structured JSON into as Json', () => {
