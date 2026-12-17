@@ -11,6 +11,7 @@ import {
 import { toThousandths } from '../../support/sisp-amount';
 import type { SispEventEmitter } from '../events';
 import type { BuildRefundRequestAction } from './build-refund-request';
+import { refundEntries, refundEntryAmount } from './refund-entries';
 
 export class RefundTransactionAction {
   constructor(
@@ -99,7 +100,7 @@ export class RefundTransactionAction {
 
   private reservedRefundThousandths(transaction: TransactionRecord): number {
     return refundEntries(transaction).reduce(
-      (total, refund) => total + toThousandths(amountOf(refund)),
+      (total, refund) => total + toThousandths(refundEntryAmount(refund)),
       0,
     );
   }
@@ -120,27 +121,4 @@ export class RefundTransactionAction {
       ],
     };
   }
-}
-
-function refundEntries(transaction: TransactionRecord): Record<string, unknown>[] {
-  const refunds = transactionPayloadRecord(transaction).refunds;
-
-  if (!Array.isArray(refunds)) {
-    return [];
-  }
-
-  return refunds.filter(
-    (refund): refund is Record<string, unknown> =>
-      typeof refund === 'object' && refund !== null && !Array.isArray(refund),
-  );
-}
-
-function amountOf(refund: Record<string, unknown>): number | string {
-  const amount = refund.amount;
-
-  if (typeof amount === 'number' || typeof amount === 'string') {
-    return amount;
-  }
-
-  return 0;
 }
