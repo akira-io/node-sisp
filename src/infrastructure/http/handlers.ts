@@ -1,6 +1,7 @@
 import type { CanRetryPaymentAction } from '../../application/actions/can-retry-payment';
 import type { CancelTransactionAction } from '../../application/actions/cancel-transaction';
 import type { CreateRetryPaymentAttemptAction } from '../../application/actions/create-retry-payment-attempt';
+import type { FailPendingTokenEnrollmentAction } from '../../application/actions/fail-pending-token-enrollment';
 import type { RefundTransactionAction } from '../../application/actions/refund-transaction';
 import type { RetryPaymentAction } from '../../application/actions/retry-payment';
 import type { StoreRequestMetadataAction } from '../../application/actions/store-request-metadata';
@@ -8,6 +9,7 @@ import type { UpdateInvoiceStatusAction } from '../../application/actions/update
 import type { ResolvedSispConfig } from '../../application/config';
 import type { SispEventEmitter } from '../../application/events';
 import type { ProcessPaymentPipeline } from '../../application/pipelines/payment/process-payment-pipeline';
+import type { HandleTokenCallbackPipeline } from '../../application/pipelines/token-callback/handle-token-callback-pipeline';
 import type { BuildSandboxPayloadAction } from '../../application/sandbox';
 import type {
   CallbackVerifier,
@@ -39,6 +41,7 @@ import type { HttpRequestInfo } from './request-info';
 import { type HttpResult, html, invalidData, json, redirect } from './results';
 import { SandboxHandlers } from './sandbox-handlers';
 import type { StatelessHttpHandlers } from './stateless-handlers';
+import { TokenCallbackHandlers } from './token-callback-handlers';
 import { type PaymentValidationResult, validatePaymentInput } from './validate-payment-input';
 
 export interface SispHandlersDeps {
@@ -61,6 +64,8 @@ export interface SispHandlersDeps {
   rateLimits: RateLimitRepository;
   urlSigner: UrlSigner;
   events: SispEventEmitter;
+  tokenCallbackPipeline: HandleTokenCallbackPipeline;
+  failPendingTokenEnrollment: FailPendingTokenEnrollmentAction;
 }
 
 export class SispHttpHandlers implements StatelessHttpHandlers {
@@ -72,6 +77,7 @@ export class SispHttpHandlers implements StatelessHttpHandlers {
   private readonly paymentContexts: PaymentContextResolver;
   private readonly callbackHandlers: CallbackHandlers;
   private readonly sandboxHandlers: SandboxHandlers;
+  private readonly tokenCallbackHandlers: TokenCallbackHandlers;
 
   constructor(deps: SispHandlersDeps) {
     this.config = deps.config;
@@ -116,6 +122,11 @@ export class SispHttpHandlers implements StatelessHttpHandlers {
       urlSigner: deps.urlSigner,
       events: deps.events,
       lifecycle: this.lifecycle,
+    });
+    this.tokenCallbackHandlers = new TokenCallbackHandlers({
+      config: deps.config,
+      pipeline: deps.tokenCallbackPipeline,
+      failPendingEnrollment: deps.failPendingTokenEnrollment,
     });
   }
 
@@ -225,6 +236,10 @@ export class SispHttpHandlers implements StatelessHttpHandlers {
   async handleCallback(incoming: HttpRequestInfo): Promise<HttpResult> {
     const request = this.withClientIp(incoming);
     return this.callbackHandlers.handle(request);
+  }
+
+  async handleTokenCallback(incoming: HttpRequestInfo): Promise<HttpResult> {
+    return this.tokenCallbackHandlers.handle(this.withClientIp(incoming));
   }
 
   async handleSandbox(incoming: HttpRequestInfo): Promise<HttpResult> {

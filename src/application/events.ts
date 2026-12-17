@@ -2,6 +2,7 @@ import type { CallbackRejectionReason } from '../domain/enums/callback-rejection
 import type { TransactionStatus } from '../domain/enums/transaction-status';
 import type { TransactionRecord } from '../domain/records';
 import type { CallbackPayload } from '../domain/value-objects/callback-payload';
+import type { TokenSummary } from '../domain/value-objects/token-summary';
 
 export interface PaymentEvent {
   transaction: TransactionRecord;
@@ -29,6 +30,17 @@ export interface TransactionReconciledEvent {
   transaction: TransactionRecord;
 }
 
+export interface TokenEnrollmentEvent {
+  token: TokenSummary;
+  reason: string | null;
+}
+
+export interface TokenCallbackRejectedEvent {
+  reason: CallbackRejectionReason;
+  merchantRef: string;
+  merchantSession: string;
+}
+
 export interface SispEventMap {
   'payment:completed': PaymentEvent;
   'payment:failed': PaymentEvent;
@@ -39,6 +51,9 @@ export interface SispEventMap {
   'transaction:refund-prepared': TransactionRefundedEvent;
   'transaction:refunded': TransactionRefundedEvent;
   'transaction:reconciled': TransactionReconciledEvent;
+  'token:enrolled': TokenEnrollmentEvent;
+  'token:enrollment-failed': TokenEnrollmentEvent;
+  'token:callback-rejected': TokenCallbackRejectedEvent;
 }
 
 export type SispEventName = keyof SispEventMap;

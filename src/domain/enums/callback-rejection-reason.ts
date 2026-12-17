@@ -8,6 +8,9 @@ export const CallbackRejectionReasons = {
   UnknownTransaction: 'unknown_transaction',
   ExpectedPaymentMissing: 'expected_payment_missing',
   UserCancelled: 'user_cancelled',
+  UnknownTokenRequest: 'unknown_token_request',
+  TokenAlreadyEnrolled: 'token_already_enrolled',
+  UnsupportedTokenCallback: 'unsupported_token_callback',
 } as const;
 
 export type CallbackRejectionReason =
