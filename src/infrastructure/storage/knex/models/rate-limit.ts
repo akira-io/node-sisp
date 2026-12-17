@@ -1,7 +1,7 @@
 import type { Knex } from 'knex';
 import type { SispTables } from '../../../../application/config';
 import type { RateLimitHit } from '../../../../domain/storage-types';
-import { nowIso } from '../records';
+import { mysqlTimestamp, nowIso } from '../records';
 
 export type { RateLimitHit } from '../../../../domain/storage-types';
 
@@ -10,9 +10,9 @@ interface RateLimitRow {
   hits: number;
   limit: number;
   window_seconds: number;
-  reset_at: string;
+  reset_at: string | Date;
   is_blocked: boolean | number;
-  blocked_until: string | null;
+  blocked_until: string | Date | null;
 }
 
 export class RateLimit {
@@ -36,10 +36,12 @@ export class RateLimit {
 
       const hits = resetRow.hits + 1;
 
-      await trx(this.tables.rateLimits).where('id', resetRow.id).update({
-        hits,
-        updated_at: nowIso(),
-      });
+      await trx(this.tables.rateLimits)
+        .where('id', resetRow.id)
+        .update({
+          hits,
+          updated_at: mysqlTimestamp(this.db, nowIso()),
+        });
 
       if (hits > params.limit) {
         await this.block(trx, resetRow.id, params.windowSeconds);
@@ -58,27 +60,34 @@ export class RateLimit {
       context: params.context ?? '',
     };
 
-    const existing = await trx(this.tables.rateLimits).where(filter).forUpdate().first();
-
-    if (existing) {
-      return existing as RateLimitRow;
+    const mysql = ['mysql', 'mysql2'].includes(String(trx.client.config.client));
+    if (!mysql) {
+      const existing = await trx(this.tables.rateLimits).where(filter).forUpdate().first();
+      if (existing) {
+        return existing as RateLimitRow;
+      }
     }
 
-    const timestamp = nowIso();
+    const timestamp = mysqlTimestamp(this.db, nowIso());
 
-    await trx(this.tables.rateLimits)
+    const insertion = trx(this.tables.rateLimits)
       .insert({
         ...filter,
         hits: 0,
         limit: params.limit,
         window_seconds: params.windowSeconds,
-        reset_at: futureIso(params.windowSeconds),
+        reset_at: mysqlTimestamp(this.db, futureIso(params.windowSeconds)),
         is_blocked: false,
         created_at: timestamp,
         updated_at: timestamp,
       })
-      .onConflict(['identifier', 'limit_type', 'context'])
-      .ignore();
+      .onConflict(['identifier', 'limit_type', 'context']);
+
+    if (mysql) {
+      await insertion.merge({ id: trx.ref('id') });
+    } else {
+      await insertion.ignore();
+    }
 
     const created = await trx(this.tables.rateLimits).where(filter).forUpdate().first();
 
@@ -96,20 +105,20 @@ export class RateLimit {
     row: RateLimitRow,
     params: RateLimitHit,
   ): Promise<RateLimitRow> {
-    if (Date.parse(row.reset_at) > Date.now()) {
+    if (new Date(row.reset_at).getTime() > Date.now()) {
       return row;
     }
 
     const reset = {
       hits: 0,
-      reset_at: futureIso(params.windowSeconds),
+      reset_at: mysqlTimestamp(this.db, futureIso(params.windowSeconds)),
       is_blocked: false,
       blocked_until: null,
     };
 
     await trx(this.tables.rateLimits)
       .where('id', row.id)
-      .update({ ...reset, updated_at: nowIso() });
+      .update({ ...reset, updated_at: mysqlTimestamp(this.db, nowIso()) });
 
     return { ...row, ...reset };
   }
@@ -119,7 +128,7 @@ export class RateLimit {
       return false;
     }
 
-    return row.blocked_until === null || Date.parse(row.blocked_until) > Date.now();
+    return row.blocked_until === null || new Date(row.blocked_until).getTime() > Date.now();
   }
 
   private async block(trx: Knex.Transaction, id: number, windowSeconds: number): Promise<void> {
@@ -127,8 +136,8 @@ export class RateLimit {
       .where('id', id)
       .update({
         is_blocked: true,
-        blocked_until: futureIso(windowSeconds),
-        updated_at: nowIso(),
+        blocked_until: mysqlTimestamp(this.db, futureIso(windowSeconds)),
+        updated_at: mysqlTimestamp(this.db, nowIso()),
       });
   }
 }

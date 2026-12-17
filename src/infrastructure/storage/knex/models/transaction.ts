@@ -10,7 +10,7 @@ import type { PayloadCipher } from '../encryption';
 import { normalizeListLimit, normalizeListOffset, normalizeListOrder } from '../list-options';
 import { lockForUpdate } from '../locking';
 import { currentLogSource } from '../log-context';
-import { nowIso, type TransactionRecord } from '../records';
+import { mysqlTemporalField, mysqlTimestamp, nowIso, type TransactionRecord } from '../records';
 import { pruneTransactionLogs } from '../transaction-log-pruning';
 import { amountCentsFromRow, extractId, stableStringify } from './transaction-row';
 
@@ -32,7 +32,7 @@ export class Transaction {
   }
 
   async create(data: NewTransaction): Promise<TransactionRecord> {
-    const timestamp = nowIso();
+    const timestamp = mysqlTimestamp(this.db, nowIso());
 
     const [id] = await this.table().insert(
       {
@@ -123,7 +123,7 @@ export class Transaction {
   ): Promise<TransactionRecord[]> {
     const rows = await this.table()
       .where('status', 'pending')
-      .where('created_at', '<=', cutoffIso)
+      .where('created_at', '<=', mysqlTimestamp(this.db, cutoffIso))
       .orderBy('created_at', 'asc')
       .limit(limit);
 
@@ -145,7 +145,10 @@ export class Transaction {
 
     await this.table()
       .where('id', id)
-      .update({ ...this.toWriteValues(normalizedChanges, diff.changed), updated_at: nowIso() });
+      .update({
+        ...this.toWriteValues(normalizedChanges, diff.changed),
+        updated_at: mysqlTimestamp(this.db, nowIso()),
+      });
 
     await this.appendLog(id, diff);
 
@@ -160,7 +163,7 @@ export class Transaction {
       newValues: Record<string, unknown>;
     },
   ): Promise<void> {
-    const timestamp = nowIso();
+    const timestamp = mysqlTimestamp(this.db, nowIso());
 
     await this.db(this.tables.transactionLogs).insert({
       transaction_id: transactionId,
@@ -226,7 +229,9 @@ export class Transaction {
       values[attribute] =
         attribute === 'payload'
           ? this.cipher.store(normalizedChanges[attribute])
-          : normalizedChanges[attribute];
+          : attribute === 'cancelled_at' || attribute === 'refunded_at'
+            ? mysqlTemporalField(this.db, normalizedChanges[attribute])
+            : normalizedChanges[attribute];
     }
 
     return values;

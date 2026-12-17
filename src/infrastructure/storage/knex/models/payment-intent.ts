@@ -1,7 +1,7 @@
 import type { Knex } from 'knex';
 import type { SispTables } from '../../../../application/config';
 import { isUniqueConstraintError } from '../../../../support/database-errors';
-import { nowIso, type PaymentIntentRecord } from '../records';
+import { mysqlTimestamp, nowIso, type PaymentIntentRecord } from '../records';
 
 export class PaymentIntent {
   constructor(
@@ -14,7 +14,7 @@ export class PaymentIntent {
   }
 
   async reserve(idempotencyKey: string, requestHash: string | null = null): Promise<boolean> {
-    const timestamp = nowIso();
+    const timestamp = mysqlTimestamp(this.db, nowIso());
     const reclaimed = await this.table()
       .where('idempotency_key', idempotencyKey)
       .where('status', 'failed')
@@ -57,11 +57,13 @@ export class PaymentIntent {
   }
 
   async submit(idempotencyKey: string, transactionId: number): Promise<void> {
-    await this.table().where('idempotency_key', idempotencyKey).update({
-      transaction_id: transactionId,
-      status: 'submitted',
-      updated_at: nowIso(),
-    });
+    await this.table()
+      .where('idempotency_key', idempotencyKey)
+      .update({
+        transaction_id: transactionId,
+        status: 'submitted',
+        updated_at: mysqlTimestamp(this.db, nowIso()),
+      });
   }
 
   async fail(
@@ -75,7 +77,7 @@ export class PaymentIntent {
         transaction_id: transactionId,
         status: 'failed',
         failure_reason: reason.slice(0, 65_535),
-        updated_at: nowIso(),
+        updated_at: mysqlTimestamp(this.db, nowIso()),
       });
   }
 
