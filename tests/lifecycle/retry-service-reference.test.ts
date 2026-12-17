@@ -1,0 +1,135 @@
+import express from 'express';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { createSisp } from '../../src/application/create-sisp';
+import type { Sisp } from '../../src/application/sisp';
+import { sispRoutes } from '../../src/presentation/express';
+import { request } from '../helpers/request';
+
+let sisp: Sisp;
+let app: express.Express;
+
+beforeEach(async () => {
+  sisp = await createSisp({
+    posId: '90051',
+    posAutCode: 'TEST_POS_AUT_CODE',
+    sandbox: true,
+    appKey: 'app-key',
+    database: { client: 'better-sqlite3', connection: { filename: ':memory:' } },
+  });
+
+  app = express();
+  app.use('/sisp', sispRoutes(sisp));
+});
+
+afterEach(async () => {
+  await sisp.destroy();
+});
+
+describe('retry a service payment', () => {
+  it('sends the stored service reference on the retried form', async () => {
+    const created = await sisp.models.transactions.create({
+      merchantRef: 'R-SERVICE',
+      merchantSession: 'S-SERVICE',
+      amount: 1500,
+      transactionCode: '2',
+      entityCode: '10010',
+      referenceNumber: '123456789',
+    });
+    const transaction = await sisp.models.transactions.update(created.id, {
+      status: 'failed',
+      transaction_id: 'TID-1',
+      message_type: '6',
+    });
+
+    const response = await request(app).post(sisp.signedRetryUrl(transaction.id)).expect(200);
+
+    expect(response.text).toContain("name='entityCode' value='10010'");
+    expect(response.text).toContain("name='referenceNumber' value='123456789'");
+  });
+
+  it('recovers the service reference from the stored request of a row created before migration 0009', async () => {
+    const created = await sisp.models.transactions.create({
+      merchantRef: 'R-LEGACY',
+      merchantSession: 'S-LEGACY',
+      amount: 1500,
+      transactionCode: '2',
+      payload: { entityCode: '01001', referenceNumber: '000000123' },
+    });
+    const transaction = await sisp.models.transactions.update(created.id, {
+      status: 'failed',
+      transaction_id: 'TID-1',
+      message_type: '6',
+    });
+
+    expect(transaction.entity_code).toBeNull();
+
+    const response = await request(app).post(sisp.signedRetryUrl(transaction.id)).expect(200);
+
+    expect(response.text).toContain("name='entityCode' value='01001'");
+    expect(response.text).toContain("name='referenceNumber' value='000000123'");
+  });
+
+  it('refuses to retry a service payment whose reference cannot be recovered', async () => {
+    const created = await sisp.models.transactions.create({
+      merchantRef: 'R-LOST',
+      merchantSession: 'S-LOST',
+      amount: 1500,
+      transactionCode: '2',
+      payload: { entityCode: '', referenceNumber: '' },
+    });
+    const transaction = await sisp.models.transactions.update(created.id, {
+      status: 'failed',
+      transaction_id: 'TID-1',
+      message_type: '6',
+    });
+
+    const response = await request(app).post(sisp.signedRetryUrl(transaction.id)).expect(400);
+    const untouched = await sisp.models.transactions.findById(transaction.id);
+    const attempts = await sisp.models.transactionAttempts.listByTransaction(transaction.id);
+
+    expect(response.body.message).toContain('Invalid fields: entityCode, referenceNumber.');
+    expect(untouched?.status).toBe('failed');
+    expect(attempts.filter((attempt) => attempt.attempt_number > 1)).toHaveLength(0);
+  });
+
+  it('prefers the stored columns over the stored request payload', async () => {
+    const created = await sisp.models.transactions.create({
+      merchantRef: 'R-BOTH',
+      merchantSession: 'S-BOTH',
+      amount: 1500,
+      transactionCode: '2',
+      entityCode: '10010',
+      referenceNumber: '123456789',
+      payload: { entityCode: '99999', referenceNumber: '999999999' },
+    });
+    const transaction = await sisp.models.transactions.update(created.id, {
+      status: 'failed',
+      transaction_id: 'TID-1',
+      message_type: '6',
+    });
+
+    const response = await request(app).post(sisp.signedRetryUrl(transaction.id)).expect(200);
+
+    expect(response.text).toContain("name='entityCode' value='10010'");
+    expect(response.text).toContain("name='referenceNumber' value='123456789'");
+  });
+
+  it('answers 400 on the GET retry form when the service reference cannot be recovered', async () => {
+    const created = await sisp.models.transactions.create({
+      merchantRef: 'R-LOST-GET',
+      merchantSession: 'S-LOST-GET',
+      amount: 1500,
+      transactionCode: '2',
+      payload: { entityCode: '1234', referenceNumber: '' },
+    });
+    const transaction = await sisp.models.transactions.update(created.id, {
+      status: 'failed',
+      transaction_id: 'TID-1',
+      message_type: '6',
+    });
+
+    const response = await request(app).get(sisp.signedRetryUrl(transaction.id)).expect(400);
+
+    expect(response.body.message).toContain('Invalid fields: entityCode, referenceNumber.');
+  });
+});
