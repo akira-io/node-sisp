@@ -27,7 +27,7 @@ export class TokenEncryptionKeyMissingError extends SispError {
 export class InvalidTokenEnrollmentError extends SispError {
   constructor(readonly invalidFields: readonly string[]) {
     super(
-      `Token enrollment requires an ownerReference of 1 to ${TOKEN_OWNER_REFERENCE_MAX_LENGTH} characters and a minimumAmount of at least 0.01. Invalid fields: ${invalidFields.join(', ')}.`,
+      `Token enrollment requires an ownerReference of 1 to ${TOKEN_OWNER_REFERENCE_MAX_LENGTH} characters and a minimumAmount between 0.01 and the configured maximum payment amount. Invalid fields: ${invalidFields.join(', ')}.`,
     );
   }
 }

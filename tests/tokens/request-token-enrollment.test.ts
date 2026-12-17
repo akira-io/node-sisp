@@ -7,6 +7,7 @@ import {
 import type { SispConfig } from '../../src/application/config';
 import { createSisp } from '../../src/application/create-sisp';
 import type { Sisp } from '../../src/application/sisp';
+import { DEFAULT_MAX_PAYMENT_AMOUNT } from '../../src/domain/policies/payment-validation';
 import { generatePaymentFingerprint } from '../../src/infrastructure/fingerprints/payment-fingerprint';
 import { computeToken } from '../../src/infrastructure/fingerprints/token';
 
@@ -134,6 +135,11 @@ describe('sisp.tokens.enroll', () => {
     [{ ownerReference: 'customer-42', minimumAmount: '0.004' }, ['minimumAmount']],
     [{ ownerReference: 'customer-42', minimumAmount: '1,50' }, ['minimumAmount']],
     [{ ownerReference: '', minimumAmount: 'abc' }, ['ownerReference', 'minimumAmount']],
+    [{ ownerReference: 'customer-42', minimumAmount: '10000000000000' }, ['minimumAmount']],
+    [
+      { ownerReference: 'customer-42', minimumAmount: DEFAULT_MAX_PAYMENT_AMOUNT + 0.01 },
+      ['minimumAmount'],
+    ],
   ])('rejects %o naming the invalid fields', async (input, invalidFields) => {
     const instance = await sispWith();
 
@@ -142,6 +148,20 @@ describe('sisp.tokens.enroll', () => {
     await expect(enrolling).rejects.toBeInstanceOf(InvalidTokenEnrollmentError);
     await expect(enrolling).rejects.toMatchObject({ invalidFields });
     expect(await instance.storage.tokens.listByOwner('90051', input.ownerReference)).toEqual([]);
+  });
+
+  it('accepts a minimum amount equal to the configured payment maximum', async () => {
+    const instance = await sispWith({ paymentValidation: { maxAmount: 500 } });
+
+    const request = await instance.tokens.enroll({
+      ownerReference: 'customer-42',
+      minimumAmount: 500,
+    });
+
+    expect(request.amount).toBe(500);
+    await expect(
+      instance.tokens.enroll({ ownerReference: 'customer-42', minimumAmount: '500.01' }),
+    ).rejects.toMatchObject({ invalidFields: ['minimumAmount'] });
   });
 
   it('accepts an owner reference of exactly 255 characters', async () => {

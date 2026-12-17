@@ -27,7 +27,10 @@ export class RequestTokenEnrollmentAction {
   async handle(input: TokenEnrollmentInput): Promise<PaymentRequest> {
     this.vault.assertCurrentKey();
 
-    const minimumAmountCents = validatedMinimumAmountCents(input);
+    const minimumAmountCents = validatedMinimumAmountCents(
+      input,
+      this.config.paymentValidation.maxAmount,
+    );
     const credentials = this.credentialsResolver.resolve();
     const request = signGatewayRequest(this.config, credentials, {
       amount: fromCents(minimumAmountCents),
@@ -54,8 +57,8 @@ export class RequestTokenEnrollmentAction {
   }
 }
 
-function validatedMinimumAmountCents(input: TokenEnrollmentInput): number {
-  const minimumAmountCents = minimumAmountInCents(input.minimumAmount);
+function validatedMinimumAmountCents(input: TokenEnrollmentInput, maxAmount: number): number {
+  const minimumAmountCents = minimumAmountInCents(input.minimumAmount, maxAmount);
   const invalidFields = [
     ...(isOwnerReference(input.ownerReference) ? [] : ['ownerReference']),
     ...(minimumAmountCents === null ? ['minimumAmount'] : []),
@@ -76,14 +79,12 @@ function isOwnerReference(ownerReference: unknown): boolean {
   );
 }
 
-function minimumAmountInCents(minimumAmount: unknown): number | null {
+function minimumAmountInCents(minimumAmount: unknown, maxAmount: number): number | null {
   const amount = parseDecimalAmount(minimumAmount);
 
-  if (amount === null) {
+  if (amount === null || amount < 0.01 || amount > maxAmount) {
     return null;
   }
 
-  const cents = toCents(amount);
-
-  return cents >= 1 ? cents : null;
+  return toCents(amount);
 }
