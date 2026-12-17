@@ -70,6 +70,14 @@ const {
 
 A consumer reading the column directly with SQL, without going through `PayloadCipher`, sees the `sisp.v2` prefix once a row has been rewritten or newly written under this version.
 
+## Token storage and enrollment verification
+
+The token SISP issues is stored encrypted in `sisp_tokens.token`. Duplicate detection uses `sisp_tokens.token_hash`, an HMAC of the token. Both come from the keys of the storage (`SispStorage.encryptionKeys()`), not from `config.appKey` directly: with a caller-provided storage the adapter decides which keys apply. Without a current key `sisp.tokens.enroll` throws `TokenEncryptionKeyMissingError`.
+
+Rotation re-encrypts `token` under the current key but does not recompute `token_hash`. After a key is removed from `previousAppKeys`, a token whose hash was computed with that key is no longer found by the duplicate check, so the same card can be enrolled again. Keep an old key until the affected tokens are cancelled, or accept that exposure.
+
+The enrollment response (`messageType` `A`) is verified with its own fingerprint over the issued token and its limits, taken from the code example of the development package, section 4.7. The check runs before any database access: a response with an invalid fingerprint is rejected as `invalid_callback_fingerprint` without reading or writing `sisp_tokens`. The token never appears in events, HTTP responses or logs; in the sandbox it only travels in the auto-submitting form that stands in for the SISP post.
+
 ## Signed URLs
 
 The stateful result URL (`GET /callback?transaction=`) expires 30 minutes after the callback issues it and no longer includes `merchant_session` in its JSON. Retry and cancel routes only respond to URLs signed with HMAC-SHA256 derived from `appKey`. Retry and cancel URLs expire after 30 minutes and are single-use. Tampering with any parameter, the path, or the expiry invalidates the signature.

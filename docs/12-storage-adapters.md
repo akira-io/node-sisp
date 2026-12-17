@@ -1,6 +1,6 @@
 # Storage Adapters
 
-The persistence layer sits behind `SispStorage`, an ORM-neutral port defined in `src/core/contracts/storage.ts`. It describes ten repositories plus a `transaction()` unit-of-work, an optional `migrate?()`, and `destroy()`. No engine types leak through the port.
+The persistence layer sits behind `SispStorage`, an ORM-neutral port defined in `src/core/contracts/storage.ts`. It describes eleven repositories plus a `transaction()` unit-of-work, an optional `migrate?()`, and `destroy()`. No engine types leak through the port.
 
 This port is for consumers who want the package's own tables (`sisp_transactions` and friends). If you already own transaction tables and want none of these repositories, see [Stateless Mode](13-stateless-mode.md) instead.
 
@@ -46,7 +46,7 @@ npm install @prisma/client
 
 **2. Copy the reference schema into your project:**
 
-The package ships a complete Prisma schema covering all nine `sisp_*` tables. Use the bundled CLI command to copy it:
+The package ships a complete Prisma schema covering all ten `sisp_*` tables. Use the bundled CLI command to copy it:
 
 ```bash
 # Copy the full schema (datasource + generator + models) to ./prisma/sisp.prisma
@@ -231,6 +231,10 @@ The shared storage contract runs Knex, Prisma and Drizzle on **SQLite and Postgr
 
 MySQL runs targeted suites against a real `mysql:8` service rather than the whole contract suite. They need `SISP_TEST_MYSQL_URL`, which CI sets. The cases cover the Drizzle rekey pass, concurrent rate-limit hits in Drizzle and knex, and knex's strict-mode checkout, callback record, and metadata retention writes. Everything else on that dialect, including the three divergent code paths (insert without `RETURNING`, `ON DUPLICATE KEY UPDATE`, `longtext` payload columns), is covered by parity tests and by a fake driver. Treat the rest as unverified until [#107](https://github.com/akira-io/node-sisp/issues/107) closes for it.
 
+## Token storage
+
+Vinti4 tokens live in `sisp_tokens`. The knex migration is `0011_create_tokens_table`, and the Prisma schema carries the `SispToken` model; run the migration or regenerate the schema before enrolling. A custom adapter implements the `tokens` repository and `encryptionKeys()`. When `encryptionKeys()` returns no current key, `sisp.tokens.enroll` fails with `TokenEncryptionKeyMissingError`.
+
 ## Upgrading the schema
 
 Release 1.0.0-beta.6 adds `sisp_payment_intents.request_hash` (knex migration `0006`) and `sisp_transactions.pos_id` (`0007`), and the Prisma schema gains the unique constraints and indexes listed above. Both adapters write the new columns on every insert, so run the migrations before deploying the new package version:
@@ -289,7 +293,7 @@ The rekey pass takes a real row lock only on a server that has one. `tests/stora
 
 ## Custom adapters
 
-Any ORM or persistence library can satisfy the `SispStorage` port. Implement the repository interfaces and the `encryptionKeys()`, `transaction()`, `destroy()`, and optional `migrate?()` methods, then inject the result.
+Any ORM or persistence library can satisfy the `SispStorage` port. Implement the repository interfaces, including `tokens`, and the `encryptionKeys()`, `transaction()`, `destroy()`, and optional `migrate?()` methods, then inject the result.
 
 `encryptionKeys()` returns the `PayloadCipherKeys` (`{ current, previous }`) the adapter encrypts with. The vinti4 token vault takes its keys from there and nowhere else. An adapter that encrypts nothing returns `{ current: null }`, and token enrollment then refuses to start.
 
@@ -299,7 +303,7 @@ Every interface a custom adapter has to satisfy is exported from the package ent
 import type { MaintenanceRepository, SispStorage } from '@akira-io/sisp';
 
 class SequelizeStorage implements SispStorage {
-  // ...implement all ten repositories
+  // ...implement all eleven repositories
 }
 
 const sisp = await createSisp({

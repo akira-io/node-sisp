@@ -44,7 +44,7 @@ value.
 | `allowWeakAppKey` | `false` | Accept an `appKey` shorter than 32 characters outside sandbox mode, for installations that still have to rotate |
 | `idempotency.excludeFromHash` | `_token`, `_csrf`, `_method`, `csrf_token`, `authenticity_token` | Body fields left out of the idempotency request hash, on top of `idempotency.requestKeys` |
 | `allowRetry` | `true` | Enables the retry flow for failed payments |
-| `tables` | `sisp_*` | Override any of the package table names |
+| `tables` | `sisp_*` | Override any of the package table names, including `tables.tokens` (default `sisp_tokens`) |
 
 ### `previousAppKeys` with your own storage
 
