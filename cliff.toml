@@ -26,6 +26,7 @@ conventional_commits = true
 filter_unconventional = true
 split_commits = false
 commit_parsers = [
+  { sha = "98b6fd82fdc454239cdf65ebc9eb105f09596809", group = "Build & CI/CD" },
   { message = "^feat", group = "Features" },
   { message = "^fix", group = "Bug Fixes" },
   { message = "^perf", group = "Performance Improvements" },
