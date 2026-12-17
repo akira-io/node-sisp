@@ -78,17 +78,31 @@ describe('a signed response outside the protocol', () => {
       CallbackRejectionReasons.UnexpectedMerchantResponse,
     ],
     [
+      'a maximum amount with fourteen integer digits',
+      signedEnrollmentBody,
+      { maxAmountAllowed: '12345678901234' },
+      CallbackRejectionReasons.InvalidFingerprint,
+    ],
+    [
+      'a thirteen digit maximum amount beyond the safe thousandths',
+      signedEnrollmentBody,
+      { maxAmountAllowed: '9999999999999.999' },
+      CallbackRejectionReasons.InvalidFingerprint,
+    ],
+    [
       'an enrollment with an empty merchant response',
       signedEnrollmentBody,
       { merchantResp: '' },
       CallbackRejectionReasons.UnexpectedMerchantResponse,
     ],
   ])('rejects %s before the database', async (_case, build, overrides, reason) => {
+    const lookup = vi.spyOn(Token.prototype, 'findByEnrollmentRequest');
     const lock = vi.spyOn(Token.prototype, 'lockById');
     const update = vi.spyOn(Token.prototype, 'update');
 
     await post(build(enrollment, overrides));
 
+    expect(lookup).not.toHaveBeenCalled();
     expect(lock).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
     expect((await sisp.storage.tokens.findById(enrollment.id))?.status).toBe(TokenStatus.Pending);
@@ -99,6 +113,7 @@ describe('a signed response outside the protocol', () => {
     await post(
       signedEnrollmentBody(enrollment, {
         maxNumberOfTransactions: '99',
+        maxAmountAllowed: '9000000000000.5',
         merchantRespMessageID: 'M'.repeat(20),
         tokenDescription: 'D'.repeat(100),
       }),
@@ -107,6 +122,7 @@ describe('a signed response outside the protocol', () => {
     expect(await sisp.storage.tokens.findById(enrollment.id)).toMatchObject({
       status: TokenStatus.Active,
       max_transactions: 99,
+      max_amount_cents: 900000000000050,
       enrollment_message_id: 'M'.repeat(20),
       description: 'D'.repeat(100),
     });

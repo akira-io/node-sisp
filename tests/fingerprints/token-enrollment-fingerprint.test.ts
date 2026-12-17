@@ -119,6 +119,7 @@ describe('tokenEnrollmentResponseFrom', () => {
     ['a non decimal amount', { maxAmountAllowed: '12,5' }],
     ['a fractional transaction count', { maxNumberOfTransactions: '1.5' }],
     ['a transaction count above two digits', { maxNumberOfTransactions: '100' }],
+    ['an amount with fourteen integer digits', { maxAmountAllowed: '12345678901234' }],
     ['an empty token', { token: '' }],
     ['a blank token', { token: '   ' }],
     ['an amount with more than three decimals', { maxAmountAllowed: '1500.0005' }],
