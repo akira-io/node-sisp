@@ -61,6 +61,8 @@ export function signGatewayRequest(
     posID: request.posID,
     currency: request.currency,
     transactionCode: request.transactionCode,
+    entityCode: request.entityCode,
+    referenceNumber: request.referenceNumber,
     token: request.token,
   });
 

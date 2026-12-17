@@ -11,6 +11,7 @@ import {
   InvalidServicePaymentReferenceError,
   MissingThreeDSecureDataError,
 } from '../../src/domain/errors/exceptions';
+import { sha512Base64 } from '../../src/infrastructure/fingerprints/hash';
 import { generatePaymentFingerprint } from '../../src/infrastructure/fingerprints/payment-fingerprint';
 import { computeToken } from '../../src/infrastructure/fingerprints/token';
 
@@ -152,6 +153,31 @@ describe('PaymentBuilder', () => {
     expect(request.transactionCode).toBe('2');
     expect(request.entityCode).toBe('01001');
     expect(request.referenceNumber).toBe('000000123');
+  });
+
+  it('signs the references of a service payment into its fingerprint', () => {
+    const request = builderFor({ transactionCode: '2' })
+      .amount(100)
+      .merchantRef('R20260612100000')
+      .merchantSession('S20260612100000')
+      .timeStamp('2026-06-12 10:00:00')
+      .currency('132')
+      .entityCode('01001')
+      .referenceNumber('000000123')
+      .build();
+
+    expect(request.fingerprint).toBe(
+      sha512Base64(
+        `${computeToken('TEST_POS_AUT_CODE')}2026-06-12 10:00:00` +
+          '100000' +
+          'R20260612100000S20260612100000' +
+          '90051' +
+          '132' +
+          '2' +
+          '1001' +
+          '123',
+      ),
+    );
   });
 
   it('signs a purchase without service payment references', () => {
