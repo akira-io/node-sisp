@@ -34,3 +34,7 @@ export function isErrorMessageType(value: string): boolean {
 export function isTokenLifecycleMessageType(value: string): boolean {
   return value === MessageType.EnrollmentRequest || value === MessageType.TokenCancel;
 }
+
+export function isReversalMessageType(value: string): boolean {
+  return value === MessageType.TotalReversal || value === MessageType.PartialRefund;
+}
