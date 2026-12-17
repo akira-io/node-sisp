@@ -57,5 +57,9 @@ export function storedPaymentRequestFields(
     delete fields.token;
   }
 
+  if (tokenId !== null || request.token !== '') {
+    delete fields.fingerprint;
+  }
+
   return fields;
 }
