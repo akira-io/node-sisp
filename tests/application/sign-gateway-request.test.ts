@@ -106,6 +106,131 @@ describe('signGatewayRequest', () => {
     );
   });
 
+  it('signs a purchase without entity code, reference number or token', () => {
+    const request = signGatewayRequest(config, credentials, fields);
+
+    expect(request.fingerprint).toBe(
+      sha512Base64(
+        `${secret}2026-12-17 09:00:00` +
+          '250750' +
+          'R20261217090000S20261217090000' +
+          '90051' +
+          '132' +
+          '1',
+      ),
+    );
+  });
+
+  it('signs an entity code and a reference number sent with a purchase, as SISP does', () => {
+    const request = signGatewayRequest(config, credentials, {
+      ...fields,
+      entityCode: '00007',
+      referenceNumber: '042',
+    });
+
+    expect(request.fingerprint).toBe(
+      sha512Base64(
+        `${secret}2026-12-17 09:00:00` +
+          '250750' +
+          'R20261217090000S20261217090000' +
+          '90051' +
+          '132' +
+          '1' +
+          '7' +
+          '42',
+      ),
+    );
+  });
+
+  it('signs a token purchase with the token right after the transaction code', () => {
+    const request = signGatewayRequest(config, credentials, {
+      ...fields,
+      transactionCode: '6',
+      token: '123456789',
+    });
+
+    expect(request.fingerprint).toBe(
+      sha512Base64(
+        `${secret}2026-12-17 09:00:00` +
+          '250750' +
+          'R20261217090000S20261217090000' +
+          '90051' +
+          '132' +
+          '6123456789',
+      ),
+    );
+  });
+
+  it('appends the entity code and the reference number without leading zeros to a service payment', () => {
+    const request = signGatewayRequest(config, credentials, {
+      ...fields,
+      transactionCode: '2',
+      entityCode: '00101',
+      referenceNumber: '000012345',
+    });
+
+    expect(request.entityCode).toBe('00101');
+    expect(request.referenceNumber).toBe('000012345');
+    expect(request.fingerprint).toBe(
+      sha512Base64(
+        `${secret}2026-12-17 09:00:00` +
+          '250750' +
+          'R20261217090000S20261217090000' +
+          '90051' +
+          '132' +
+          '2' +
+          '101' +
+          '12345',
+      ),
+    );
+  });
+
+  it('appends the entity code and the phone number to a recharge', () => {
+    const request = signGatewayRequest(config, credentials, {
+      ...fields,
+      transactionCode: '3',
+      entityCode: '00003',
+      referenceNumber: '9912345',
+    });
+
+    expect(request.fingerprint).toBe(
+      sha512Base64(
+        `${secret}2026-12-17 09:00:00` +
+          '250750' +
+          'R20261217090000S20261217090000' +
+          '90051' +
+          '132' +
+          '3' +
+          '3' +
+          '9912345',
+      ),
+    );
+  });
+
+  it('signs a service payment with a token as entity code, reference number, then token', () => {
+    const request = signGatewayRequest(config, credentials, {
+      ...fields,
+      transactionCode: '2',
+      entityCode: '10001',
+      referenceNumber: '001000000',
+      token: ' 123456789 ',
+    });
+
+    expect(request.fingerprint).toBe(
+      sha512Base64(
+        `${secret}2026-12-17 09:00:00` +
+          '250750' +
+          'R20261217090000S20261217090000' +
+          '90051' +
+          '132' +
+          '2' +
+          '10001' +
+          '1000000' +
+          '123456789',
+      ),
+    );
+  });
+
   it('leaves the fingerprint untouched when the token is blank', () => {
     const request = signGatewayRequest(config, credentials, { ...fields, token: '   ' });
 
