@@ -1,3 +1,4 @@
+import type { CredentialsResolver } from '../../../../core/contracts/credentials-resolver';
 import type { CallbackPipe } from '../../../../core/contracts/pipes';
 import type { SispStorage, TransactionRepository } from '../../../../core/contracts/storage';
 import {
@@ -32,6 +33,7 @@ type Settlement =
 export class SettleTotalReversal implements CallbackPipe {
   constructor(
     private readonly storage: SispStorage,
+    private readonly credentialsResolver: CredentialsResolver,
     private readonly events: SispEventEmitter,
   ) {}
 
@@ -53,7 +55,12 @@ export class SettleTotalReversal implements CallbackPipe {
         );
       }
 
-      return settle(tx.transactions, locked, context.payload);
+      return settle(
+        tx.transactions,
+        locked,
+        context.payload,
+        this.credentialsResolver.resolve().posId,
+      );
     });
 
     context.transaction = settlement.transaction;
@@ -83,6 +90,7 @@ async function settle(
   transactions: TransactionRepository,
   transaction: TransactionRecord,
   payload: CallbackPayload,
+  posId: string,
 ): Promise<Settlement> {
   const refund = refundEntries(transaction).find((entry) => isTotalReversalOf(entry, payload));
   const confirmed = refund?.submissionStatus === RefundSubmissionStatus.Confirmed;
@@ -93,6 +101,10 @@ async function settle(
 
   if (refund === undefined || confirmed || transaction.status !== TransactionStatus.Completed) {
     return { kind: 'rejected', transaction, reason: CallbackRejectionReasons.UnmatchedReversal };
+  }
+
+  if (!belongsToPos(transaction, refundEntryRequest(refund), posId)) {
+    return { kind: 'rejected', transaction, reason: CallbackRejectionReasons.DetailsMismatch };
   }
 
   if (!matchesRequest(refundEntryRequest(refund), payload)) {
@@ -122,6 +134,16 @@ function isTotalReversalOf(refund: RefundEntry, payload: CallbackPayload): boole
     request.transactionCode === RefundTransactionCode.TotalReversal &&
     request.merchantRef === payload.merchantRef &&
     request.merchantSession === payload.merchantSession
+  );
+}
+
+function belongsToPos(
+  transaction: TransactionRecord,
+  request: Record<string, unknown>,
+  posId: string,
+): boolean {
+  return (
+    (transaction.pos_id == null || transaction.pos_id === posId) && String(request.posID) === posId
   );
 }
 

@@ -44,7 +44,7 @@ export function wireCredentialScopedServices(
     customizePipes(config.pipelines.callback, [
       new ResolveTransaction(storage),
       new ValidateFingerprint(credentialsResolver),
-      new SettleTotalReversal(storage, events),
+      new SettleTotalReversal(storage, credentialsResolver, events),
       new EnsureCallbackMatchesTransaction(config, credentialsResolver, failTransaction, events),
       new ApplyTransactionStatus(storage),
       new DispatchPaymentEvents(events),

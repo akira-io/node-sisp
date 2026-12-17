@@ -67,7 +67,7 @@ export function useCallbackPipeline(): CallbackPipelineHarness {
     h.pipeline = new HandleCallbackPipeline([
       new ResolveTransaction(h.storage),
       new ValidateFingerprint(credentialsResolver),
-      new SettleTotalReversal(h.storage, h.events),
+      new SettleTotalReversal(h.storage, credentialsResolver, h.events),
       new EnsureCallbackMatchesTransaction(
         h.config,
         credentialsResolver,

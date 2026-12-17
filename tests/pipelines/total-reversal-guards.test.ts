@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createSisp } from '../../src/application/create-sisp';
 import type { Sisp } from '../../src/application/sisp';
 import { CallbackRejectionReasons } from '../../src/domain/enums/callback-rejection-reason';
+import { requireKnex } from '../helpers/knex';
 import {
   listenToSettlement,
   preparedTotalRefund,
@@ -26,6 +27,21 @@ describe('total reversal guards', () => {
     const events = listenToSettlement(sisp);
 
     const outcome = await sisp.handleCallback(totalReversal(fields));
+
+    expect(outcome.reason).toBe(CallbackRejectionReasons.DetailsMismatch);
+    expect((await sisp.models.transactions.findById(prepared.id))?.status).toBe('completed');
+    expect(events.refunded).not.toHaveBeenCalled();
+  });
+
+  it('rejects a reversal for a transaction stored under another POS', async () => {
+    sisp = await createSisp(sideEffectConfig(vi.fn()));
+    const prepared = await preparedTotalRefund(sisp);
+    await requireKnex(sisp)(sisp.config.tables.transactions)
+      .where('id', prepared.id)
+      .update({ pos_id: '99999' });
+    const events = listenToSettlement(sisp);
+
+    const outcome = await sisp.handleCallback(totalReversal({}, ['posID']));
 
     expect(outcome.reason).toBe(CallbackRejectionReasons.DetailsMismatch);
     expect((await sisp.models.transactions.findById(prepared.id))?.status).toBe('completed');
