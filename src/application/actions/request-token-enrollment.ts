@@ -27,7 +27,7 @@ export class RequestTokenEnrollmentAction {
   async handle(input: TokenEnrollmentInput): Promise<PaymentRequest> {
     this.vault.assertCurrentKey();
 
-    const minimumAmountCents = validatedMinimumAmountCents(
+    const { ownerReference, minimumAmountCents } = validatedEnrollment(
       input,
       this.config.paymentValidation.maxAmount,
     );
@@ -46,7 +46,7 @@ export class RequestTokenEnrollmentAction {
 
     await this.tokens.create({
       pos_id: credentials.posId,
-      owner_reference: input.ownerReference,
+      owner_reference: ownerReference,
       minimum_amount_cents: minimumAmountCents,
       status: TokenStatus.Pending,
       enrollment_merchant_ref: request.merchantRef,
@@ -57,26 +57,33 @@ export class RequestTokenEnrollmentAction {
   }
 }
 
-function validatedMinimumAmountCents(input: TokenEnrollmentInput, maxAmount: number): number {
-  const minimumAmountCents = minimumAmountInCents(input.minimumAmount, maxAmount);
-  const invalidFields = [
-    ...(isOwnerReference(input.ownerReference) ? [] : ['ownerReference']),
-    ...(minimumAmountCents === null ? ['minimumAmount'] : []),
-  ];
-
-  if (minimumAmountCents === null || invalidFields.length > 0) {
-    throw new InvalidTokenEnrollmentError(invalidFields);
-  }
-
-  return minimumAmountCents;
+interface ValidatedEnrollment {
+  ownerReference: string;
+  minimumAmountCents: number;
 }
 
-function isOwnerReference(ownerReference: unknown): boolean {
-  return (
-    typeof ownerReference === 'string' &&
-    ownerReference.trim() !== '' &&
-    ownerReference.length <= TOKEN_OWNER_REFERENCE_MAX_LENGTH
-  );
+function validatedEnrollment(input: TokenEnrollmentInput, maxAmount: number): ValidatedEnrollment {
+  const ownerReference = validOwnerReference(input.ownerReference);
+  const minimumAmountCents = minimumAmountInCents(input.minimumAmount, maxAmount);
+
+  if (ownerReference === null || minimumAmountCents === null) {
+    throw new InvalidTokenEnrollmentError([
+      ...(ownerReference === null ? ['ownerReference'] : []),
+      ...(minimumAmountCents === null ? ['minimumAmount'] : []),
+    ]);
+  }
+
+  return { ownerReference, minimumAmountCents };
+}
+
+function validOwnerReference(ownerReference: unknown): string | null {
+  if (typeof ownerReference !== 'string') {
+    return null;
+  }
+
+  const trimmed = ownerReference.trim();
+
+  return trimmed !== '' && trimmed.length <= TOKEN_OWNER_REFERENCE_MAX_LENGTH ? trimmed : null;
 }
 
 function minimumAmountInCents(minimumAmount: unknown, maxAmount: number): number | null {

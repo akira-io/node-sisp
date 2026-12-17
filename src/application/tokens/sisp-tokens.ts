@@ -31,7 +31,7 @@ export class SispTokens {
   async listByOwner(ownerReference: string): Promise<TokenSummary[]> {
     const records = await this.tokens.listByOwner(
       this.credentialsResolver.resolve().posId,
-      ownerReference,
+      ownerReference.trim(),
     );
 
     return records.map(tokenSummaryFrom);

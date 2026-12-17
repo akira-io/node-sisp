@@ -78,6 +78,22 @@ describe('sisp.tokens', () => {
     expect(summaries.map((summary) => summary.minimumAmount).sort()).toEqual([1, 2]);
   });
 
+  it('stores and looks up the owner reference without surrounding blanks', async () => {
+    await sisp.tokens.enroll({ ownerReference: ' customer-42 ', minimumAmount: 1 });
+
+    expect(await sisp.storage.tokens.listByOwner('90051', 'customer-42')).toHaveLength(1);
+    expect(await sisp.tokens.listByOwner('customer-42')).toHaveLength(1);
+    expect(await sisp.tokens.listByOwner('  customer-42\t')).toHaveLength(1);
+  });
+
+  it('measures the owner reference length after trimming it', async () => {
+    const ownerReference = 'x'.repeat(255);
+
+    await sisp.tokens.enroll({ ownerReference: ` ${ownerReference} `, minimumAmount: 1 });
+
+    expect(await sisp.tokens.listByOwner(ownerReference)).toHaveLength(1);
+  });
+
   it('signs scoped enrollments with the scoped credentials', async () => {
     const request = await sisp.forCredentials(otherMerchant).tokens.enroll({
       ownerReference: 'customer-42',
