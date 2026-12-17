@@ -2,6 +2,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
+import { TransactionStateError, UnsupportedTokenLifecyclePaymentError } from '../../src';
 
 const ENTRIES = [
   'index',
@@ -59,6 +60,7 @@ const PACKAGE_ROOT_EXPORTS = [
   'TransactionStatus',
   'TransactionStatusTransportError',
   'UnableToGenerateUniquePaymentIdentifiersError',
+  'UnsupportedTokenLifecyclePaymentError',
   'allCountries',
   'booleanSetting',
   'callbackErrorFrom',
@@ -173,6 +175,12 @@ async function runtimeExports(entry: string, extension: string): Promise<string[
 describe('the package root has the expected runtime exports', () => {
   it.each(FORMATS)('exports the complete public API as $name', async ({ bundle }) => {
     expect(await runtimeExports('index', bundle)).toEqual(PACKAGE_ROOT_EXPORTS);
+  });
+});
+
+describe('the package root exposes the token lifecycle payment error', () => {
+  it('exports UnsupportedTokenLifecyclePaymentError as a TransactionStateError', () => {
+    expect(new UnsupportedTokenLifecyclePaymentError()).toBeInstanceOf(TransactionStateError);
   });
 });
 

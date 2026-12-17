@@ -133,6 +133,7 @@ export {
   TransactionStateError,
   TransactionStatusTransportError,
   UnableToGenerateUniquePaymentIdentifiersError,
+  UnsupportedTokenLifecyclePaymentError,
 } from './domain/errors/exceptions';
 export type {
   BlacklistRecord,
