@@ -21,8 +21,10 @@ import {
   RateLimitExceededError,
 } from '../../src/domain/errors/exceptions';
 import {
+  PaymentOperationKind,
   paymentAttemptOperation,
   paymentRequestOperation,
+  transactionPaymentOperation,
 } from '../../src/domain/value-objects/payment-operation';
 import type { HttpRequestInfo } from '../../src/infrastructure/http/request-info';
 import { runMigrations } from '../../src/infrastructure/storage/knex/auto-migrate';
@@ -150,12 +152,13 @@ describe('ProcessPaymentPipeline', () => {
   });
 
   it.each([
-    [TransactionCode.TokenPurchase, 'example-token'],
-    [TransactionCode.ServicePayment, 'example-token'],
-    [TransactionCode.ServicePayment, ''],
-    [TransactionCode.PhoneRecharge, 'example-token'],
-    [TransactionCode.PhoneRecharge, ''],
-  ])('reports the original request operation for code %s (%j)', async (transactionCode, token) => {
+    [TransactionCode.Purchase, '', PaymentOperationKind.Purchase],
+    [TransactionCode.TokenPurchase, 'example-token', PaymentOperationKind.TokenPurchase],
+    [TransactionCode.ServicePayment, 'example-token', PaymentOperationKind.TokenServicePayment],
+    [TransactionCode.ServicePayment, '', PaymentOperationKind.ServicePayment],
+    [TransactionCode.PhoneRecharge, 'example-token', PaymentOperationKind.TokenRecharge],
+    [TransactionCode.PhoneRecharge, '', PaymentOperationKind.PhoneRecharge],
+  ])('reports the original request operation for code %s (%j)', async (transactionCode, token, kind) => {
     const serviceReference =
       transactionCode === TransactionCode.ServicePayment
         ? { entityCode: '00123', referenceNumber: '000123456' }
@@ -166,11 +169,13 @@ describe('ProcessPaymentPipeline', () => {
         paymentRequest(),
       ),
     );
-    const [attempt] = await attempts.listByTransaction(context.requireTransaction().id);
+    const transaction = context.requireTransaction();
+    const [attempt] = await attempts.listByTransaction(transaction.id);
     if (attempt === undefined) throw new Error('Stored payment attempt missing');
 
-    const expected = { transactionCode, tokenized: token !== '' };
-    expect(context.requireTransaction().tokenized).toBe(token !== '');
+    const expected = { transactionCode, tokenized: token !== '', kind };
+    expect(transaction.tokenized).toBe(token !== '');
+    expect(transactionPaymentOperation(transaction)).toEqual(expected);
     expect(paymentAttemptOperation(attempt)).toEqual(expected);
     expect(paymentRequestOperation(context.requirePaymentRequest())).toEqual(expected);
   });
