@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TokenStatus } from '../../../src/domain/enums/token-status';
 import { tokenVaultFor } from '../../helpers/token-vault';
+import { runTokenCancellationContract } from './token-cancellation';
 import { activated, activation, CONTRACT_POS_ID, CONTRACT_TOKEN, newToken } from './token-fixtures';
 import { runTokenKeysContract } from './token-keys';
 import { runTokenListingContract } from './token-listing';
@@ -217,6 +218,7 @@ export function runTokensContract(getSubject: GetContractSubject): void {
     });
   });
 
+  runTokenCancellationContract(getSubject);
   runTokenLocksContract(getSubject);
   runTokenRekeyContract(getSubject);
   runTokenListingContract(getSubject);
