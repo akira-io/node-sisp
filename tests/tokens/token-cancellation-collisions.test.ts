@@ -81,6 +81,46 @@ describe('token cancellation identifier collisions', () => {
     });
   });
 
+  it('signs again when the pair is the enrollment of a row written without claiming it', async () => {
+    const instance = await sispWithQueuedIdentifiers();
+    const id = await activeToken(instance, 'customer-1', '111111111');
+    await instance.storage.tokens.create({
+      pos_id: '90051',
+      owner_reference: 'customer-2',
+      minimum_amount_cents: 100,
+      status: TokenStatus.Pending,
+      enrollment_merchant_ref: 'RUNCLAIMED00001',
+      enrollment_merchant_session: 'SUNCLAIMED00001',
+    });
+    queuedReferences.push('RUNCLAIMED00001', 'RFRESH000000001');
+    queuedSessions.push('SUNCLAIMED00001', 'SFRESH000000001');
+
+    const request = await instance.tokens.cancel(id, 'customer-1');
+
+    expect(request).toMatchObject({
+      merchantRef: 'RFRESH000000001',
+      merchantSession: 'SFRESH000000001',
+    });
+  });
+
+  it('signs again when the pair is the unclaimed cancellation pair of the same token', async () => {
+    const instance = await sispWithQueuedIdentifiers();
+    const id = await activeToken(instance, 'customer-1', '111111111');
+    await instance.storage.tokens.update(id, {
+      cancellation_merchant_ref: 'ROLDRELEASE0001',
+      cancellation_merchant_session: 'SOLDRELEASE0001',
+    });
+    queuedReferences.push('ROLDRELEASE0001', 'RFRESH000000001');
+    queuedSessions.push('SOLDRELEASE0001', 'SFRESH000000001');
+
+    const request = await instance.tokens.cancel(id, 'customer-1');
+
+    expect(request).toMatchObject({
+      merchantRef: 'RFRESH000000001',
+      merchantSession: 'SFRESH000000001',
+    });
+  });
+
   it('gives up when every generated pair is an enrollment pair', async () => {
     const instance = await sispWithQueuedIdentifiers();
     const id = await activeToken(instance, 'customer-1', '111111111');

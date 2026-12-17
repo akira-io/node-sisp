@@ -251,3 +251,14 @@ model SispToken {
   @@index([ownerReference])
   @@map("sisp_tokens")
 }
+
+model SispTokenRequestPair {
+  id              BigInt    @id @default(autoincrement())
+  merchantRef     String    @map("merchant_ref") @db.VarChar(15)
+  merchantSession String    @map("merchant_session") @db.VarChar(15)
+  tokenId         BigInt    @map("token_id")
+  createdAt       DateTime? @map("created_at")
+
+  @@unique([merchantRef, merchantSession])
+  @@map("sisp_token_request_pairs")
+}

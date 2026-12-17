@@ -108,4 +108,10 @@ type RequiredTokenColumns =
 export type NewTokenRecord = Pick<TokenRecord, RequiredTokenColumns> &
   Partial<Omit<TokenRecord, RequiredTokenColumns | 'id' | 'created_at' | 'updated_at'>>;
 
+export interface NewTokenRequestPair {
+  merchant_ref: string;
+  merchant_session: string;
+  token_id: number;
+}
+
 export type TokenChanges = Partial<Omit<TokenRecord, 'id' | 'pos_id' | 'created_at'>>;

@@ -1,3 +1,4 @@
+import { quoteIdentifier } from '../sql-identifier';
 import type { PrismaSqlProvider } from './prisma-storage';
 
 export type RawExec = (query: string, ...values: unknown[]) => Promise<unknown>;
@@ -84,12 +85,4 @@ function buildWhere(
 
 function placeholder(provider: PrismaSqlProvider, index: number): string {
   return provider === 'postgresql' ? `$${index + 1}` : '?';
-}
-
-function quoteIdentifier(identifier: string, provider: PrismaSqlProvider): string {
-  if (provider === 'mysql') {
-    return `\`${identifier.replace(/`/g, '``')}\``;
-  }
-
-  return `"${identifier.replace(/"/g, '""')}"`;
 }

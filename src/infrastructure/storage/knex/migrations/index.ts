@@ -9,6 +9,7 @@ import { addTransactionTokenId } from './add-transaction-token-id';
 import { addTransactionTokenized } from './add-transaction-tokenized';
 import { createPaymentIntentsTable } from './create-payment-intents-table';
 import { createSispTables } from './create-sisp-tables';
+import { createTokenRequestPairsTable } from './create-token-request-pairs-table';
 import { createTokensTable } from './create-tokens-table';
 import { createTransactionAttemptsTable } from './create-transaction-attempts-table';
 import { createTransactionLogsTable } from './create-transaction-logs-table';
@@ -37,4 +38,5 @@ export const SISP_MIGRATIONS: readonly SispMigration[] = [
   { name: '0010_add_transaction_tokenized', up: addTransactionTokenized },
   { name: '0011_create_tokens_table', up: createTokensTable },
   { name: '0012_add_transaction_token_id', up: addTransactionTokenId },
+  { name: '0013_create_token_request_pairs_table', up: createTokenRequestPairsTable },
 ];

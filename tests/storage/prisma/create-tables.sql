@@ -207,3 +207,13 @@ CREATE UNIQUE INDEX IF NOT EXISTS "sisp_tokens_pos_id_token_hash_key" ON "sisp_t
 CREATE UNIQUE INDEX IF NOT EXISTS "sisp_tokens_enrollment_merchant_ref_enrollment_merchant_session_key" ON "sisp_tokens"("enrollment_merchant_ref", "enrollment_merchant_session");
 CREATE UNIQUE INDEX IF NOT EXISTS "sisp_tokens_cancellation_merchant_ref_cancellation_merchant_session_key" ON "sisp_tokens"("cancellation_merchant_ref", "cancellation_merchant_session");
 CREATE INDEX IF NOT EXISTS "sisp_tokens_owner_reference_idx" ON "sisp_tokens"("owner_reference");
+
+CREATE TABLE IF NOT EXISTS "sisp_token_request_pairs" (
+  "id" INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+  "merchant_ref" TEXT NOT NULL,
+  "merchant_session" TEXT NOT NULL,
+  "token_id" BIGINT NOT NULL,
+  "created_at" DATETIME
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "sisp_token_request_pairs_merchant_ref_merchant_session_key" ON "sisp_token_request_pairs"("merchant_ref", "merchant_session");

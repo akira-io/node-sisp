@@ -51,6 +51,7 @@ describe('sisp migrate', () => {
       'Migrated: 0010_add_transaction_tokenized',
       'Migrated: 0011_create_tokens_table',
       'Migrated: 0012_add_transaction_token_id',
+      'Migrated: 0013_create_token_request_pairs_table',
     ]);
   });
 

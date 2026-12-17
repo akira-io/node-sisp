@@ -79,6 +79,7 @@ export const DELEGATE_NAMES = {
   rateLimits: 'sispRateLimit',
   requestMetadata: 'sispRequestMetadata',
   tokens: 'sispToken',
+  tokenRequestPairs: 'sispTokenRequestPair',
 } as const;
 
 export function delegate(client: PrismaClientLike, name: string): PrismaDelegate {

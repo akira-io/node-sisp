@@ -2,6 +2,7 @@ import { DEFAULT_TABLES, type SispTables } from '../../../application/config';
 import type { SispStorage, SispStorageTx, TokenCrypto } from '../../../core/contracts/storage';
 import { PayloadCipher, type PayloadCipherKeys } from '../knex/encryption';
 import { payloadTokenCrypto } from '../payload-token-crypto';
+import { tokenRequestPairsBackfillSql } from '../token-request-pairs-backfill';
 import type { DrizzleConnection, DrizzleDatabase } from './client';
 import { queryRunner, runInTransaction, runRaw, serialize } from './client';
 import type { DrizzleDialect } from './migrations';
@@ -15,6 +16,7 @@ import { makePaymentIntentRepository } from './repositories/payment-intent';
 import { makeRateLimitRepository } from './repositories/rate-limit';
 import { makeRequestMetadataRepository } from './repositories/request-metadata';
 import { makeTokenRepository } from './repositories/token';
+import { makeTokenRequestPairRepository } from './repositories/token-request-pair';
 import { makeTransactionRepository } from './repositories/transaction';
 import { makeTransactionAttemptRepository } from './repositories/transaction-attempt';
 import { makeTransactionItemRepository } from './repositories/transaction-item';
@@ -42,6 +44,7 @@ function repositories(context: RepositoryContext): SispStorageTx {
     rateLimits: makeRateLimitRepository(context),
     requestMetadata: makeRequestMetadataRepository(context),
     tokens: makeTokenRepository(context),
+    tokenRequestPairs: makeTokenRequestPairRepository(context),
     maintenance: makeMaintenanceRepository(context),
   };
 }
@@ -57,6 +60,7 @@ class DrizzleStorage implements SispStorage {
   readonly rateLimits: SispStorageTx['rateLimits'];
   readonly requestMetadata: SispStorageTx['requestMetadata'];
   readonly tokens: SispStorageTx['tokens'];
+  readonly tokenRequestPairs: SispStorageTx['tokenRequestPairs'];
   readonly maintenance: SispStorageTx['maintenance'];
 
   constructor(
@@ -75,6 +79,7 @@ class DrizzleStorage implements SispStorage {
     this.rateLimits = built.rateLimits;
     this.requestMetadata = built.requestMetadata;
     this.tokens = built.tokens;
+    this.tokenRequestPairs = built.tokenRequestPairs;
     this.maintenance = built.maintenance;
   }
 
@@ -94,8 +99,9 @@ class DrizzleStorage implements SispStorage {
     }
 
     const { db, dialect } = this.context.connection;
+    const { tables } = this.context;
 
-    const ddl = sispTablesDdl(this.context.tables, dialect);
+    const ddl = sispTablesDdl(tables, dialect);
 
     await serialize(this.context.connection, async () => {
       for (const statement of ddl.tables) {
@@ -109,6 +115,8 @@ class DrizzleStorage implements SispStorage {
       for (const statement of ddl.indexes) {
         await runRaw(db, statement);
       }
+
+      await runRaw(db, tokenRequestPairsBackfillSql(tables, dialect));
     });
   }
 

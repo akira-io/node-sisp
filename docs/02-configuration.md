@@ -44,7 +44,7 @@ value.
 | `allowWeakAppKey` | `false` | Accept an `appKey` shorter than 32 characters outside sandbox mode, for installations that still have to rotate |
 | `idempotency.excludeFromHash` | `_token`, `_csrf`, `_method`, `csrf_token`, `authenticity_token` | Body fields left out of the idempotency request hash, on top of `idempotency.requestKeys` |
 | `allowRetry` | `true` | Enables the retry flow for failed payments |
-| `tables` | `sisp_*` | Override any of the package table names, including `tables.tokens` (default `sisp_tokens`) |
+| `tables` | `sisp_*` | Override any of the package table names, including `tables.tokens` (default `sisp_tokens`) and `tables.tokenRequestPairs` (default `sisp_token_request_pairs`) |
 | `tokens.staleCancellationMinutes` | `30` | Minutes after which `sisp.tokens.cancel` may sign a token cancellation again for a row still `cancelling`. A positive integer; anything else throws `SispError` when the instance is created |
 
 ### `previousAppKeys` with your own storage
@@ -141,7 +141,7 @@ identifierGeneration: {
 
 Token requests need an exact width, not just the limit: for `sisp.tokens.enroll` and `sisp.tokens.cancel`, both generators must return exactly 15 characters with no leading or trailing spaces. The fingerprints of the SISP `A` and `C` responses join `merchantRef` and `merchantSession` with no separator, so with variable widths the pairs `('1', '23')` and `('12', '3')` would be signed as the same string. `enroll` refuses any other width with `InvalidTokenEnrollmentError` and `cancel` with `InvalidTokenCancellationError`, before either signs or stores anything. The built-in generators always return 15 characters.
 
-Custom generators must also produce unique, high-entropy pairs. A token enrollment and a token cancellation are stored under separate uniqueness constraints, so two requests signed at the same moment can still receive the same `merchantRef` and `merchantSession` from a low-entropy generator, such as one based on the current second. SISP answers both with the same pair: an error response (`messageType` `6`) to the cancellation can then be resolved against the unrelated enrollment and fail it, and the token being cancelled stays `cancelling` until `tokens.staleCancellationMinutes` lets `sisp.tokens.cancel` sign it again. The built-in generators combine the time in milliseconds with random characters and do not collide in practice.
+Every pair a token request signs is claimed in `sisp_token_request_pairs`, one table with a single unique index on `(merchant_ref, merchant_session)` shared by enrollments and cancellations. `sisp.tokens.enroll` and `sisp.tokens.cancel` claim the pair in the same storage transaction that writes the `sisp_tokens` row, so when two requests draw the same pair at the same moment only one of them commits it; the other rolls back, draws a new pair through the retry above and throws `UnableToGenerateUniquePaymentIdentifiersError` once `maxAttempts` runs out. A pair stays claimed after its request is answered, so a cancellation never reuses the pair of an enrollment or of any earlier cancellation, of the same token or of another. Custom generators should still produce unique, high-entropy pairs: one based on the current second makes concurrent token requests spend their attempts on collisions and fail when they run out. The built-in generators combine the time in milliseconds with random characters and do not collide in practice.
 
 ## Extension points
 

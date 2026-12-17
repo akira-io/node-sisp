@@ -92,7 +92,7 @@ export function wireCredentialScopedServices(
   };
   const tokenVault = () => new TokenVault(storage.tokenCrypto());
   const tokens = new SispTokens(
-    new RequestTokenEnrollmentAction(config, credentialsResolver, storage.tokens, tokenVault),
+    new RequestTokenEnrollmentAction(config, credentialsResolver, storage, tokenVault),
     new RequestTokenCancellationAction(config, credentialsResolver, storage, tokenVault),
     new PayWithStoredTokenAction(
       config,

@@ -17,6 +17,7 @@ import type {
   ListTransactionsOptions,
   NewRequestMetadata,
   NewTokenRecord,
+  NewTokenRequestPair,
   NewTransaction,
   RateLimitHit,
   TokenChanges,
@@ -142,6 +143,10 @@ export interface TokenRepository {
   update(id: number, changes: TokenChanges): Promise<TokenRecord>;
 }
 
+export interface TokenRequestPairRepository {
+  claim(pair: NewTokenRequestPair): Promise<void>;
+}
+
 export interface SispStorageRepositories {
   transactions: TransactionRepository;
   transactionItems: TransactionItemRepository;
@@ -153,6 +158,7 @@ export interface SispStorageRepositories {
   rateLimits: RateLimitRepository;
   requestMetadata: RequestMetadataRepository;
   tokens: TokenRepository;
+  tokenRequestPairs: TokenRequestPairRepository;
   maintenance: MaintenanceRepository;
 }
 

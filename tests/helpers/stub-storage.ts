@@ -20,6 +20,7 @@ export function stubStorage(): SispStorage {
     rateLimits: repository<SispStorage['rateLimits']>(),
     requestMetadata: repository<SispStorage['requestMetadata']>(),
     tokens: repository<SispStorage['tokens']>(),
+    tokenRequestPairs: repository<SispStorage['tokenRequestPairs']>(),
     maintenance: repository<SispStorage['maintenance']>(),
   };
 
