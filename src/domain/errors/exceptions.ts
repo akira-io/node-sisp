@@ -20,7 +20,7 @@ export class UnsupportedTokenLifecyclePaymentError extends TransactionStateError
 
 export class TokenEncryptionKeyMissingError extends SispError {
   constructor() {
-    super('Storing vinti4 tokens requires an appKey in the configuration.');
+    super('Storing vinti4 tokens requires the storage to provide a current encryption key.');
   }
 }
 

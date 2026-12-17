@@ -121,6 +121,13 @@ describe('TokenVault', () => {
     expect(() => vault.assertCurrentKey()).toThrow(TokenEncryptionKeyMissingError);
   });
 
+  it('names the storage encryption key in the missing key error', () => {
+    const failure = () => new TokenVault({ current: null }).assertCurrentKey();
+
+    expect(failure).toThrow(/storage/);
+    expect(failure).not.toThrow(/appKey/);
+  });
+
   it('accepts a vault that holds a current appKey', () => {
     expect(() => new TokenVault({ current: APP_KEY }).assertCurrentKey()).not.toThrow();
   });
@@ -129,6 +136,6 @@ describe('TokenVault', () => {
     const error = new TokenEncryptionKeyMissingError();
 
     expect(error).toBeInstanceOf(SispError);
-    expect(error.message).toMatch(/appKey/);
+    expect(error.message).toMatch(/storage/);
   });
 });
