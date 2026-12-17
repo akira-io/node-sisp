@@ -36,7 +36,7 @@ import { LifecycleHandlers } from './lifecycle-handlers';
 import { PaymentContextResolver } from './payment-context-resolver';
 import { callbackErrorFrom } from './payment-response';
 import type { HttpRequestInfo } from './request-info';
-import { type HttpResult, html, json, redirect } from './results';
+import { type HttpResult, html, invalidData, json, redirect } from './results';
 import { SandboxHandlers } from './sandbox-handlers';
 import type { StatelessHttpHandlers } from './stateless-handlers';
 import { type PaymentValidationResult, validatePaymentInput } from './validate-payment-input';
@@ -184,7 +184,7 @@ export class SispHttpHandlers implements StatelessHttpHandlers {
     const validation = this.incomingPaymentValidation(request.body);
 
     if (!validation.valid) {
-      return json({ message: 'The given data was invalid.', errors: validation.errors }, 422);
+      return invalidData(validation.errors);
     }
 
     if (await this.isDuplicateSubmission(request.body)) {
@@ -205,7 +205,7 @@ export class SispHttpHandlers implements StatelessHttpHandlers {
     const validation = this.incomingPaymentValidation(request.body);
 
     if (!validation.valid) {
-      return json({ message: 'The given data was invalid.', errors: validation.errors }, 422);
+      return invalidData(validation.errors);
     }
 
     try {

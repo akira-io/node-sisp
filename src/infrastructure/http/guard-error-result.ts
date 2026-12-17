@@ -6,7 +6,8 @@ import {
   PaymentRetryLimitExceededError,
   RateLimitExceededError,
 } from '../../domain/errors/exceptions';
-import { type HttpResult, json } from './results';
+import { serviceReferenceErrors } from '../../domain/service-payment-reference';
+import { type HttpResult, invalidData, json } from './results';
 
 const GUARD_ERROR_STATUSES: ReadonlyArray<readonly [new (...args: never[]) => Error, number]> = [
   [BlacklistedIdentifierError, 403],
@@ -14,15 +15,18 @@ const GUARD_ERROR_STATUSES: ReadonlyArray<readonly [new (...args: never[]) => Er
   [PaymentIntentAlreadyProcessingError, 409],
   [IdempotencyKeyReusedError, 409],
   [PaymentRetryLimitExceededError, 409],
-  [InvalidServicePaymentReferenceError, 400],
 ];
 
 export function guardErrorResult(error: unknown): HttpResult {
-  const guard = GUARD_ERROR_STATUSES.find(([errorClass]) => error instanceof errorClass);
-
-  if (guard === undefined || !(error instanceof Error)) {
-    throw error;
+  if (error instanceof InvalidServicePaymentReferenceError) {
+    return invalidData(serviceReferenceErrors(error.invalidFields));
   }
 
-  return json({ message: error.message }, guard[1]);
+  for (const [errorClass, status] of GUARD_ERROR_STATUSES) {
+    if (error instanceof errorClass) {
+      return json({ message: error.message }, status);
+    }
+  }
+
+  throw error;
 }

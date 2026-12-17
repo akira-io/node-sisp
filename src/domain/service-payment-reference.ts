@@ -9,6 +9,14 @@ export function serviceReferenceMessage(field: ServiceReferenceField): string {
   return `The ${field} must be exactly ${SERVICE_REFERENCE_LENGTHS[field]} digits.`;
 }
 
+export function serviceReferenceErrors(fields: readonly string[]): Record<string, string[]> {
+  return Object.fromEntries(
+    fields
+      .filter(isServiceReferenceField)
+      .map((field) => [field, [serviceReferenceMessage(field)]]),
+  );
+}
+
 export function serviceEntityCode(value: string): string | null {
   return exactDigitText(value, SERVICE_REFERENCE_LENGTHS.entityCode);
 }
@@ -23,6 +31,10 @@ export function isServiceEntityCode(value: unknown): boolean {
 
 export function isServiceReferenceNumber(value: unknown): boolean {
   return exactDigitText(value, SERVICE_REFERENCE_LENGTHS.referenceNumber) !== null;
+}
+
+function isServiceReferenceField(field: string): field is ServiceReferenceField {
+  return Object.hasOwn(SERVICE_REFERENCE_LENGTHS, field);
 }
 
 function exactDigitText(value: unknown, length: number): string | null {

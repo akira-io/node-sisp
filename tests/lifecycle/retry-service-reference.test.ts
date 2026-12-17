@@ -5,6 +5,14 @@ import type { Sisp } from '../../src/application/sisp';
 import { sispRoutes } from '../../src/presentation/express';
 import { request } from '../helpers/request';
 
+const INVALID_SERVICE_REFERENCE_BODY = {
+  message: 'The given data was invalid.',
+  errors: {
+    entityCode: ['The entityCode must be exactly 5 digits.'],
+    referenceNumber: ['The referenceNumber must be exactly 9 digits.'],
+  },
+};
+
 let sisp: Sisp;
 let app: express.Express;
 
@@ -83,11 +91,11 @@ describe('retry a service payment', () => {
       message_type: '6',
     });
 
-    const response = await request(app).post(sisp.signedRetryUrl(transaction.id)).expect(400);
+    const response = await request(app).post(sisp.signedRetryUrl(transaction.id)).expect(422);
     const untouched = await sisp.models.transactions.findById(transaction.id);
     const attempts = await sisp.models.transactionAttempts.listByTransaction(transaction.id);
 
-    expect(response.body.message).toContain('Invalid fields: entityCode, referenceNumber.');
+    expect(response.body).toEqual(INVALID_SERVICE_REFERENCE_BODY);
     expect(untouched?.status).toBe('failed');
     expect(attempts.filter((attempt) => attempt.attempt_number > 1)).toHaveLength(0);
   });
@@ -114,7 +122,7 @@ describe('retry a service payment', () => {
     expect(response.text).toContain("name='referenceNumber' value='123456789'");
   });
 
-  it('answers 400 on the GET retry form when the service reference cannot be recovered', async () => {
+  it('answers 422 on the GET retry form when the service reference cannot be recovered', async () => {
     const created = await sisp.models.transactions.create({
       merchantRef: 'R-LOST-GET',
       merchantSession: 'S-LOST-GET',
@@ -128,8 +136,8 @@ describe('retry a service payment', () => {
       message_type: '6',
     });
 
-    const response = await request(app).get(sisp.signedRetryUrl(transaction.id)).expect(400);
+    const response = await request(app).get(sisp.signedRetryUrl(transaction.id)).expect(422);
 
-    expect(response.body.message).toContain('Invalid fields: entityCode, referenceNumber.');
+    expect(response.body).toEqual(INVALID_SERVICE_REFERENCE_BODY);
   });
 });
