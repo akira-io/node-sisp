@@ -47,6 +47,10 @@ request. The others are checked in review.
 - Match the formatter and linter output; no drive-by refactors in feature
   pull requests.
 
+Greptile also reviews each pull request against the design rules in
+`.greptile/config.json` (SOLID, DRY, KISS, naming, dead code, comments,
+breaking-change markers, tests). Its comments do not block the merge.
+
 ### Running the checks locally
 
 ```bash
