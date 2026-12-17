@@ -133,6 +133,23 @@ describe('sisp.tokens.cancel', () => {
     await expect(sisp.tokens.cancel(id)).rejects.toBeInstanceOf(StoredTokenUnavailableError);
   });
 
+  it('signs only one of two concurrent cancellations of the same token', async () => {
+    const id = await activeToken(sisp);
+
+    const results = await Promise.allSettled([sisp.tokens.cancel(id), sisp.tokens.cancel(id)]);
+    const signed = results.filter((result) => result.status === 'fulfilled');
+    const refused = results.filter((result) => result.status === 'rejected');
+
+    expect(signed).toHaveLength(1);
+    expect(refused).toHaveLength(1);
+    expect(refused[0]?.reason).toBeInstanceOf(StoredTokenUnavailableError);
+    expect(await sisp.storage.tokens.findById(id)).toMatchObject({
+      status: TokenStatus.Cancelling,
+      cancellation_merchant_ref: signed[0]?.value.merchantRef,
+      cancellation_merchant_session: signed[0]?.value.merchantSession,
+    });
+  });
+
   it('refuses credentials other than the defaults', async () => {
     const id = await activeToken(sisp);
     const scoped = sisp.forCredentials({ posId: '70001', posAutCode: 'MERCHANT_TWO_CODE' });
