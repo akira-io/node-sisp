@@ -158,6 +158,7 @@ describe('verifyDistTags', () => {
     ['malformed JSON', '<html>502 Bad Gateway</html>'],
     ['an array', '["latest"]'],
     ['a non-version value', '{"latest":"1.0.0-beta.8","beta":{"version":"1.0.0"}}'],
+    ['a non-version string', '{"latest":"1.0.0-beta.8","beta":"next"}'],
     ['no latest tag', '{"beta":"1.0.0-beta.8"}'],
   ])('fails on an invalid registry response: %s', async (_case, response) => {
     const registry = registryAnswering(response);

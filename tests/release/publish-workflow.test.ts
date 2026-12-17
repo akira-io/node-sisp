@@ -108,6 +108,20 @@ describe.skipIf(!supportsTypeStripping)('verify-dist-tags', () => {
     expect(result.stderr).toContain('Inspect them: npm view @akira-io/sisp dist-tags --json');
   });
 
+  it('checks the dist-tag the publication used, not latest', () => {
+    writeFileSync(
+      join(directory, 'package.json'),
+      JSON.stringify({ name: '@akira-io/sisp', version: '1.1.0-beta.2' }),
+    );
+
+    const result = runVerification('{"latest":"1.0.0","beta":"1.1.0-beta.2"}', {
+      DIST_TAG: 'beta',
+    });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toBe('dist-tags of @akira-io/sisp are consistent with 1.1.0-beta.2.\n');
+  });
+
   it('refuses to run without the dist-tag of the publication', () => {
     const result = runVerification('{"latest":"1.0.0-beta.8"}', { DIST_TAG: '' });
 
