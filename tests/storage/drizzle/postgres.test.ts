@@ -64,7 +64,8 @@ describe.skipIf(connectionString === undefined)('DrizzleStorage (postgres)', () 
       `select tc.table_name, rc.delete_rule
          from information_schema.table_constraints tc
          join information_schema.referential_constraints rc
-           on rc.constraint_name = tc.constraint_name
+           on rc.constraint_schema = tc.constraint_schema
+          and rc.constraint_name = tc.constraint_name
         where tc.constraint_type = 'FOREIGN KEY'
           and tc.table_schema = current_schema()
           and tc.table_name = any($1)`,
