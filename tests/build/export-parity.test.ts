@@ -58,6 +58,7 @@ const PACKAGE_ROOT_EXPORTS = [
   'StatelessSisp',
   'StatelessSispHttpHandlers',
   'StaticCredentialsResolver',
+  'StoredTokenUnavailableError',
   'TOKEN_LIFECYCLE_MESSAGE_TYPES',
   'TokenEncryptionKeyMissingError',
   'TokenEnrollmentCredentialsError',

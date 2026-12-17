@@ -34,7 +34,15 @@ export class InvalidTokenCancellationError extends SispError {
 export class TokenEnrollmentCredentialsError extends SispError {
   constructor() {
     super(
-      'Token enrollment requires the default credentials: the token callback verifies with them. Enroll through the default Sisp instance.',
+      'Token enrollment and cancellation require the default credentials: the token callback verifies with them. Use the default Sisp instance.',
+    );
+  }
+}
+
+export class StoredTokenUnavailableError extends SispError {
+  constructor(readonly tokenId: number) {
+    super(
+      `Stored token ${tokenId} cannot be cancelled: it does not exist, belongs to another point of sale, or is not active.`,
     );
   }
 }

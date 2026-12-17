@@ -1,0 +1,63 @@
+import type { CredentialsResolver } from '../../core/contracts/credentials-resolver';
+import type { SispStorage, TokenRepository } from '../../core/contracts/storage';
+import { TokenStatus } from '../../domain/enums/token-status';
+import { TransactionCode } from '../../domain/enums/transaction-code';
+import { StoredTokenUnavailableError } from '../../domain/errors/exceptions';
+import type { PaymentRequest } from '../../domain/value-objects/payment-request';
+import type { SispCredentials } from '../../domain/value-objects/sisp-credentials';
+import type { ResolvedSispConfig } from '../config';
+import { signTokenRequest, withFreshIdentifiersOnCollision } from '../tokens/token-request';
+import type { TokenVault } from '../tokens/token-vault';
+
+export class RequestTokenCancellationAction {
+  constructor(
+    private readonly config: ResolvedSispConfig,
+    private readonly credentialsResolver: CredentialsResolver,
+    private readonly storage: SispStorage,
+    private readonly tokenVault: () => TokenVault,
+  ) {}
+
+  async handle(tokenId: number): Promise<PaymentRequest> {
+    const vault = this.tokenVault();
+
+    vault.assertCurrentKey();
+
+    const credentials = this.credentialsResolver.resolve();
+
+    return withFreshIdentifiersOnCollision(this.config.identifierGeneration, () =>
+      this.storage.transaction((tx) => this.cancelLocked(tx.tokens, tokenId, credentials, vault)),
+    );
+  }
+
+  private async cancelLocked(
+    tokens: TokenRepository,
+    tokenId: number,
+    credentials: SispCredentials,
+    vault: TokenVault,
+  ): Promise<PaymentRequest> {
+    const locked = await tokens.lockById(tokenId);
+
+    if (
+      locked === null ||
+      locked.token === null ||
+      locked.pos_id !== credentials.posId ||
+      locked.status !== TokenStatus.Active
+    ) {
+      throw new StoredTokenUnavailableError(tokenId);
+    }
+
+    const request = signTokenRequest(this.config, credentials, {
+      amount: 0,
+      transactionCode: TransactionCode.TokenCancel,
+      token: vault.open(locked.token),
+    });
+
+    await tokens.update(locked.id, {
+      status: TokenStatus.Cancelling,
+      cancellation_merchant_ref: request.merchantRef,
+      cancellation_merchant_session: request.merchantSession,
+    });
+
+    return request;
+  }
+}

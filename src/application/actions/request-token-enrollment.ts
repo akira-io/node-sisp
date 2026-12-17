@@ -2,20 +2,15 @@ import type { CredentialsResolver } from '../../core/contracts/credentials-resol
 import type { TokenRepository } from '../../core/contracts/storage';
 import { TokenStatus } from '../../domain/enums/token-status';
 import { TransactionCode } from '../../domain/enums/transaction-code';
-import {
-  InvalidTokenEnrollmentError,
-  UnableToGenerateUniquePaymentIdentifiersError,
-} from '../../domain/errors/exceptions';
+import { InvalidTokenEnrollmentError } from '../../domain/errors/exceptions';
 import type { PaymentRequest } from '../../domain/value-objects/payment-request';
-import type { SispCredentials } from '../../domain/value-objects/sisp-credentials';
 import { TOKEN_OWNER_REFERENCE_MAX_LENGTH } from '../../domain/value-objects/token-summary';
 import { parseDecimalAmount } from '../../infrastructure/http/validate-payment-input';
-import { isUniqueConstraintError, sleep } from '../../support/database-errors';
 import { MERCHANT_IDENTIFIER_MAX_LENGTH } from '../../support/generators';
 import { fromCents, toCents } from '../../support/sisp-amount';
-import { type ResolvedSispConfig, routeUrl, type SispGenerators } from '../config';
+import type { ResolvedSispConfig, SispGenerators } from '../config';
+import { signTokenRequest, withFreshIdentifiersOnCollision } from '../tokens/token-request';
 import type { TokenVault } from '../tokens/token-vault';
-import { signGatewayRequest } from './sign-gateway-request';
 
 export interface TokenEnrollmentInput {
   ownerReference: string;
@@ -35,49 +30,25 @@ export class RequestTokenEnrollmentAction {
 
     const enrollment = validatedEnrollment(input, this.config.paymentValidation.maxAmount);
     const credentials = this.credentialsResolver.resolve();
-    const { maxAttempts, collisionRetrySleepMs } = this.config.identifierGeneration;
-    const attempts = Math.max(1, maxAttempts);
 
-    for (let attempt = 1; ; attempt++) {
-      const request = this.signedRequest(credentials, enrollment.minimumAmountCents);
+    return withFreshIdentifiersOnCollision(this.config.identifierGeneration, async () => {
+      const request = signTokenRequest(this.config, credentials, {
+        ...fixedWidthIdentifiers(this.config.generators),
+        amount: fromCents(enrollment.minimumAmountCents),
+        transactionCode: TransactionCode.EnrollmentRequest,
+        token: '',
+      });
 
-      try {
-        await this.tokens.create({
-          pos_id: credentials.posId,
-          owner_reference: enrollment.ownerReference,
-          minimum_amount_cents: enrollment.minimumAmountCents,
-          status: TokenStatus.Pending,
-          enrollment_merchant_ref: request.merchantRef,
-          enrollment_merchant_session: request.merchantSession,
-        });
+      await this.tokens.create({
+        pos_id: credentials.posId,
+        owner_reference: enrollment.ownerReference,
+        minimum_amount_cents: enrollment.minimumAmountCents,
+        status: TokenStatus.Pending,
+        enrollment_merchant_ref: request.merchantRef,
+        enrollment_merchant_session: request.merchantSession,
+      });
 
-        return request;
-      } catch (error) {
-        if (!isUniqueConstraintError(error)) {
-          throw error;
-        }
-
-        if (attempt >= attempts) {
-          throw new UnableToGenerateUniquePaymentIdentifiersError(attempts);
-        }
-
-        await sleep(collisionRetrySleepMs);
-      }
-    }
-  }
-
-  private signedRequest(credentials: SispCredentials, minimumAmountCents: number): PaymentRequest {
-    return signGatewayRequest(this.config, credentials, {
-      ...fixedWidthIdentifiers(this.config.generators),
-      amount: fromCents(minimumAmountCents),
-      currency: credentials.currency,
-      transactionCode: TransactionCode.EnrollmentRequest,
-      token: '',
-      entityCode: '',
-      referenceNumber: '',
-      locale: 'pt_PT',
-      purchaseRequest: '',
-      urlMerchantResponse: routeUrl(this.config, 'tokens/callback'),
+      return request;
     });
   }
 }
