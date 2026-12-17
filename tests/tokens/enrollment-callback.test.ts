@@ -180,6 +180,19 @@ describe('an enrollment error response', () => {
   });
 });
 
+describe('an enrollment error response without an error code', () => {
+  it('fails the row with the gateway_error reason', async () => {
+    await post(signedErrorBody(enrollment, { merchantRespErrorCode: '' }));
+
+    expect(events).toEqual([
+      {
+        name: 'token:enrollment-failed',
+        event: { token: await sisp.tokens.find(enrollment.id), reason: 'gateway_error' },
+      },
+    ]);
+  });
+});
+
 describe('a cancelled enrollment', () => {
   it('fails the pending row with user_cancelled and redirects', async () => {
     const response = await post({

@@ -14,6 +14,8 @@ import { failedTokenChanges } from '../../../tokens/failed-token-changes';
 import type { TokenVault } from '../../../tokens/token-vault';
 import type { TokenCallbackContext, TokenOutcome } from '../token-callback-context';
 
+const GATEWAY_ERROR_REASON = 'gateway_error';
+
 type Settlement =
   | { kind: 'settled'; outcome: TokenOutcome }
   | { kind: 'rejected'; reason: CallbackRejectionReason };
@@ -77,7 +79,7 @@ export class ApplyTokenOutcome implements TokenCallbackPipe {
         failedTokenChanges(callback.payload.messageID.trim()),
       );
 
-      return settled(failed, callback.payload.errorCode.trim());
+      return settled(failed, callback.payload.errorCode.trim() || GATEWAY_ERROR_REASON);
     }
 
     return this.activate(tokens, locked, callback.response, hashAlreadyTaken);
