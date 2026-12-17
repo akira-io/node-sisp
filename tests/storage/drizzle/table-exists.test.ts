@@ -11,6 +11,8 @@ import { tokenVaultFor } from '../../helpers/token-vault';
 const connectionString = process.env.SISP_TEST_POSTGRES_URL || undefined;
 const SCHEMA_NAME = `sisp_drizzle_mixed_case_${process.pid}`;
 const MIXED_CASE_TABLES = { ...DEFAULT_TABLES, tokens: 'Sisp_Tokens' };
+const SHADOW_SCHEMA = `sisp_drizzle_shadow_${process.pid}`;
+const TABLES_SCHEMA = `sisp_drizzle_behind_${process.pid}`;
 
 function connectionReturning(
   dialect: DrizzleConnection['dialect'],
@@ -93,6 +95,50 @@ describe.skipIf(connectionString === undefined)('drizzleTableExists on PostgreSQ
     } finally {
       await pool.end();
       await admin.query(`drop schema if exists "${SCHEMA_NAME}" cascade`);
+      await admin.end();
+    }
+  }, 60_000);
+
+  it('finds the tables the search path resolves when they sit behind its first schema', async () => {
+    const admin = new Pool({ connectionString, max: 1 });
+    const pool = new Pool({
+      connectionString,
+      max: 4,
+      options: `-c search_path=${SHADOW_SCHEMA},${TABLES_SCHEMA}`,
+    });
+    const connection: DrizzleConnection = {
+      db: drizzle(pool) as never,
+      dialect: 'postgresql',
+      inTransaction: false,
+      queue: null,
+    };
+
+    await admin.query(`drop schema if exists "${SHADOW_SCHEMA}" cascade`);
+    await admin.query(`drop schema if exists "${TABLES_SCHEMA}" cascade`);
+    await admin.query(`create schema "${TABLES_SCHEMA}"`);
+
+    try {
+      const storage = createDrizzleStorage(
+        drizzle(pool),
+        DEFAULT_TABLES,
+        { current: 'search-path-key' },
+        { dialect: 'postgresql', autoMigrate: true },
+      );
+      await storage.migrate?.();
+      await admin.query(`create schema "${SHADOW_SCHEMA}"`);
+      await admin.query(`create view "${TABLES_SCHEMA}".sisp_token_view as select 1 as id`);
+      await admin.query(
+        `create index sisp_token_index on "${TABLES_SCHEMA}".${DEFAULT_TABLES.tokens} (id)`,
+      );
+
+      expect(await drizzleTableExists(connection, DEFAULT_TABLES.tokens)).toBe(true);
+      expect(await drizzleTableExists(connection, 'sisp_token_view')).toBe(false);
+      expect(await drizzleTableExists(connection, 'sisp_token_index')).toBe(false);
+      expect(await drizzleTableExists(connection, 'sisp_missing_table')).toBe(false);
+    } finally {
+      await pool.end();
+      await admin.query(`drop schema if exists "${SHADOW_SCHEMA}" cascade`);
+      await admin.query(`drop schema if exists "${TABLES_SCHEMA}" cascade`);
       await admin.end();
     }
   }, 60_000);
