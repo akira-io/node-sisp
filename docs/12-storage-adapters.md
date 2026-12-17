@@ -257,6 +257,12 @@ referenceNumber String? @map("reference_number") @db.VarChar(9)
 
 Create and review the migration, apply it before deploying the new package, and regenerate the Prisma Client. For SQLite, omit the `@db.VarChar` annotations; Prisma's SQLite connector does not support them.
 
+Knex migration `0010_add_transaction_tokenized` adds `tokenized`, a non-null boolean that defaults to `false`. It records whether the original request carried a payment token, so token and card payments that share a `transactionCode` can be told apart. The token itself is not copied into the column; it stays in the encrypted `payload`. Rows written before the migration keep `false`; `transactionPaymentOperation` still recognises their token from the stored payload. Run the migration before deploying the new package: every adapter writes `tokenized` on transaction creation, and Drizzle refuses to start against a transactions table that lacks the column. Prisma users add this field to `SispTransaction`, create and apply the migration, then regenerate the Prisma Client:
+
+```prisma
+tokenized Boolean @default(false)
+```
+
 `appKey` can be rotated without losing rows: set the new key in `appKey`, keep the old one in `previousAppKeys`, and run `sisp rotate-key`. See [Security](07-security.md#rotating-appkey) for the procedure, the order the steps have to run in, and why the deploy cannot be rolled back afterwards. A key shorter than 32 characters is refused outside sandbox mode, so an installation still holding a short key needs `allowWeakAppKey: true` until the rotation onto a full-length key has finished.
 
 ## Request metadata retention

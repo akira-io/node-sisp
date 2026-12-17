@@ -170,8 +170,31 @@ describe('ProcessPaymentPipeline', () => {
     if (attempt === undefined) throw new Error('Stored payment attempt missing');
 
     const expected = { transactionCode, tokenized: token !== '' };
+    expect(context.requireTransaction().tokenized).toBe(token !== '');
     expect(paymentAttemptOperation(attempt)).toEqual(expected);
     expect(paymentRequestOperation(context.requirePaymentRequest())).toEqual(expected);
+  });
+
+  it('keeps the payment token out of every plaintext transaction column', async () => {
+    const context = await pipeline.run(
+      new PaymentContext(
+        {
+          amount: 1500,
+          transactionCode: TransactionCode.TokenPurchase,
+          token: 'secret-card-token',
+        },
+        paymentRequest(),
+      ),
+    );
+
+    const raw = await db(config.tables.transactions)
+      .where('id', context.requireTransaction().id)
+      .first();
+    const plaintext = Object.entries(raw).filter(([column]) => column !== 'payload');
+
+    expect(Boolean(raw.tokenized)).toBe(true);
+    expect(JSON.stringify(plaintext)).not.toContain('secret-card-token');
+    expect(String(raw.payload)).not.toContain('secret-card-token');
   });
 
   it('redacts sensitive headers in the captured metadata', async () => {

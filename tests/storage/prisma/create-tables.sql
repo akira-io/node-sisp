@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS "sisp_transactions" (
   "transaction_code" TEXT,
   "entity_code" TEXT,
   "reference_number" TEXT,
+  "tokenized" BOOLEAN NOT NULL DEFAULT false,
   "transaction_id" TEXT,
   "message_type" TEXT,
   "response_code" TEXT,

@@ -31,6 +31,7 @@ describe('runMigrations', () => {
       '0007_add_transaction_pos_id',
       '0008_add_request_metadata_created_at_index',
       '0009_add_transaction_service_payment_reference',
+      '0010_add_transaction_tokenized',
     ]);
 
     for (const table of Object.values(DEFAULT_TABLES)) {
@@ -48,7 +49,7 @@ describe('runMigrations', () => {
 
     const rows = await db(MIGRATIONS_TABLE).select('name');
 
-    expect(rows).toHaveLength(9);
+    expect(rows).toHaveLength(10);
   });
 
   it('serializes concurrent migration runs', async () => {
@@ -68,8 +69,9 @@ describe('runMigrations', () => {
       '0007_add_transaction_pos_id',
       '0008_add_request_metadata_created_at_index',
       '0009_add_transaction_service_payment_reference',
+      '0010_add_transaction_tokenized',
     ]);
-    expect(await db(MIGRATIONS_TABLE).select('name')).toHaveLength(9);
+    expect(await db(MIGRATIONS_TABLE).select('name')).toHaveLength(10);
   });
 
   it('survives a lost control table when the schema already exists', async () => {
@@ -88,6 +90,7 @@ describe('runMigrations', () => {
       '0007_add_transaction_pos_id',
       '0008_add_request_metadata_created_at_index',
       '0009_add_transaction_service_payment_reference',
+      '0010_add_transaction_tokenized',
     ]);
     expect(await db.schema.hasTable(DEFAULT_TABLES.transactions)).toBe(true);
   });
@@ -143,6 +146,7 @@ describe('runMigrations', () => {
       'locale',
       'entity_code',
       'reference_number',
+      'tokenized',
       'cancelled_at',
       'refunded_at',
       'created_at',

@@ -20,6 +20,7 @@ export interface NewTransaction {
   transactionCode?: string;
   entityCode?: string | null;
   referenceNumber?: string | null;
+  tokenized?: boolean;
   payload?: unknown;
   locale?: string | null;
 }
