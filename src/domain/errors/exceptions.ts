@@ -41,9 +41,7 @@ export class TokenEnrollmentCredentialsError extends SispError {
 
 export class StoredTokenUnavailableError extends SispError {
   constructor(readonly tokenId: number) {
-    super(
-      `Stored token ${tokenId} cannot be cancelled: it does not exist, belongs to another point of sale, or is not active.`,
-    );
+    super('The token is not available for this operation.');
   }
 }
 

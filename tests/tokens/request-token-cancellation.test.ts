@@ -89,6 +89,9 @@ describe('sisp.tokens.cancel', () => {
 
   it('refuses a token that does not exist', async () => {
     await expect(sisp.tokens.cancel(999)).rejects.toBeInstanceOf(StoredTokenUnavailableError);
+    await expect(sisp.tokens.cancel(999)).rejects.toThrow(
+      'The token is not available for this operation.',
+    );
     expect(references).toBe(0);
   });
 
