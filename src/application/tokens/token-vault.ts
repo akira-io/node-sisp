@@ -38,7 +38,7 @@ export class TokenVault {
   }
 
   open(ciphertext: string): string {
-    this.currentLookupKey();
+    this.assertCurrentKey();
 
     if (!looksLikeEnvelope(ciphertext)) {
       throw new Error('The stored vinti4 token is not sealed.');
@@ -63,10 +63,18 @@ export class TokenVault {
     return [...new Set(this.lookupKeys.map((key) => lookupHash(key, digits)))];
   }
 
+  private assertCurrentKey(): void {
+    if (!this.hasCurrentKey) {
+      throw new TokenEncryptionKeyMissingError();
+    }
+  }
+
   private currentLookupKey(): Buffer {
+    this.assertCurrentKey();
+
     const [key] = this.lookupKeys;
 
-    if (!this.hasCurrentKey || key === undefined) {
+    if (key === undefined) {
       throw new TokenEncryptionKeyMissingError();
     }
 
@@ -74,7 +82,7 @@ export class TokenVault {
   }
 
   private normalize(token: string): string {
-    this.currentLookupKey();
+    this.assertCurrentKey();
 
     const digits = token.trim();
 

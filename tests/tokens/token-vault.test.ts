@@ -73,6 +73,25 @@ describe('TokenVault', () => {
     expect(() => vault.open(JSON.stringify(TOKEN))).toThrow(/sealed/);
   });
 
+  it('refuses to open an envelope whose body was tampered with', () => {
+    const vault = new TokenVault({ current: APP_KEY });
+    const parts = vault.seal(TOKEN).ciphertext.split(':');
+    const body = Buffer.from(parts[4] as string, 'base64');
+
+    body[0] = (body[0] as number) ^ 0x01;
+    parts[4] = body.toString('base64');
+
+    expect(() => vault.open(parts.join(':'))).toThrow(/decrypt/);
+  });
+
+  it('refuses to open an envelope sealed under a key it does not know', () => {
+    const sealed = new TokenVault({ current: OLD_KEY }).seal(TOKEN).ciphertext;
+
+    expect(() => new TokenVault({ current: APP_KEY }).open(sealed)).toThrow(
+      /no configured key matches the key id/,
+    );
+  });
+
   it('refuses to open an envelope that does not carry a token', () => {
     const vault = new TokenVault({ current: APP_KEY });
     const sealedObject = new PayloadCipher(APP_KEY).store({ token: TOKEN }) as string;
