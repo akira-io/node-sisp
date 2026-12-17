@@ -11,6 +11,10 @@ import type {
 } from '../../core/contracts/storage';
 import { CallbackRejectionReasons } from '../../domain/enums/callback-rejection-reason';
 import {
+  isTokenLifecycleTransactionCode,
+  UNSUPPORTED_TOKEN_LIFECYCLE_PAYMENT_MESSAGE,
+} from '../../domain/enums/transaction-code';
+import {
   InvalidServicePaymentReferenceError,
   PaymentRetryLimitExceededError,
   SispError,
@@ -71,6 +75,10 @@ export class LifecycleHandlers {
 
     if (transaction === null) {
       return json({ message: 'Transaction not found.' }, 404);
+    }
+
+    if (isTokenLifecycleTransactionCode(transaction.transaction_code ?? config.transactionCode)) {
+      return json({ message: UNSUPPORTED_TOKEN_LIFECYCLE_PAYMENT_MESSAGE }, 400);
     }
 
     const attemptCount = await this.paymentAttemptCount(transaction.id);

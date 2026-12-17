@@ -1,8 +1,13 @@
 import type { CredentialsResolver } from '../../core/contracts/credentials-resolver';
-import { TransactionCode } from '../../domain/enums/transaction-code';
+import {
+  isTokenLifecycleTransactionCode,
+  TransactionCode,
+  UNSUPPORTED_TOKEN_LIFECYCLE_PAYMENT_MESSAGE,
+} from '../../domain/enums/transaction-code';
 import {
   InvalidServicePaymentReferenceError,
   MissingThreeDSecureDataError,
+  TransactionStateError,
 } from '../../domain/errors/exceptions';
 import {
   isServiceEntityCode,
@@ -26,6 +31,10 @@ export class BuildRequestPayloadAction {
   ) {}
 
   handle(data: PaymentRequestData): PaymentRequest {
+    const transactionCode = data.transactionCode ?? this.config.transactionCode;
+    if (isTokenLifecycleTransactionCode(transactionCode)) {
+      throw new TransactionStateError(UNSUPPORTED_TOKEN_LIFECYCLE_PAYMENT_MESSAGE);
+    }
     const credentials = this.credentialsResolver.resolve();
 
     const request: Omit<PaymentRequest, 'fingerprint'> = {
@@ -39,7 +48,7 @@ export class BuildRequestPayloadAction {
       languageMessages: credentials.languageMessages,
       timeStamp: data.timeStamp ?? this.config.generators.timeStamp(),
       fingerprintversion: credentials.fingerprintVersion,
-      transactionCode: data.transactionCode ?? this.config.transactionCode,
+      transactionCode,
       token: data.token ?? '',
       entityCode: data.entityCode ?? '',
       referenceNumber: data.referenceNumber ?? '',

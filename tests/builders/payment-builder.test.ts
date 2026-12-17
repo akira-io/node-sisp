@@ -81,6 +81,15 @@ describe('PaymentBuilder', () => {
     expect(request.urlMerchantResponse).toBe('https://app.test/webhook');
   });
 
+  it.each(['5', '7'])('does not sign unsupported token lifecycle code %s', (code) => {
+    expect(() => builderFor().amount(100).transactionCode(code).build()).toThrow(
+      'Token enrollment and cancellation are not supported by payment requests.',
+    );
+    expect(() => builderFor({ transactionCode: code }).amount(100).build()).toThrow(
+      'Token enrollment and cancellation are not supported by payment requests.',
+    );
+  });
+
   it('refuses to sign a service payment without its entity code and reference', () => {
     const build = () => builderFor({ transactionCode: '2' }).amount(100).build();
 
