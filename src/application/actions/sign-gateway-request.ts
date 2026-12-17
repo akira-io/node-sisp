@@ -4,7 +4,7 @@ import type { PaymentRequest } from '../../domain/value-objects/payment-request'
 import type { SispCredentials } from '../../domain/value-objects/sisp-credentials';
 import { generatePaymentFingerprint } from '../../infrastructure/fingerprints/payment-fingerprint';
 import { computeToken } from '../../infrastructure/fingerprints/token';
-import { toThousandths } from '../../support/sisp-amount';
+import { parseDecimalAmount } from '../../infrastructure/http/validate-payment-input';
 import type { ResolvedSharedConfig } from '../config';
 
 export interface GatewayRequestFields {
@@ -29,7 +29,7 @@ export function signGatewayRequest(
 ): PaymentRequest {
   if (
     fields.transactionCode === TransactionCode.TokenCancel &&
-    toThousandths(fields.amount) !== 0
+    parseDecimalAmount(fields.amount) !== 0
   ) {
     throw new InvalidTokenCancellationError();
   }

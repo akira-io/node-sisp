@@ -121,4 +121,30 @@ describe('signGatewayRequest', () => {
       }),
     ).toThrow(InvalidTokenCancellationError);
   });
+
+  it.each([
+    0.0004,
+    0.001,
+    Number.NaN,
+  ])('refuses a cancellation request with the amount %d, which is not exactly zero', (amount) => {
+    expect(() =>
+      signGatewayRequest(config, credentials, {
+        ...fields,
+        amount,
+        transactionCode: '7',
+        token: '123456789',
+      }),
+    ).toThrow(InvalidTokenCancellationError);
+  });
+
+  it.each([0, -0])('signs a cancellation request with the amount %d', (amount) => {
+    const request = signGatewayRequest(config, credentials, {
+      ...fields,
+      amount,
+      transactionCode: '7',
+      token: '123456789',
+    });
+
+    expect(request.transactionCode).toBe('7');
+  });
 });

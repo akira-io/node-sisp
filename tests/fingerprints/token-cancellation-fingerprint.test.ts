@@ -41,12 +41,10 @@ describe('tokenCancellationFingerprintInput', () => {
     expect(tokenCancellationFingerprintInput(secret, payload())).toBe(expectedInput);
   });
 
-  it('signs a missing amount as zero', () => {
-    const { merchantRespPurchaseAmount, ...withoutAmount } = basePost;
+  it('signs a missing amount as zero, whatever amount the payload holds', () => {
+    const withoutAmount = { ...payload(), amount: '12.5', amountProvided: false };
 
-    expect(tokenCancellationFingerprintInput(secret, callbackPayloadFrom(withoutAmount))).toBe(
-      expectedInput,
-    );
+    expect(tokenCancellationFingerprintInput(secret, withoutAmount)).toBe(expectedInput);
   });
 
   it('signs the amount in thousandths when the gateway sends one', () => {
