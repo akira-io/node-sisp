@@ -2,12 +2,11 @@ import type { CredentialsResolver } from '../../core/contracts/credentials-resol
 import {
   isTokenLifecycleTransactionCode,
   TransactionCode,
-  UNSUPPORTED_TOKEN_LIFECYCLE_PAYMENT_MESSAGE,
 } from '../../domain/enums/transaction-code';
 import {
   InvalidServicePaymentReferenceError,
   MissingThreeDSecureDataError,
-  TransactionStateError,
+  UnsupportedTokenLifecyclePaymentError,
 } from '../../domain/errors/exceptions';
 import {
   isServiceEntityCode,
@@ -33,7 +32,7 @@ export class BuildRequestPayloadAction {
   handle(data: PaymentRequestData): PaymentRequest {
     const transactionCode = data.transactionCode ?? this.config.transactionCode;
     if (isTokenLifecycleTransactionCode(transactionCode)) {
-      throw new TransactionStateError(UNSUPPORTED_TOKEN_LIFECYCLE_PAYMENT_MESSAGE);
+      throw new UnsupportedTokenLifecyclePaymentError();
     }
     const credentials = this.credentialsResolver.resolve();
 

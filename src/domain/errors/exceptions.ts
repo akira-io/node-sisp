@@ -1,3 +1,4 @@
+import { UNSUPPORTED_TOKEN_LIFECYCLE_PAYMENT_MESSAGE } from '../enums/transaction-code';
 import { SERVICE_REFERENCE_LENGTHS } from '../service-payment-reference';
 
 export class SispError extends Error {}
@@ -9,6 +10,12 @@ export class RateLimitExceededError extends SispError {}
 export class TransactionNotFoundError extends SispError {}
 
 export class TransactionStateError extends SispError {}
+
+export class UnsupportedTokenLifecyclePaymentError extends TransactionStateError {
+  constructor() {
+    super(UNSUPPORTED_TOKEN_LIFECYCLE_PAYMENT_MESSAGE);
+  }
+}
 
 export class DuplicatePaymentIdentifierError extends SispError {}
 

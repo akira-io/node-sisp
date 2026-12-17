@@ -5,11 +5,13 @@ import {
   PaymentIntentAlreadyProcessingError,
   PaymentRetryLimitExceededError,
   RateLimitExceededError,
+  UnsupportedTokenLifecyclePaymentError,
 } from '../../domain/errors/exceptions';
 import { serviceReferenceErrors } from '../../domain/service-payment-reference';
 import { type HttpResult, invalidData, json } from './results';
 
 const GUARD_ERROR_STATUSES: ReadonlyArray<readonly [new (...args: never[]) => Error, number]> = [
+  [UnsupportedTokenLifecyclePaymentError, 400],
   [BlacklistedIdentifierError, 403],
   [RateLimitExceededError, 429],
   [PaymentIntentAlreadyProcessingError, 409],

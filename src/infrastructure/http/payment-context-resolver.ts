@@ -8,10 +8,12 @@ import type {
   TransactionAttemptRepository,
   TransactionRepository,
 } from '../../core/contracts/storage';
+import { isTokenLifecycleTransactionCode } from '../../domain/enums/transaction-code';
 import { TransactionStatus } from '../../domain/enums/transaction-status';
 import {
   IdempotencyKeyReusedError,
   PaymentIntentAlreadyProcessingError,
+  UnsupportedTokenLifecyclePaymentError,
 } from '../../domain/errors/exceptions';
 import type { PaymentRequest } from '../../domain/value-objects/payment-request';
 import { paymentRequestDataFrom } from '../../domain/value-objects/payment-request-data';
@@ -99,6 +101,13 @@ export class PaymentContextResolver {
       throw new PaymentIntentAlreadyProcessingError(idempotencyKey);
     }
 
+    if (
+      transaction.status === TransactionStatus.Failed &&
+      !this.deps.canRetryPayment.isOperationSupported(transaction)
+    ) {
+      throw new UnsupportedTokenLifecyclePaymentError();
+    }
+
     context.transaction = transaction;
     const attempts = await this.deps.attempts.listByTransaction(transaction.id);
     const attemptCount = Math.max(1, attempts.length);
@@ -151,6 +160,10 @@ export class PaymentContextResolver {
 
     if (paymentRequest === null) {
       throw new PaymentIntentAlreadyProcessingError(idempotencyKey);
+    }
+
+    if (isTokenLifecycleTransactionCode(paymentRequest.transactionCode)) {
+      throw new UnsupportedTokenLifecyclePaymentError();
     }
 
     return paymentRequest;
