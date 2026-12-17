@@ -38,10 +38,10 @@ async function sispWithCancellationPair(references: string[], sessions: string[]
     owner_reference: 'customer-1',
     minimum_amount_cents: 100,
     status: TokenStatus.Cancelling,
-    enrollment_merchant_ref: 'RENROLLED',
-    enrollment_merchant_session: 'SENROLLED',
-    cancellation_merchant_ref: 'RCANCELPAIR',
-    cancellation_merchant_session: 'SCANCELPAIR',
+    enrollment_merchant_ref: 'RENROLLED000001',
+    enrollment_merchant_session: 'SENROLLED000001',
+    cancellation_merchant_ref: 'RCANCELPAIR0001',
+    cancellation_merchant_session: 'SCANCELPAIR0001',
   });
 
   return instance;
@@ -79,8 +79,8 @@ describe('token enrollment identifier collisions', () => {
 
   it('signs again when the pair is the cancellation pair of another row', async () => {
     const instance = await sispWithCancellationPair(
-      ['RCANCELPAIR', 'RFRESH'],
-      ['SCANCELPAIR', 'SFRESH'],
+      ['RCANCELPAIR0001', 'RFRESH000000001'],
+      ['SCANCELPAIR0001', 'SFRESH000000001'],
     );
 
     const request = await instance.tokens.enroll({
@@ -88,14 +88,17 @@ describe('token enrollment identifier collisions', () => {
       minimumAmount: 1,
     });
 
-    expect(request).toMatchObject({ merchantRef: 'RFRESH', merchantSession: 'SFRESH' });
-    expect(await instance.storage.tokens.findByEnrollmentRequest('RFRESH', 'SFRESH')).toMatchObject(
-      { owner_reference: 'customer-2' },
-    );
+    expect(request).toMatchObject({
+      merchantRef: 'RFRESH000000001',
+      merchantSession: 'SFRESH000000001',
+    });
+    expect(
+      await instance.storage.tokens.findByEnrollmentRequest('RFRESH000000001', 'SFRESH000000001'),
+    ).toMatchObject({ owner_reference: 'customer-2' });
   });
 
   it('gives up when every pair is a cancellation pair', async () => {
-    const instance = await sispWithCancellationPair(['RCANCELPAIR'], ['SCANCELPAIR']);
+    const instance = await sispWithCancellationPair(['RCANCELPAIR0001'], ['SCANCELPAIR0001']);
 
     await expect(
       instance.tokens.enroll({ ownerReference: 'customer-2', minimumAmount: 1 }),

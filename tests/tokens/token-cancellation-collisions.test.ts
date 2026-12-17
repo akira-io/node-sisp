@@ -11,7 +11,7 @@ const queuedSessions: string[] = [];
 let generated = 0;
 
 function next(queue: string[], prefix: string): string {
-  return queue.shift() ?? `${prefix}${String(++generated).padStart(10, '0')}`;
+  return queue.shift() ?? `${prefix}${String(++generated).padStart(14, '0')}`;
 }
 
 async function sispWithQueuedIdentifiers(): Promise<Sisp> {
@@ -39,17 +39,20 @@ describe('token cancellation identifier collisions', () => {
     const instance = await sispWithQueuedIdentifiers();
     const first = await activeToken(instance, 'customer-1', '111111111');
     const second = await activeToken(instance, 'customer-2', '222222222');
-    queuedReferences.push('RTAKEN', 'RTAKEN', 'RFRESH');
-    queuedSessions.push('STAKEN', 'STAKEN', 'SFRESH');
+    queuedReferences.push('RTAKEN000000001', 'RTAKEN000000001', 'RFRESH000000001');
+    queuedSessions.push('STAKEN000000001', 'STAKEN000000001', 'SFRESH000000001');
     await instance.tokens.cancel(first, 'customer-1');
 
     const request = await instance.tokens.cancel(second, 'customer-2');
 
-    expect(request).toMatchObject({ merchantRef: 'RFRESH', merchantSession: 'SFRESH' });
+    expect(request).toMatchObject({
+      merchantRef: 'RFRESH000000001',
+      merchantSession: 'SFRESH000000001',
+    });
     expect(await instance.storage.tokens.findById(second)).toMatchObject({
       status: TokenStatus.Cancelling,
-      cancellation_merchant_ref: 'RFRESH',
-      cancellation_merchant_session: 'SFRESH',
+      cancellation_merchant_ref: 'RFRESH000000001',
+      cancellation_merchant_session: 'SFRESH000000001',
     });
   });
 
@@ -58,16 +61,19 @@ describe('token cancellation identifier collisions', () => {
     const first = await activeToken(instance, 'customer-1', '111111111');
     const second = await activeToken(instance, 'customer-2', '222222222');
     const enrolled = await instance.storage.tokens.findById(first);
-    queuedReferences.push(enrolled?.enrollment_merchant_ref ?? '', 'RFRESH');
-    queuedSessions.push(enrolled?.enrollment_merchant_session ?? '', 'SFRESH');
+    queuedReferences.push(enrolled?.enrollment_merchant_ref ?? '', 'RFRESH000000001');
+    queuedSessions.push(enrolled?.enrollment_merchant_session ?? '', 'SFRESH000000001');
 
     const request = await instance.tokens.cancel(second, 'customer-2');
 
-    expect(request).toMatchObject({ merchantRef: 'RFRESH', merchantSession: 'SFRESH' });
+    expect(request).toMatchObject({
+      merchantRef: 'RFRESH000000001',
+      merchantSession: 'SFRESH000000001',
+    });
     expect(await instance.storage.tokens.findById(second)).toMatchObject({
       status: TokenStatus.Cancelling,
-      cancellation_merchant_ref: 'RFRESH',
-      cancellation_merchant_session: 'SFRESH',
+      cancellation_merchant_ref: 'RFRESH000000001',
+      cancellation_merchant_session: 'SFRESH000000001',
     });
   });
 
@@ -91,8 +97,13 @@ describe('token cancellation identifier collisions', () => {
     const instance = await sispWithQueuedIdentifiers();
     const first = await activeToken(instance, 'customer-1', '111111111');
     const second = await activeToken(instance, 'customer-2', '222222222');
-    queuedReferences.push('RTAKEN', 'RTAKEN', 'RTAKEN', 'RTAKEN');
-    queuedSessions.push('STAKEN', 'STAKEN', 'STAKEN', 'STAKEN');
+    queuedReferences.push(
+      'RTAKEN000000001',
+      'RTAKEN000000001',
+      'RTAKEN000000001',
+      'RTAKEN000000001',
+    );
+    queuedSessions.push('STAKEN000000001', 'STAKEN000000001', 'STAKEN000000001', 'STAKEN000000001');
     await instance.tokens.cancel(first, 'customer-1');
 
     await expect(instance.tokens.cancel(second, 'customer-2')).rejects.toBeInstanceOf(
