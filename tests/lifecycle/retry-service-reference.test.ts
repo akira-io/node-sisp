@@ -77,6 +77,27 @@ describe('retry a service payment', () => {
     expect(response.text).toContain("name='referenceNumber' value='000000123'");
   });
 
+  it('writes the recovered service reference back to the transaction on POST', async () => {
+    const created = await sisp.models.transactions.create({
+      merchantRef: 'R-LEGACY-WRITE',
+      merchantSession: 'S-LEGACY-WRITE',
+      amount: 1500,
+      transactionCode: '2',
+      payload: { entityCode: '01001', referenceNumber: '000000123' },
+    });
+    const transaction = await sisp.models.transactions.update(created.id, {
+      status: 'failed',
+      transaction_id: 'TID-1',
+      message_type: '6',
+    });
+
+    await request(app).post(sisp.signedRetryUrl(transaction.id)).expect(200);
+    const retried = await sisp.models.transactions.findById(transaction.id);
+
+    expect(retried?.entity_code).toBe('01001');
+    expect(retried?.reference_number).toBe('000000123');
+  });
+
   it('refuses to retry a service payment whose reference cannot be recovered', async () => {
     const created = await sisp.models.transactions.create({
       merchantRef: 'R-LOST',

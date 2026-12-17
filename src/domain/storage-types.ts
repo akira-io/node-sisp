@@ -35,6 +35,8 @@ export interface TransactionChanges {
   fingerprint?: string | null;
   payload?: unknown;
   merchant_session?: string;
+  entity_code?: string | null;
+  reference_number?: string | null;
   customer_name?: string | null;
   customer_email?: string | null;
   customer_phone?: string | null;
