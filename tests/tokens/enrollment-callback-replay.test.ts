@@ -74,6 +74,28 @@ describe('a replayed enrollment response', () => {
     expect(eventNames()).toEqual(['token:callback-rejected']);
   });
 
+  it('settles two identical responses delivered together exactly once', async () => {
+    const body = signedEnrollmentBody(enrollment);
+
+    await Promise.all([post(body), post(body)]);
+
+    expect(eventNames().sort()).toEqual(['token:callback-rejected', 'token:enrolled']);
+    expect(rejectionReasons()).toEqual([CallbackRejectionReasons.Replayed]);
+    expect((await sisp.storage.tokens.findById(enrollment.id))?.status).toBe(TokenStatus.Active);
+  });
+
+  it('rejects a repeated error response on the row it already failed', async () => {
+    const body = signedErrorBody(enrollment);
+    await post(body);
+    const failed = await sisp.storage.tokens.findById(enrollment.id);
+
+    await post(body);
+
+    expect(eventNames()).toEqual(['token:enrollment-failed', 'token:callback-rejected']);
+    expect(rejectionReasons()).toEqual([CallbackRejectionReasons.Replayed]);
+    expect(await sisp.storage.tokens.findById(enrollment.id)).toEqual(failed);
+  });
+
   it('does not activate a row an error response already failed', async () => {
     await post(signedErrorBody(enrollment));
 
