@@ -122,6 +122,8 @@ export interface ExpectedPayment {
   amount: string | number;
   currency?: string;
   transactionCode?: string;
+  entityCode?: string | null;
+  referenceNumber?: string | null;
 }
 
 export type CorrelationClaim =
@@ -142,12 +144,14 @@ export interface PaymentCorrelationStore {
 
 Three methods against the 41 of the full `SispStorage` port.
 
+Return `entityCode` and `referenceNumber` for service payments (2) and recharges (3), as they were sent. The request fingerprint concatenates them without a separator after removing leading zeros, so different pairs sign the same text (`00101` with `000012345` and `10112` with `000000345` both sign `10112345`), and a payer who edits the auto-submitted form can pay another reference without breaking it. When the expected payment gives either field, a success callback must echo it in `merchantRespEntityCode` or `merchantRespReferenceNumber`, compared as integers without leading zeros; a different or missing value is rejected with `callback_reference_mismatch`. A field the expected payment leaves `undefined` is not compared, and `null` or blank means nothing was sent, so an expected payment without either field is matched as before. Error callbacks are not compared, since SISP does not sign those fields in them. The same rule applies to the `expected` argument of `handleCallback` and to the `expectedPayment` lookup.
+
 `claim` must be atomic: it reserves the row and reports its prior state in one indivisible step. A read-then-write pair does not satisfy the contract, because two concurrent deliveries of the same callback would both pass the replay check, and gateways do reissue callbacks on timeout. In SQL it is a single statement:
 
 ```sql
 UPDATE orders SET sisp_claimed_at = now()
 WHERE merchant_ref = $1 AND merchant_session = $2 AND sisp_claimed_at IS NULL
-RETURNING amount, currency, transaction_code
+RETURNING amount, currency, transaction_code, entity_code, reference_number
 ```
 
 Zero rows back means the pair either does not exist or was already claimed; distinguish the two with a follow-up existence check, which is safe because a claimed row never becomes unclaimed.
@@ -177,6 +181,8 @@ export class KnexOrdersCorrelationStore implements PaymentCorrelationStore {
       amount: request.amount,
       currency: request.currency,
       transaction_code: request.transactionCode,
+      entity_code: request.entityCode,
+      reference_number: request.referenceNumber,
       sisp_claimed_at: null,
       sisp_outcome: null,
     });
@@ -190,7 +196,7 @@ export class KnexOrdersCorrelationStore implements PaymentCorrelationStore {
         sisp_claimed_at: null,
       })
       .update({ sisp_claimed_at: this.db.fn.now() })
-      .returning(['amount', 'currency', 'transaction_code']);
+      .returning(['amount', 'currency', 'transaction_code', 'entity_code', 'reference_number']);
 
     if (claimed.length > 0) {
       const row = claimed[0];
@@ -201,6 +207,8 @@ export class KnexOrdersCorrelationStore implements PaymentCorrelationStore {
           amount: row.amount,
           currency: row.currency,
           transactionCode: row.transaction_code,
+          entityCode: row.entity_code,
+          referenceNumber: row.reference_number,
         },
       };
     }
@@ -239,6 +247,8 @@ interface ClaimedRow {
   amount: number;
   currency: string;
   transaction_code: string;
+  entity_code: string | null;
+  reference_number: string | null;
 }
 
 export class PrismaOrdersCorrelationStore implements PaymentCorrelationStore {
@@ -252,6 +262,8 @@ export class PrismaOrdersCorrelationStore implements PaymentCorrelationStore {
         amount: request.amount,
         currency: request.currency,
         transactionCode: request.transactionCode,
+        entityCode: request.entityCode,
+        referenceNumber: request.referenceNumber,
         sispClaimedAt: null,
         sispOutcome: null,
       },
@@ -263,7 +275,8 @@ export class PrismaOrdersCorrelationStore implements PaymentCorrelationStore {
       UPDATE "Order" SET "sispClaimedAt" = now()
       WHERE "merchantRef" = ${merchantRef} AND "merchantSession" = ${merchantSession}
         AND "sispClaimedAt" IS NULL
-      RETURNING amount, currency, "transactionCode" AS transaction_code
+      RETURNING amount, currency, "transactionCode" AS transaction_code,
+        "entityCode" AS entity_code, "referenceNumber" AS reference_number
     `;
 
     if (claimed.length > 0) {
@@ -275,6 +288,8 @@ export class PrismaOrdersCorrelationStore implements PaymentCorrelationStore {
           amount: row.amount,
           currency: row.currency,
           transactionCode: row.transaction_code,
+          entityCode: row.entity_code,
+          referenceNumber: row.reference_number,
         },
       };
     }
