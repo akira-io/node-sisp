@@ -372,4 +372,4 @@ Three caveats, all inherent and none of them scriptable:
 - No backfill. Transactions written to your table before the switch are invisible to `sisp_transactions`, so `refund`, `cancel`, and `reconcilePending` will not work on them. The package cannot guess your column mapping.
 - Submission idempotency, rate limiting, and blacklisting start working once you switch, which may duplicate middleware you already added for stateless mode.
 
-**Previous:** [Storage Adapters](12-storage-adapters.md) | **Next:** [Index](00-index.md)
+**Previous:** [Storage Adapters](12-storage-adapters.md) | **Next:** [Upgrading](14-upgrading.md)
