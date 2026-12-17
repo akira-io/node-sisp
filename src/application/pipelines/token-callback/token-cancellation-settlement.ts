@@ -32,7 +32,7 @@ export async function settleTokenCancellation(
   callback: TokenCallback,
   verifiedPosId: string,
 ): Promise<TokenSettlement> {
-  if (locked.status !== TokenStatus.Cancelling) {
+  if (!acceptsCancellationResponse(locked.status, callback)) {
     return rejectedToken(CallbackRejectionReasons.Replayed);
   }
 
@@ -64,4 +64,11 @@ export async function settleTokenCancellation(
   });
 
   return settledToken(cancelled, 'cancellation', null);
+}
+
+function acceptsCancellationResponse(status: TokenStatus, callback: TokenCallback): boolean {
+  return (
+    status === TokenStatus.Cancelling ||
+    (status === TokenStatus.Active && callback.kind === 'cancellation')
+  );
 }

@@ -87,7 +87,7 @@ describe('a replayed cancellation response', () => {
   });
 
   it.each([
-    TokenStatus.Active,
+    TokenStatus.Pending,
     TokenStatus.Failed,
   ])('does not cancel a row that is %s', async (status) => {
     await sisp.storage.tokens.update(cancellation.id, { status });
