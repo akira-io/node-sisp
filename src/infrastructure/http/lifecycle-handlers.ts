@@ -20,6 +20,7 @@ import {
   type PaymentRequest,
   paymentRequestToFormFields,
 } from '../../domain/value-objects/payment-request';
+import { transactionForOutput } from '../../domain/value-objects/transaction-output';
 import type { SignedAction, UrlSigner } from '../../support/signed-url';
 import type { SispManager } from '../drivers/sisp-manager';
 import type { TransactionRecord } from '../storage/knex/records';
@@ -182,7 +183,7 @@ export class LifecycleHandlers {
         success: false,
         refundStatus: 'not_submitted',
         message: 'Refund request prepared locally. No refund was submitted to the gateway.',
-        transaction: prepared,
+        transaction: transactionForOutput(prepared),
       });
     } catch (error) {
       if (error instanceof SispError) {

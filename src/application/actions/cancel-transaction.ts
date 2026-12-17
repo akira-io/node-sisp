@@ -2,6 +2,7 @@ import type { TransactionRepository } from '../../core/contracts/storage';
 import { CallbackRejectionReasons } from '../../domain/enums/callback-rejection-reason';
 import { TransactionStatus } from '../../domain/enums/transaction-status';
 import { TransactionStateError } from '../../domain/errors/exceptions';
+import { transactionForOutput } from '../../domain/value-objects/transaction-output';
 import { runWithLogSource } from '../../infrastructure/storage/knex/log-context';
 import { nowIso, type TransactionRecord } from '../../infrastructure/storage/knex/records';
 import type { SispEventEmitter } from '../events';
@@ -37,7 +38,10 @@ export class CancelTransactionAction {
       }),
     );
 
-    this.events.emit('transaction:cancelled', { transaction: cancelled, reason });
+    this.events.emit('transaction:cancelled', {
+      transaction: transactionForOutput(cancelled),
+      reason,
+    });
 
     return cancelled;
   }

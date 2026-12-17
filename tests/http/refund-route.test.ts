@@ -54,6 +54,10 @@ describe('refund route', () => {
 
   it('prepares authorized refunds without reporting gateway success', async () => {
     const transaction = await createCompletedTransaction();
+    const fixture = { nested: [{ token: 'fixture-refund', safeField: 'retained' }] };
+    await sisp.models.transactions.update(transaction.id, { payload: fixture });
+    const prepared = vi.fn();
+    sisp.on('transaction:refund-prepared', prepared);
     const app = express();
     app.use('/sisp', sispRoutes(sisp, { authorizeRefund: () => true }));
 
@@ -76,8 +80,16 @@ describe('refund route', () => {
       refundStatus: 'not_submitted',
       transaction: { status: 'completed', refunded_at: null },
     });
+    expect(response.body.transaction.payload.nested).toEqual([{ safeField: 'retained' }]);
+    expect(prepared).toHaveBeenCalledExactlyOnceWith({
+      transaction: expect.objectContaining({
+        payload: expect.objectContaining({ nested: [{ safeField: 'retained' }] }),
+      }),
+      amount: 1500,
+      reason: 'support_ticket',
+    });
     const persisted = await sisp.models.transactions.findById(transaction.id);
-    expect(persisted).toMatchObject({ status: 'completed', refunded_at: null });
+    expect(persisted).toMatchObject({ status: 'completed', refunded_at: null, payload: fixture });
 
     await request(app)
       .post(`/sisp/refund/${transaction.id}`)
