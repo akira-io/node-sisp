@@ -119,10 +119,10 @@ describe('an unauthenticated or malformed enrollment response', () => {
     ['an empty maxAmountAllowed', { maxAmountAllowed: '' }],
     ['an empty token', { token: '' }],
   ])('rejects %s without activating', async (_case, overrides) => {
-    await post({ ...signedEnrollmentBody(enrollment), ...overrides });
+    await post(signedEnrollmentBody(enrollment, overrides));
 
-    expect((await row())?.status).toBe(TokenStatus.Pending);
-    expect(events).toEqual([rejection(CallbackRejectionReasons.InvalidFingerprint)]);
+    expect(await row()).toMatchObject({ status: TokenStatus.Pending, token: null });
+    expect(events).toEqual([rejection(CallbackRejectionReasons.MalformedTokenCallback)]);
   });
 
   it('rejects a response for an unknown request without creating a row', async () => {

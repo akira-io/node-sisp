@@ -26,7 +26,7 @@ export class ParseTokenCallback implements TokenCallbackPipe {
     const response = tokenEnrollmentResponseFrom(context.body);
 
     if (response === null) {
-      context.fail(CallbackRejectionReasons.InvalidFingerprint);
+      context.fail(CallbackRejectionReasons.MalformedTokenCallback);
 
       return;
     }

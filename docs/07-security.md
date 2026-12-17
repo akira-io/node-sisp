@@ -76,7 +76,7 @@ The token SISP issues is stored encrypted in `sisp_tokens.token`. Duplicate dete
 
 Rotation re-encrypts `token` under the current key but does not recompute `token_hash`. After a key is removed from `previousAppKeys`, a token whose hash was computed with that key is no longer found by the duplicate check, so the same card can be enrolled again. Keep an old key until the affected tokens are cancelled, or accept that exposure.
 
-The enrollment response (`messageType` `A`) is verified with its own fingerprint over the issued token and its limits, taken from the code example of the development package, section 4.7. The check runs before any database access: a response with an invalid fingerprint is rejected as `invalid_callback_fingerprint` without reading or writing `sisp_tokens`. The token never appears in events, HTTP responses or logs; in the sandbox it only travels in the auto-submitting form that stands in for the SISP post.
+The enrollment response (`messageType` `A`) is verified with its own fingerprint over the issued token and its limits, taken from the code example of the development package, section 4.7. The check runs before any database access: a response whose fields fall outside the protocol is rejected as `malformed_token_callback`, and one with an invalid fingerprint as `invalid_callback_fingerprint`, both without reading or writing `sisp_tokens`. The token never appears in events, HTTP responses or logs; in the sandbox it only travels in the auto-submitting form that stands in for the SISP post.
 
 ## Signed URLs
 

@@ -45,13 +45,13 @@ describe('a signed response outside the protocol', () => {
       'a transaction count above two digits',
       signedEnrollmentBody,
       { maxNumberOfTransactions: '100' },
-      CallbackRejectionReasons.InvalidFingerprint,
+      CallbackRejectionReasons.MalformedTokenCallback,
     ],
     [
       'a maximum amount with a comma',
       signedEnrollmentBody,
       { maxAmountAllowed: '1,50' },
-      CallbackRejectionReasons.InvalidFingerprint,
+      CallbackRejectionReasons.MalformedTokenCallback,
     ],
     [
       'an enrollment message id above twenty characters',
@@ -81,7 +81,7 @@ describe('a signed response outside the protocol', () => {
       'a maximum amount with fourteen integer digits',
       signedEnrollmentBody,
       { maxAmountAllowed: '12345678901234' },
-      CallbackRejectionReasons.InvalidFingerprint,
+      CallbackRejectionReasons.MalformedTokenCallback,
     ],
     [
       'a thirteen digit maximum amount beyond the safe thousandths',
