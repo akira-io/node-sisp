@@ -65,6 +65,25 @@ describe.skipIf(connectionString === undefined)('postgres migrations', () => {
   );
 
   it(
+    'adds the nullable service-payment reference columns',
+    async () => {
+      const ran = await runMigrations(db, DEFAULT_TABLES);
+      expect(ran).toContain('0009_add_transaction_service_payment_reference');
+      expect(await db(DEFAULT_TABLES.transactions).columnInfo('entity_code')).toMatchObject({
+        type: 'character varying',
+        maxLength: 5,
+        nullable: true,
+      });
+      expect(await db(DEFAULT_TABLES.transactions).columnInfo('reference_number')).toMatchObject({
+        type: 'character varying',
+        maxLength: 9,
+        nullable: true,
+      });
+    },
+    POSTGRES_TIMEOUT,
+  );
+
+  it(
     'leaves the shared transaction usable when a migration re-adds an existing constraint',
     async () => {
       const ran = await runMigrations(db, DEFAULT_TABLES);

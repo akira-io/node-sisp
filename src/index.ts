@@ -120,6 +120,7 @@ export {
   CorrelationRequiredError,
   DuplicatePaymentIdentifierError,
   IdempotencyKeyReusedError,
+  InvalidServicePaymentReferenceError,
   MissingThreeDSecureDataError,
   PaymentIntentAlreadyProcessingError,
   PaymentRetryLimitExceededError,
@@ -159,6 +160,11 @@ export {
   callbackPayloadToFormFields,
   type UnverifiedDccMetadata,
 } from './domain/value-objects/callback-payload';
+export {
+  type PaymentOperation,
+  paymentAttemptOperation,
+  paymentRequestOperation,
+} from './domain/value-objects/payment-operation';
 export {
   type PaymentRequest,
   paymentRequestToFormFields,

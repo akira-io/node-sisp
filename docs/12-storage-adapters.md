@@ -229,9 +229,7 @@ That serialization has no ceiling. A unit of work whose callback never settles, 
 
 The shared contract suite runs the Drizzle adapter on **sqlite and Postgres**. The Postgres run needs `SISP_TEST_POSTGRES_URL`; it executes the generated DDL, asserts the foreign keys the canonical schema declares, and then runs the same suite the sqlite and Prisma adapters run. CI sets that variable, so a green build means both dialects were executed.
 
-MySQL runs three targeted suites against a real `mysql:8` service rather than the whole contract suite. They need `SISP_TEST_MYSQL_URL`, which CI sets: the rekey pass over every encrypted column on the Drizzle adapter, the rate limit hit under `REPEATABLE READ`, and the request metadata retention cutoff on the knex adapter. Everything else on that dialect, including the three divergent code paths (insert without `RETURNING`, `ON DUPLICATE KEY UPDATE`, `longtext` payload columns), is covered by parity tests and by a fake driver. Treat the rest as unverified until [#107](https://github.com/akira-io/node-sisp/issues/107) closes for it.
-
-The knex adapter cannot insert on MySQL at all: it binds ISO-8601 timestamps with a `Z` suffix that strict mode rejects, and its insert-ignore deadlocks without a retry ([#147](https://github.com/akira-io/node-sisp/issues/147)). Use the Drizzle adapter on that dialect.
+MySQL runs targeted suites against a real `mysql:8` service rather than the whole contract suite. They need `SISP_TEST_MYSQL_URL`, which CI sets. The cases cover the Drizzle rekey pass, concurrent rate-limit hits in Drizzle and knex, and knex's strict-mode checkout, callback record, and metadata retention writes. Everything else on that dialect, including the three divergent code paths (insert without `RETURNING`, `ON DUPLICATE KEY UPDATE`, `longtext` payload columns), is covered by parity tests and by a fake driver. Treat the rest as unverified until [#107](https://github.com/akira-io/node-sisp/issues/107) closes for it.
 
 ## Upgrading the schema
 

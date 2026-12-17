@@ -30,6 +30,7 @@ const PACKAGE_ROOT_EXPORTS = [
   'DuplicatePaymentIdentifierError',
   'ENCRYPTED_COLUMNS',
   'IdempotencyKeyReusedError',
+  'InvalidServicePaymentReferenceError',
   'InvoiceStatus',
   'MessageType',
   'MissingThreeDSecureDataError',
@@ -80,7 +81,9 @@ const PACKAGE_ROOT_EXPORTS = [
   'isErrorMessageType',
   'isSuccessMessageType',
   'mapTransactionStatus',
+  'paymentAttemptOperation',
   'paymentRequestDataFrom',
+  'paymentRequestOperation',
   'paymentRequestToFormFields',
   'readStatelessResult',
   'resolveConfig',
@@ -189,7 +192,9 @@ describe('the built bundles and their declarations export the same values', () =
       expect.arrayContaining([
         'callbackPayloadFrom',
         'callbackPayloadToFormFields',
+        'paymentAttemptOperation',
         'paymentRequestDataFrom',
+        'paymentRequestOperation',
         'paymentRequestToFormFields',
       ]),
     );

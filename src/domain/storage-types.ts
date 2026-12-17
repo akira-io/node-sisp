@@ -18,6 +18,8 @@ export interface NewTransaction {
   amount: number | string;
   currency?: string;
   transactionCode?: string;
+  entityCode?: string | null;
+  referenceNumber?: string | null;
   payload?: unknown;
   locale?: string | null;
 }

@@ -9,7 +9,7 @@ import {
   normalizeListOffset,
   normalizeListOrder,
 } from '../list-options';
-import { nowIso, type RequestMetadataRecord, timestampValue } from '../records';
+import { mysqlTimestamp, nowIso, type RequestMetadataRecord, timestampValue } from '../records';
 
 export type { NewRequestMetadata } from '../../../../domain/storage-types';
 
@@ -27,7 +27,7 @@ export class RequestMetadata {
   }
 
   async create(data: NewRequestMetadata): Promise<void> {
-    const timestamp = nowIso();
+    const timestamp = mysqlTimestamp(this.db, nowIso());
 
     await this.db(this.tables.requestMetadata).insert({
       ...data,

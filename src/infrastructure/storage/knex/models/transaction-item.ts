@@ -8,7 +8,7 @@ import {
   normalizeListOffset,
   normalizeListOrder,
 } from '../list-options';
-import { nowIso, type TransactionItemRecord } from '../records';
+import { mysqlTimestamp, nowIso, type TransactionItemRecord } from '../records';
 
 export class TransactionItem {
   constructor(
@@ -25,7 +25,7 @@ export class TransactionItem {
       return;
     }
 
-    const timestamp = nowIso();
+    const timestamp = mysqlTimestamp(this.db, nowIso());
 
     await this.db(this.tables.transactionItems).insert(
       items.map((item) => ({

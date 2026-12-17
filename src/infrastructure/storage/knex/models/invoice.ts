@@ -1,7 +1,7 @@
 import type { Knex } from 'knex';
 import type { SispTables } from '../../../../application/config';
 import type { InvoiceStatus } from '../../../../domain/enums/invoice-status';
-import { type InvoiceRecord, nowIso, type TransactionRecord } from '../records';
+import { type InvoiceRecord, mysqlTimestamp, nowIso, type TransactionRecord } from '../records';
 
 const DUE_DAYS = 7;
 
@@ -17,7 +17,7 @@ export class Invoice {
   }
 
   async createForTransaction(transaction: TransactionRecord): Promise<InvoiceRecord> {
-    const timestamp = nowIso();
+    const timestamp = mysqlTimestamp(this.db, nowIso());
     const invoiceDate = new Date();
     const dueDate = new Date(invoiceDate.getTime() + DUE_DAYS * 86_400_000);
 
@@ -54,7 +54,7 @@ export class Invoice {
   async updateStatus(transactionId: number, status: InvoiceStatus): Promise<void> {
     await this.db(this.tables.invoices)
       .where('transaction_id', transactionId)
-      .update({ status, updated_at: nowIso() });
+      .update({ status, updated_at: mysqlTimestamp(this.db, nowIso()) });
   }
 
   private invoiceNumber(transaction: TransactionRecord): string {

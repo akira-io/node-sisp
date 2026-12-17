@@ -11,6 +11,15 @@ const logs = await sisp.models.transactionLogs.listByTransaction(transaction.id)
 
 Every update appends a row to `sisp_transaction_logs` with the source (`callback`, `refund`, `cancel`, `retry`, `reconciliation`, `customer-data`, or `model`), the changed attributes, and old plus new values. Timestamp-only updates are ignored.
 
+### Provider receipts
+
+After a verified service-payment or recharge callback becomes the effective transaction result,
+the provider receipt, when present, is available as `transaction.payload.client_receipt` on
+hydrated transaction records. It is stored in the encrypted payload without a schema change.
+Treat it as provider-supplied data: check that it is a string and render it as text, not HTML.
+It is not available for old transactions that did not store it, or in stateless mode, where
+the callback result remains the application's source.
+
 ## Listing transactions
 
 `sisp.models.transactions.list()` returns hydrated records (the `amount` field derived from `amount_cents`, payload decrypted) bounded by the configured list limit and newest-first by default.
@@ -43,6 +52,26 @@ const current = attempts.find((attempt) => attempt.superseded_at === null);
 The first payment creates attempt `1`. A retry marks the current attempt as superseded, creates the next attempt, and rotates `merchantSession`. The `merchantRef` stays stable so reconciliation still points to the same merchant transaction.
 
 Late callbacks are matched to attempts, not only to the parent transaction. A completed callback from an old attempt updates the parent transaction. A failed callback from an old superseded attempt stays on that attempt and does not overwrite the active retry.
+
+### Reporting the requested payment operation
+
+`paymentAttemptOperation(attempt)` reads the original request for that attempt. It returns the
+outbound `transactionCode` and a `tokenized` flag, but never returns the token. Use both fields
+when two requests share a transaction code.
+
+```ts
+import { paymentAttemptOperation, paymentRequestOperation } from '@akira-io/sisp';
+
+const operations = attempts.map(paymentAttemptOperation);
+
+// In stateless mode, save this summary when you build the outbound request.
+const operation = paymentRequestOperation(paymentRequest);
+```
+
+The attempt helper returns `null` if the original request details are unavailable. That is
+different from `tokenized: false`, which means the stored request had an empty token field.
+These helpers describe what the merchant requested. They do not verify a callback, prove
+settlement, create tokens, or change what the SDK stores.
 
 ## Retry
 
@@ -83,6 +112,8 @@ await sisp.refund(transaction).amount(500).process();
 ```
 
 These methods **prepare and record a reversal locally**. They do not submit it to SISP or return funds. Only `completed` transactions are eligible, and prepared requests reserve the corresponding amount against the locally tracked balance. Each request uses a signed version 2 reversal (total operation `4`, partial `8`) and is kept in the encrypted payload with `submissionStatus: 'not_submitted'`. The original payment stays `completed`, its refund timestamp does not change, and `transaction:refund-prepared` replaces the previously misleading `transaction:refunded` notification for this path. The HTTP route returns `refundStatus: 'not_submitted'` and `success: false`: the local request was prepared, but the refund did not occur.
+
+The payment callback pipeline rejects reversal results with `unsupported_reversal_callback`. It does not change the payment or attempt, and it does not emit a payment completion event for a reversal. Confirming and reconciling reversals requires a separate workflow that correlates the gateway response to the specific refund request.
 
 Over HTTP, `POST /refund/:transaction` is denied unless the adapter receives an `authorizeRefund` hook, which runs after the per-IP rate limit so an unauthorized caller still spends from the bucket. `sisp.handlers.handleRefund` denies too when called without an `authorize` argument. The `amount` must be a plain decimal with at most two places; `reason` is capped at 255 characters.
 
