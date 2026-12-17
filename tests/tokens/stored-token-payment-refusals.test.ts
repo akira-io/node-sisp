@@ -216,3 +216,26 @@ describe('sisp.tokens.pay refusals', () => {
     expect(transaction).toMatchObject({ token_id: id, tokenized: true });
   });
 });
+
+describe('the currency of a stored token payment', () => {
+  it('refuses a currency the configuration allows but the point of sale does not pay in', async () => {
+    const multiCurrency = await createTokenSisp({
+      paymentValidation: { allowedCurrencies: ['132', '978'] },
+    });
+    const id = await activeToken(multiCurrency);
+    const refusal = multiCurrency.tokens.pay(tokenPayment(id, { currency: '978' }));
+
+    await expect(refusal).rejects.toBeInstanceOf(InvalidStoredTokenPaymentError);
+    await expect(refusal).rejects.toHaveProperty(['errors', 'currency']);
+    expect(await multiCurrency.models.transactions.list()).toEqual([]);
+    await multiCurrency.destroy();
+  });
+
+  it('accepts the currency of the point of sale written out', async () => {
+    const { transaction } = await sisp.tokens.pay(
+      tokenPayment(await activeToken(sisp), { currency: '132' }),
+    );
+
+    expect(transaction.currency).toBe('132');
+  });
+});

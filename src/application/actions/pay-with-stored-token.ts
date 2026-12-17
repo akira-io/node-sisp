@@ -111,7 +111,21 @@ export class PayWithStoredTokenAction {
       throw new InvalidStoredTokenPaymentError(validation.errors);
     }
 
+    this.assertPointOfSaleCurrency(payment.currency);
+
     return operation;
+  }
+
+  private assertPointOfSaleCurrency(currency: unknown): void {
+    if (currency === undefined || currency === null || currency === '') {
+      return;
+    }
+
+    if (currency !== this.credentialsResolver.resolve().currency) {
+      throw new InvalidStoredTokenPaymentError({
+        currency: ['A stored token pays only in the currency of the point of sale.'],
+      });
+    }
   }
 
   private async lockedUsableToken(
