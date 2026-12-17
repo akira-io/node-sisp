@@ -1,24 +1,17 @@
-import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GitRepository, isolatedEnvironment } from '../helpers/git-repository';
+import { runTypeScriptScript, supportsTypeStripping } from '../helpers/typescript-script';
 
 const entryPoint = resolve(import.meta.dirname, '../../scripts/check-conventions.ts');
-const [nodeMajor = 0, nodeMinor = 0] = process.versions.node.split('.').map(Number);
-const supportsTypeStripping = nodeMajor > 22 || (nodeMajor === 22 && nodeMinor >= 6);
 
 let repository: GitRepository;
 
 function runCli(environment: NodeJS.ProcessEnv) {
-  return spawnSync(
-    process.execPath,
-    ['--experimental-strip-types', '--disable-warning=ExperimentalWarning', entryPoint],
-    {
-      cwd: repository.path,
-      encoding: 'utf8',
-      env: { ...isolatedEnvironment, ...environment },
-    },
-  );
+  return runTypeScriptScript(entryPoint, repository.path, {
+    ...isolatedEnvironment,
+    ...environment,
+  });
 }
 
 beforeEach(() => {
