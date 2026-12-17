@@ -4,8 +4,14 @@ import type { Sisp } from '../../src/application/sisp';
 import { UnableToGenerateUniquePaymentIdentifiersError } from '../../src/domain/errors/exceptions';
 import { generateCallbackFingerprint } from '../../src/infrastructure/fingerprints/callback-fingerprint';
 import { computeToken } from '../../src/infrastructure/fingerprints/token';
-import type { HttpRequestInfo } from '../../src/infrastructure/http/request-info';
 import { requireKnex } from '../helpers/knex';
+import {
+  baseConfig,
+  createFailedTransaction,
+  paymentRequest,
+  retryFailedTransaction,
+  retryRequest,
+} from '../helpers/transaction-attempts';
 
 let sisp: Sisp | null = null;
 
@@ -13,102 +19,6 @@ afterEach(async () => {
   await sisp?.destroy();
   sisp = null;
 });
-
-function baseConfig() {
-  return {
-    posId: '90051',
-    posAutCode: 'TEST_POS_AUT_CODE',
-    sandbox: true,
-    appKey: 'app-key',
-    database: { client: 'better-sqlite3' as const, connection: { filename: ':memory:' } },
-    rateLimiting: { enabled: false },
-  };
-}
-
-function paymentRequest(body: Record<string, unknown> = {}): HttpRequestInfo {
-  return {
-    ip: '10.0.0.1',
-    method: 'POST',
-    path: '/sisp/payment',
-    headers: { 'user-agent': 'vitest' },
-    query: {},
-    body: {
-      amount: 1500,
-      items: [{ product_name: 'Bilhete', quantity: 1, unit_price: 1500, total_price: 1500 }],
-      ...body,
-    },
-  };
-}
-
-function retryRequest(signedUrl: string): HttpRequestInfo {
-  const url = new URL(signedUrl, 'http://localhost');
-
-  return {
-    ip: '10.0.0.1',
-    method: 'POST',
-    path: url.pathname,
-    headers: { 'user-agent': 'vitest' },
-    query: Object.fromEntries(url.searchParams),
-    body: {},
-  };
-}
-
-async function createFailedTransaction(transactionCode = '1') {
-  if (sisp === null) {
-    throw new Error('SISP test instance has not been created.');
-  }
-
-  const transaction = await sisp.models.transactions.create({
-    merchantRef: 'R20260612100000',
-    merchantSession: 'S20260612100000',
-    amount: 1500,
-    transactionCode,
-    entityCode: '10010',
-    referenceNumber: '123456789',
-  });
-
-  const attempt = await sisp.models.transactionAttempts.createFromTransaction(transaction);
-
-  await sisp.models.transactionAttempts.update(attempt.id, {
-    status: 'failed',
-    gateway_transaction_id: 'TID-1',
-    message_type: '6',
-    response_code: '01',
-    merchant_response: '00',
-    fingerprint: 'fp',
-    callback_received_at: new Date().toISOString(),
-  });
-
-  return sisp.models.transactions.update(transaction.id, {
-    status: 'failed',
-    transaction_id: 'TID-1',
-    message_type: '6',
-    merchant_response: '00',
-    response_code: '01',
-    fingerprint: 'fp',
-  });
-}
-
-async function retryFailedTransaction(transactionCode = '1') {
-  if (sisp === null) {
-    throw new Error('SISP test instance has not been created.');
-  }
-
-  const transaction = await createFailedTransaction(transactionCode);
-  const response = await sisp.handlers.handleRetryPayment(
-    retryRequest(sisp.signedRetryUrl(transaction.id)),
-  );
-
-  expect(response.type).toBe('html');
-
-  const updated = await sisp.models.transactions.findById(transaction.id);
-
-  if (updated === null) {
-    throw new Error('Retried transaction was not found.');
-  }
-
-  return updated;
-}
 
 describe('transaction attempts', () => {
   it('fails explicitly without persisting a duplicate when custom generators collide', async () => {
@@ -140,7 +50,7 @@ describe('transaction attempts', () => {
   it('keeps the merchant reference and rotates only the merchant session on retry', async () => {
     sisp = await createSisp(baseConfig());
 
-    const retried = await retryFailedTransaction();
+    const retried = await retryFailedTransaction(sisp);
     const attempts = await sisp.models.transactionAttempts.listByTransaction(retried.id);
 
     expect(retried.status).toBe('pending');
@@ -158,7 +68,7 @@ describe('transaction attempts', () => {
   it('rejects retry attempts after the configured cap is reached', async () => {
     sisp = await createSisp({ ...baseConfig(), retry: { maxAttempts: 1 } });
 
-    const transaction = await createFailedTransaction();
+    const transaction = await createFailedTransaction(sisp);
 
     await expect(
       sisp.handlers.handleRetryPayment(retryRequest(sisp.signedRetryUrl(transaction.id))),
@@ -229,7 +139,7 @@ describe('transaction attempts', () => {
       identifierGeneration: { maxAttempts: 2, collisionRetrySleepMs: 0 },
     });
 
-    const failed = await createFailedTransaction();
+    const failed = await createFailedTransaction(sisp);
 
     await expect(
       sisp.handlers.handleRetryPayment(retryRequest(sisp.signedRetryUrl(failed.id))),
@@ -246,7 +156,7 @@ describe('transaction attempts', () => {
   it('does not let a late failed callback from an old attempt overwrite the active retry', async () => {
     sisp = await createSisp(baseConfig());
 
-    const retried = await retryFailedTransaction();
+    const retried = await retryFailedTransaction(sisp);
     const [oldAttempt] = await sisp.models.transactionAttempts.listByTransaction(retried.id);
 
     if (oldAttempt === undefined) {
@@ -278,7 +188,7 @@ describe('transaction attempts', () => {
     'Original receipt',
   ])('uses only the effective attempt receipt when a late callback wins (%j)', async (olderReceipt) => {
     sisp = await createSisp({ ...baseConfig(), transactionCode: '2' });
-    const retried = await retryFailedTransaction('2');
+    const retried = await retryFailedTransaction(sisp, '2');
     const [oldAttempt] = await sisp.models.transactionAttempts.listByTransaction(retried.id);
     if (!oldAttempt) throw new Error('Old attempt was not found.');
     await sisp.models.transactions.update(retried.id, { payload: { existing: 'kept' } });
@@ -328,7 +238,7 @@ describe('transaction attempts', () => {
   it('promotes a late successful callback from an old attempt', async () => {
     sisp = await createSisp(baseConfig());
 
-    const retried = await retryFailedTransaction();
+    const retried = await retryFailedTransaction(sisp);
     const [oldAttempt] = await sisp.models.transactionAttempts.listByTransaction(retried.id);
 
     if (oldAttempt === undefined) {

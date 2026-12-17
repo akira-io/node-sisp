@@ -130,6 +130,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
+    "check:conventions": "node --experimental-strip-types --disable-warning=ExperimentalWarning scripts/check-conventions.ts",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:types": "vitest run --typecheck",

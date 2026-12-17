@@ -76,7 +76,6 @@ export class RefundTransactionAction {
 
     const request = this.buildRequest(transaction, refundThousandths);
     const payload = this.appendRefundPayload(transaction, refundRequestToRecord(request), reason);
-    // No gateway request has been submitted. Do not change settlement state.
     return runWithLogSource('refund', () => transactions.update(transaction.id, { payload }));
   }
 
