@@ -14,7 +14,7 @@ import { currentLogSource } from '../log-context';
 import { mysqlTemporalField, mysqlTimestamp, nowIso, type TransactionRecord } from '../records';
 import { pruneTransactionLogs } from '../transaction-log-pruning';
 import { amountCentsFromRow, extractId, stableStringify, tokenIdFromRow } from './transaction-row';
-import { completedTokenUsage } from './transaction-token-usage';
+import { tokenUsageOf } from './transaction-token-usage';
 
 export type {
   ListTransactionsOptions,
@@ -137,7 +137,7 @@ export class Transaction {
   }
 
   async tokenUsage(tokenId: number): Promise<TokenUsage> {
-    return completedTokenUsage(this.table(), tokenId);
+    return tokenUsageOf(this.table(), tokenId);
   }
 
   async update(id: number, changes: TransactionChanges): Promise<TransactionRecord> {
