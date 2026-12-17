@@ -2,6 +2,7 @@ import type { FailPendingTokenEnrollmentAction } from '../../application/actions
 import type { ResolvedSispConfig } from '../../application/config';
 import type { HandleTokenCallbackPipeline } from '../../application/pipelines/token-callback/handle-token-callback-pipeline';
 import { TokenCallbackContext } from '../../application/pipelines/token-callback/token-callback-context';
+import { SispSideEffects } from '../../application/side-effects';
 import { CallbackRejectionReasons } from '../../domain/enums/callback-rejection-reason';
 import { cancellationPayloadFrom, isUserCancelled } from './callback-processing';
 import type { HttpRequestInfo } from './request-info';
@@ -20,11 +21,7 @@ export class TokenCallbackHandlers {
     if (isUserCancelled(request)) {
       const { merchantRef, merchantSession } = cancellationPayloadFrom(request);
 
-      await this.deps.failPendingEnrollment.handle(
-        merchantRef,
-        merchantSession,
-        CallbackRejectionReasons.UserCancelled,
-      );
+      await this.failPendingEnrollmentQuietly(merchantRef, merchantSession);
 
       return redirect(this.deps.config.redirectUrl);
     }
@@ -34,5 +31,25 @@ export class TokenCallbackHandlers {
     }
 
     return redirect(this.deps.config.redirectUrl);
+  }
+
+  private async failPendingEnrollmentQuietly(
+    merchantRef: string,
+    merchantSession: string,
+  ): Promise<void> {
+    try {
+      await this.deps.failPendingEnrollment.handle(
+        merchantRef,
+        merchantSession,
+        CallbackRejectionReasons.UserCancelled,
+      );
+    } catch (error) {
+      try {
+        this.deps.config.onSideEffectError?.(
+          SispSideEffects.FailUserCancelledTokenEnrollment,
+          error,
+        );
+      } catch {}
+    }
   }
 }

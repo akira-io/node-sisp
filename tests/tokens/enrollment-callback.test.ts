@@ -1,8 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Sisp } from '../../src/application/sisp';
 import { CallbackRejectionReasons } from '../../src/domain/enums/callback-rejection-reason';
 import { TokenStatus } from '../../src/domain/enums/token-status';
 import { computeToken } from '../../src/infrastructure/fingerprints/token';
+import { Token } from '../../src/infrastructure/storage/knex/models/token';
 import {
   createTokenSisp,
   type PendingEnrollment,
@@ -233,6 +234,31 @@ describe('a cancelled enrollment', () => {
 
     expect((await row())?.status).toBe(TokenStatus.Pending);
     expect(events).toEqual([]);
+  });
+});
+
+describe('a cancellation the database cannot record', () => {
+  it('reports the side effect and still redirects', async () => {
+    const onSideEffectError = vi.fn();
+    const failing = await createTokenSisp({ onSideEffectError });
+    const pending = await pendingEnrollment(failing);
+    const failure = new Error('database unavailable');
+    vi.spyOn(Token.prototype, 'findByEnrollmentRequest').mockRejectedValue(failure);
+
+    try {
+      const response = await failing.handlers.handleTokenCallback(
+        tokenCallbackRequest({ ...pending, userCancelled: 'true' }),
+      );
+
+      expect(response).toEqual({ type: 'redirect', location: failing.config.redirectUrl });
+      expect(onSideEffectError).toHaveBeenCalledExactlyOnceWith(
+        'fail_user_cancelled_token_enrollment',
+        failure,
+      );
+    } finally {
+      vi.restoreAllMocks();
+      await failing.destroy();
+    }
   });
 });
 
