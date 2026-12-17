@@ -77,10 +77,7 @@ export class LifecycleHandlers {
     const attemptCount = await this.paymentAttemptCount(transaction.id);
 
     if (transaction.status === 'failed' && canRetryPayment.retryLimitReached(attemptCount)) {
-      return json(
-        { message: new PaymentRetryLimitExceededError(config.retry.maxAttempts).message },
-        409,
-      );
+      return guardErrorResult(new PaymentRetryLimitExceededError(config.retry.maxAttempts));
     }
 
     if (!canRetryPayment.handle(transaction, attemptCount)) {
