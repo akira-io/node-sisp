@@ -56,6 +56,19 @@
       }
     },
     {
+      "includes": ["src/**", "tests/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noExcessiveLinesPerFile": {
+              "level": "error",
+              "options": { "maxLines": 300 }
+            }
+          }
+        }
+      }
+    },
+    {
       "includes": ["src/**/*.generated.ts"],
       "formatter": {
         "enabled": false
