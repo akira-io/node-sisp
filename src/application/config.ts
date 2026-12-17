@@ -1,5 +1,6 @@
 import type { CallbackPipe, PaymentPipe } from '../core/contracts/pipes';
 import type { SispStorage } from '../core/contracts/storage';
+import { assertPaymentTransactionCode } from '../domain/policies/payment-transaction-code';
 import {
   type PaymentValidationConfig,
   resolvePaymentValidation,
@@ -225,7 +226,7 @@ export function resolveConfig(config: SispConfig): ResolvedSispConfig {
     languageMessages: config.languageMessages ?? 'EN',
     fingerprintVersion: config.fingerprintVersion ?? '1',
     is3DSec: config.is3DSec ?? '0',
-    transactionCode: config.transactionCode ?? '1',
+    transactionCode: assertPaymentTransactionCode(config.transactionCode ?? '1'),
     urlMerchantResponse: config.urlMerchantResponse ?? null,
     redirectUrl: config.redirectUrl ?? '/',
     frontendResultUrl: config.frontendResultUrl ?? null,
