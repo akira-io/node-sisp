@@ -66,6 +66,16 @@ describe('TokenVault', () => {
     );
   });
 
+  it('finds and opens a token activated under a key it holds only as previous', () => {
+    const activated = tokenVaultFor({ current: APP_KEY, previous: [OLD_KEY] }).seal(TOKEN);
+    const staged = tokenVaultFor({ current: OLD_KEY, previous: [APP_KEY] });
+
+    expect(staged.lookupHashes(TOKEN)).toContain(activated.hash);
+    expect(staged.open(activated.ciphertext)).toBe(TOKEN);
+    expect(staged.seal(TOKEN).hash).toBe(expectedHash(OLD_KEY, TOKEN));
+    expect(tokenVaultFor({ current: OLD_KEY }).lookupHashes(TOKEN)).not.toContain(activated.hash);
+  });
+
   it('refuses to open a value that is not an envelope', () => {
     const vault = tokenVaultFor({ current: APP_KEY });
 

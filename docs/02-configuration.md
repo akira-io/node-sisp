@@ -32,7 +32,7 @@ value.
 | `database` | required | `{ client, connection, autoMigrate }` passed to knex. `connection` is typed loosely (`string \| object \| (() => object \| Promise<object>)`) on the main entry so consumers do not need `knex` installed to typecheck; import `SispKnexDatabaseConfig` from `@akira-io/sisp/knex` for the fully-typed knex connection shapes, including knex's connection-provider function form for rotating credentials |
 | `database.autoMigrate` | same as `sandbox` | Bundled knex storage only. Run migrations before deploying if startup migrations are disabled. Injected storage manages its own schema. |
 | `appKey` | `null` | Key for payload encryption (AES-256-GCM) and signed URLs. Required by `createSisp` to persist payloads; at least 32 characters outside sandbox mode |
-| `previousAppKeys` | `[]` | Keys that used to be `appKey`, kept only so rows they encrypted stay readable during a rotation. Cannot be combined with a caller-provided `storage`; see below |
+| `previousAppKeys` | `[]` | Keys that used to be `appKey`, or the key about to become it, kept only so rows they encrypted stay readable and their tokens stay findable during a [rotation](07-security.md#rotating-appkey). Cannot be combined with a caller-provided `storage`; see below |
 | `baseUrl` | `''` | Absolute origin used when building route URLs |
 | `basePath` | `'/sisp'` | Mount path of the HTTP routes. Normalized to a leading slash and no trailing slash, so `pay`, `/pay` and `/pay/` all resolve to `/pay` |
 | `urlMerchantResponse` | callback route | Where SISP posts the payment result |
