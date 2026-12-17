@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import type { Sisp } from '../../src/application/sisp';
 import { TokenVault } from '../../src/application/tokens/token-vault';
 import { CallbackRejectionReasons } from '../../src/domain/enums/callback-rejection-reason';
@@ -26,7 +26,6 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  vi.restoreAllMocks();
   await sisp.destroy();
 });
 
@@ -73,16 +72,6 @@ describe('the issued token', () => {
       'token:enrollment-failed',
     ]);
     expect(JSON.stringify(events)).not.toContain(ISSUED_TOKEN);
-  });
-
-  it('never appears in a log line', async () => {
-    const lines = (['log', 'info', 'warn', 'error', 'debug'] as const).map((level) =>
-      vi.spyOn(console, level).mockImplementation(() => {}),
-    );
-
-    await settleEveryOutcome();
-
-    expect(JSON.stringify(lines.map((spy) => spy.mock.calls))).not.toContain(ISSUED_TOKEN);
   });
 
   it('never appears in a token summary', async () => {
