@@ -86,7 +86,7 @@ describe('PaymentBuilder', () => {
       'Token enrollment and cancellation are not supported by payment requests.',
     );
     expect(() => builderFor({ transactionCode: code }).amount(100).build()).toThrow(
-      'Token enrollment and cancellation are not supported by payment requests.',
+      'transactionCode 5 and 7 are token operations; configure 1, 2, 3 or 6 and use sisp.tokens.',
     );
   });
 

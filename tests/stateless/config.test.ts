@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resolveStatelessConfig } from '../../src/application/stateless-config';
+import { UnsupportedTokenLifecyclePaymentError } from '../../src/domain/errors/exceptions';
 
 describe('resolveStatelessConfig environment guards', () => {
   afterEach(() => {
@@ -91,5 +92,24 @@ describe('resolveStatelessConfig', () => {
     });
 
     expect(resolved.basePath).toBe('/pay');
+  });
+});
+
+describe('resolveStatelessConfig transactionCode guard', () => {
+  const base = { posId: '90000045', posAutCode: 'code' };
+
+  it.each(['5', '7'])('refuses token lifecycle transactionCode %s', (transactionCode) => {
+    expect(() => resolveStatelessConfig({ ...base, transactionCode })).toThrow(
+      UnsupportedTokenLifecyclePaymentError,
+    );
+    expect(() => resolveStatelessConfig({ ...base, transactionCode })).toThrow(
+      'transactionCode 5 and 7 are token operations; configure 1, 2, 3 or 6 and use sisp.tokens.',
+    );
+  });
+
+  it.each(['1', '2', '3', '6'])('accepts transactionCode %s', (transactionCode) => {
+    expect(resolveStatelessConfig({ ...base, transactionCode }).transactionCode).toBe(
+      transactionCode,
+    );
   });
 });

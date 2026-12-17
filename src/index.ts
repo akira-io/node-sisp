@@ -107,11 +107,14 @@ export {
   isCallbackRejectionReason,
 } from './domain/enums/callback-rejection-reason';
 export { InvoiceStatus } from './domain/enums/invoice-status';
+export { MerchantResponse } from './domain/enums/merchant-response';
 export {
   isErrorMessageType,
   isSuccessMessageType,
+  isTokenLifecycleMessageType,
   MessageType,
   SUCCESS_MESSAGE_TYPES,
+  TOKEN_LIFECYCLE_MESSAGE_TYPES,
 } from './domain/enums/message-type';
 export { RefundTransactionCode, TransactionCode } from './domain/enums/transaction-code';
 export { TransactionStatus } from './domain/enums/transaction-status';
@@ -133,6 +136,7 @@ export {
   TransactionStateError,
   TransactionStatusTransportError,
   UnableToGenerateUniquePaymentIdentifiersError,
+  UnsupportedTokenLifecyclePaymentError,
 } from './domain/errors/exceptions';
 export type {
   BlacklistRecord,

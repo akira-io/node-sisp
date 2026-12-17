@@ -12,8 +12,8 @@ export class TransactionNotFoundError extends SispError {}
 export class TransactionStateError extends SispError {}
 
 export class UnsupportedTokenLifecyclePaymentError extends TransactionStateError {
-  constructor() {
-    super(UNSUPPORTED_TOKEN_LIFECYCLE_PAYMENT_MESSAGE);
+  constructor(message: string = UNSUPPORTED_TOKEN_LIFECYCLE_PAYMENT_MESSAGE) {
+    super(message);
   }
 }
 

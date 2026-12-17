@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_TABLES, resolveConfig, type SispConfig } from '../src/application/config';
+import { UnsupportedTokenLifecyclePaymentError } from '../src/domain/errors/exceptions';
 import { stubStorage } from './helpers/stub-storage';
 
 const minimalConfig: SispConfig = {
@@ -238,5 +239,22 @@ describe('resolveConfig', () => {
 
     expect(resolved.generators.merchantReference()).toBe('R-fixed');
     expect(resolved.generators.merchantSession()).toMatch(/^S[0-9a-z]{14}$/);
+  });
+});
+
+describe('transactionCode guard', () => {
+  it.each(['5', '7'])('refuses token lifecycle transactionCode %s', (transactionCode) => {
+    expect(() => resolveConfig({ ...minimalConfig, transactionCode })).toThrow(
+      UnsupportedTokenLifecyclePaymentError,
+    );
+    expect(() => resolveConfig({ ...minimalConfig, transactionCode })).toThrow(
+      'transactionCode 5 and 7 are token operations; configure 1, 2, 3 or 6 and use sisp.tokens.',
+    );
+  });
+
+  it.each(['1', '2', '3', '6'])('accepts transactionCode %s', (transactionCode) => {
+    expect(resolveConfig({ ...minimalConfig, transactionCode }).transactionCode).toBe(
+      transactionCode,
+    );
   });
 });
