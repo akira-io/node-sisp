@@ -33,10 +33,11 @@ request. The others are checked in review.
   transactions table`. A `BREAKING CHANGE:` footer can explain it but does
   not replace the `!`.
 - One subject per commit. Split unrelated changes into separate commits.
-- No comments in `.ts` and `.js` files under `src/`, `tests/` and
+- No comments in TypeScript and JavaScript files (`.ts`, `.tsx`, `.mts`,
+  `.cts`, `.js`, `.jsx`, `.mjs`, `.cjs`) under `src/`, `tests/` and
   `scripts/`. Name things so the code explains itself. Allowed: `// TODO:`,
   `// FIXME:`, `biome-ignore`, `@ts-expect-error`, `@ts-ignore`, shebangs.
-  Generated files are exempt. (CI)
+  Generated files (`*.generated.ts`) are exempt. (CI)
 - At most 300 lines per file in `src/` and `tests/`, generated files
   excepted. Split the file rather than raising the limit. (CI, via
   `npm run lint`)
@@ -60,7 +61,7 @@ npm test
 npm run check:conventions
 ```
 
-`check:conventions` needs Node 22.18 or later. It checks the tracked files
+`check:conventions` needs Node 22.6 or later. It checks the tracked files
 and the commits between `origin/main` and `HEAD`; set `CONVENTIONS_BASE`
 and `CONVENTIONS_HEAD` to check another range, and `PR_TITLE` and
 `PR_BODY` to check pull request text. To scan for secrets, install
