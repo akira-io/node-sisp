@@ -100,6 +100,30 @@ describe('blank payment currency', () => {
     expect(await sisp.models.transactions.list()).toHaveLength(0);
   });
 
+  it('stores the point of sale currency when retrying a transaction saved with an empty currency', async () => {
+    const saved = await sisp.models.transactions.create({
+      merchantRef: 'R-EMPTY-CURRENCY',
+      merchantSession: 'S-EMPTY-CURRENCY',
+      amount: 1500,
+      currency: '',
+    });
+    const failed = await sisp.models.transactions.update(saved.id, {
+      status: 'failed',
+      transaction_id: 'TID-1',
+      message_type: '6',
+    });
+    const app = express();
+    app.use('/sisp', sispRoutes(sisp));
+
+    const response = await request(app).post(sisp.signedRetryUrl(failed.id)).expect(200);
+    const { fields } = extractForm(response.text);
+
+    expect(failed.currency).toBe('');
+    expect(fields.currency).toBe(POS_CURRENCY);
+    expect(fields.fingerprint).toBe(posCurrencyFingerprint(fields));
+    expect((await sisp.models.transactions.findById(failed.id))?.currency).toBe(POS_CURRENCY);
+  });
+
   it('retries a payment requested with an empty currency in the point of sale currency', async () => {
     const { ref } = await intentWithEmptyCurrency();
     const created = await sisp.models.transactions.findByRef(ref);

@@ -38,6 +38,7 @@ export interface TokenUsage {
 
 export interface TransactionChanges {
   amount?: number | string;
+  currency?: string;
   status?: TransactionStatus;
   transaction_id?: string | null;
   message_type?: string | null;
