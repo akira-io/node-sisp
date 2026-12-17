@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Sisp } from '../../src/application/sisp';
 import { TokenVault } from '../../src/application/tokens/token-vault';
+import { CallbackRejectionReasons } from '../../src/domain/enums/callback-rejection-reason';
 import { requireKnex } from '../helpers/knex';
 import {
   createTokenSisp,
@@ -114,5 +115,25 @@ describe('the issued token', () => {
 
     expect(sisp.config.security.collectMetadata).toBe(true);
     expect(metadata).toEqual([]);
+  });
+
+  it('stays out of the rejection event, which keeps fifteen characters per identifier', async () => {
+    await post({
+      messageType: 'C',
+      token: ISSUED_TOKEN,
+      merchantRespMerchantRef: 'R'.repeat(400),
+      merchantRespMerchantSession: 'S'.repeat(400),
+    });
+
+    expect(events).toEqual([
+      {
+        name: 'token:callback-rejected',
+        event: {
+          reason: CallbackRejectionReasons.UnsupportedTokenCallback,
+          merchantRef: 'R'.repeat(15),
+          merchantSession: 'S'.repeat(15),
+        },
+      },
+    ]);
   });
 });
