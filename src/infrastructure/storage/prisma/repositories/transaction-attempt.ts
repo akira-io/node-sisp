@@ -6,7 +6,7 @@ import type {
   TransactionAttemptChanges,
 } from '../../../../domain/storage-types';
 import type { PaymentRequest } from '../../../../domain/value-objects/payment-request';
-import { paymentRequestToFormFields } from '../../../../domain/value-objects/payment-request';
+import { storedPaymentRequestFields } from '../../../../domain/value-objects/payment-request';
 import type { PayloadCipher } from '../../knex/encryption';
 import {
   normalizeListLimit,
@@ -96,7 +96,9 @@ export function makeTransactionAttemptRepository(
           merchantRef: paymentRequest.merchantRef,
           merchantSession: paymentRequest.merchantSession,
           status: 'pending',
-          payload: cipher.store(paymentRequestToFormFields(paymentRequest)),
+          payload: cipher.store(
+            storedPaymentRequestFields(paymentRequest, transaction.token_id ?? null),
+          ),
           submittedAt: new Date(timestamp),
           createdAt: new Date(timestamp),
           updatedAt: new Date(timestamp),

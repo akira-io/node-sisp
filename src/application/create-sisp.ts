@@ -20,15 +20,9 @@ import {
   type SispDatabaseConfig,
 } from './config';
 import { SispEventEmitter } from './events';
-import { BuildPaymentRequest } from './pipelines/payment/pipes/build-payment-request';
-import { CaptureRequestMetadata } from './pipelines/payment/pipes/capture-request-metadata';
-import { EnforceRateLimits } from './pipelines/payment/pipes/enforce-rate-limits';
-import { EnsureIpIsNotBlacklisted } from './pipelines/payment/pipes/ensure-ip-is-not-blacklisted';
-import { PersistTransaction } from './pipelines/payment/pipes/persist-transaction';
-import { ProcessPaymentPipeline } from './pipelines/payment/process-payment-pipeline';
 import { Sisp, type SispModels } from './sisp';
 import { StatefulCallbackVerifier } from './verifiers/stateful-callback-verifier';
-import { customizePipes, wireCredentialScopedServices } from './wiring';
+import { wireCredentialScopedServices } from './wiring';
 
 async function createDefaultStorage(resolved: ResolvedSispConfig): Promise<SispStorage> {
   const { KnexStorage } = await import('../infrastructure/storage/knex/knex-storage');
@@ -69,20 +63,7 @@ export async function createSisp(config: SispConfig): Promise<Sisp> {
   );
   const storeMetadata = new StoreRequestMetadataAction(storage.requestMetadata);
   const rateLimits = storage.rateLimits;
-  const paymentPreflightPipes = [
-    new EnsureIpIsNotBlacklisted(models.blacklist),
-    new EnforceRateLimits(rateLimits, resolved.rateLimiting, credentialsResolver, resolved.appKey),
-  ];
-
-  const paymentPipeline = new ProcessPaymentPipeline(
-    customizePipes(resolved.pipelines.payment, [
-      ...paymentPreflightPipes,
-      new BuildPaymentRequest(services.buildRequestPayload),
-      new PersistTransaction(resolved, storage, services.buildRequestPayload),
-      ...(resolved.security.collectMetadata ? [new CaptureRequestMetadata(storeMetadata)] : []),
-    ]),
-    paymentPreflightPipes,
-  );
+  const paymentPipeline = services.paymentPipeline();
 
   const urlSigner = new UrlSigner(resolved.appKey);
   const cancelTransaction = new CancelTransactionAction(models.transactions, events);

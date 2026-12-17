@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { SispStorage } from '../../../src/core/contracts/storage';
 import type { TransactionStatus } from '../../../src/domain/enums/transaction-status';
+import type { PaymentRequest } from '../../../src/domain/value-objects/payment-request';
 import type { GetContractSubject } from './types';
 
 async function payment(
@@ -24,7 +25,71 @@ async function payment(
   }
 }
 
+function tokenPaymentRequest(reference: string): PaymentRequest {
+  return {
+    posID: '90051',
+    merchantRef: `REF-ATTEMPT-${reference}`,
+    merchantSession: `SES-ATTEMPT-${reference}`,
+    amount: 1200,
+    currency: '132',
+    is3DSec: '0',
+    urlMerchantResponse: 'https://shop.test/sisp/callback',
+    languageMessages: 'pt',
+    timeStamp: '2026-12-17 10:00:00',
+    fingerprintversion: '1',
+    transactionCode: '6',
+    fingerprint: 'fingerprint',
+    token: '987650001',
+    entityCode: '',
+    referenceNumber: '',
+    locale: 'pt_PT',
+    purchaseRequest: '',
+  };
+}
+
 export function runTransactionTokensContract(getSubject: GetContractSubject): void {
+  describe('transactionAttempts.createForPayment with a stored token', () => {
+    it('leaves the token out of the attempt payload when the transaction has a token_id', async () => {
+      const { storage } = getSubject();
+      const request = tokenPaymentRequest('STORED');
+      const transaction = await storage.transactions.create({
+        merchantRef: request.merchantRef,
+        merchantSession: request.merchantSession,
+        amount: 1200,
+        transactionCode: '6',
+        tokenized: true,
+        tokenId: 5,
+      });
+
+      const attempt = await storage.transactionAttempts.createForPayment(transaction, request);
+
+      expect(attempt.payload).toMatchObject({
+        merchantRef: request.merchantRef,
+        transactionCode: '6',
+      });
+      expect(attempt.payload).not.toHaveProperty('token');
+      expect(
+        JSON.stringify(await storage.transactionAttempts.listByTransaction(transaction.id)),
+      ).not.toContain('987650001');
+    });
+
+    it('keeps the token of a payment that carried its own token', async () => {
+      const { storage } = getSubject();
+      const request = tokenPaymentRequest('RAW');
+      const transaction = await storage.transactions.create({
+        merchantRef: request.merchantRef,
+        merchantSession: request.merchantSession,
+        amount: 1200,
+        transactionCode: '6',
+        tokenized: true,
+      });
+
+      const attempt = await storage.transactionAttempts.createForPayment(transaction, request);
+
+      expect(attempt.payload).toMatchObject({ token: '987650001' });
+    });
+  });
+
   describe('transactions token_id', () => {
     it('stores the stored token a transaction was paid with', async () => {
       const { storage } = getSubject();

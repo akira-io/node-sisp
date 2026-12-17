@@ -46,3 +46,16 @@ export function paymentRequestToFormFields(
 
   return fields;
 }
+
+export function storedPaymentRequestFields(
+  request: PaymentRequest,
+  tokenId: number | null,
+): Record<string, string | number> {
+  const fields = paymentRequestToFormFields(request);
+
+  if (tokenId !== null) {
+    delete fields.token;
+  }
+
+  return fields;
+}

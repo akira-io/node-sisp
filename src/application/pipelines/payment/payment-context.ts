@@ -3,17 +3,30 @@ import type { PaymentRequestData } from '../../../domain/value-objects/payment-r
 import type { HttpRequestInfo } from '../../../infrastructure/http/request-info';
 import type { TransactionRecord } from '../../../infrastructure/storage/knex/records';
 
+export interface PaymentContextOptions {
+  tokenId?: number | null;
+  captureRequestMetadata?: boolean;
+}
+
 export class PaymentContext {
   paymentRequest: PaymentRequest | null = null;
 
   transaction: TransactionRecord | null = null;
+
+  readonly tokenId: number | null;
+
+  readonly capturesRequestMetadata: boolean;
 
   private preflightCompleted = false;
 
   constructor(
     readonly data: PaymentRequestData,
     readonly request: HttpRequestInfo,
-  ) {}
+    options: PaymentContextOptions = {},
+  ) {
+    this.tokenId = options.tokenId ?? null;
+    this.capturesRequestMetadata = options.captureRequestMetadata ?? true;
+  }
 
   requirePaymentRequest(): PaymentRequest {
     if (this.paymentRequest === null) {

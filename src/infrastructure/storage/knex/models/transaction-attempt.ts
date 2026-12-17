@@ -4,7 +4,7 @@ import { TransactionStatus } from '../../../../domain/enums/transaction-status';
 import type { TransactionAttemptChanges } from '../../../../domain/storage-types';
 import type { CallbackPayload } from '../../../../domain/value-objects/callback-payload';
 import type { PaymentRequest } from '../../../../domain/value-objects/payment-request';
-import { paymentRequestToFormFields } from '../../../../domain/value-objects/payment-request';
+import { storedPaymentRequestFields } from '../../../../domain/value-objects/payment-request';
 import type { PayloadCipher } from '../encryption';
 import {
   type ListByTransactionOptions,
@@ -56,7 +56,9 @@ export class TransactionAttempt {
         merchant_ref: paymentRequest.merchantRef,
         merchant_session: paymentRequest.merchantSession,
         status: 'pending',
-        payload: this.cipher.store(paymentRequestToFormFields(paymentRequest)),
+        payload: this.cipher.store(
+          storedPaymentRequestFields(paymentRequest, transaction.token_id ?? null),
+        ),
         submitted_at: timestamp,
         created_at: timestamp,
         updated_at: timestamp,
