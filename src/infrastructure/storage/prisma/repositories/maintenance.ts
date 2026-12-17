@@ -49,6 +49,10 @@ export function makeMaintenanceRepository(
   const driver: ReencryptDriver<bigint> = {
     cipher,
 
+    async hasTable(spec: ReencryptSpec): Promise<boolean> {
+      return delegate(client, DELEGATE_NAMES[spec.table]) !== undefined;
+    },
+
     async candidateIds(spec: ReencryptSpec): Promise<bigint[]> {
       const rows = await delegate(client, DELEGATE_NAMES[spec.table]).findMany({
         where: { id: { gt: BigInt(spec.afterId) } },

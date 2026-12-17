@@ -26,6 +26,10 @@ export class Maintenance implements MaintenanceRepository, ReencryptDriver<numbe
     return reencryptBatch(spec, this);
   }
 
+  async hasTable(spec: ReencryptSpec): Promise<boolean> {
+    return this.db.schema.hasTable(this.tables[spec.table]);
+  }
+
   async candidateIds(spec: ReencryptSpec): Promise<number[]> {
     const rows = (await this.db(this.tables[spec.table])
       .where('id', '>', spec.afterId)
