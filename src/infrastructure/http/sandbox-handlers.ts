@@ -69,6 +69,13 @@ export class SandboxHandlers {
       );
     }
 
+    if (isEnrollment && status === 'service-payment') {
+      return json(
+        { message: 'The service-payment outcome does not apply to a token enrollment request.' },
+        400,
+      );
+    }
+
     return html(
       renderAutoSubmitForm(
         callbackUrl,

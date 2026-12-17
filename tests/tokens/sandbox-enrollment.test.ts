@@ -136,6 +136,21 @@ describe('the sandbox for an enrollment request', () => {
     expect(events.map((recorded) => recorded.name)).toEqual(['token:callback-rejected']);
   });
 
+  it('refuses the service-payment outcome for an enrollment request', async () => {
+    const result = await sisp.handlers.handleSandbox({
+      ip: '10.0.0.1',
+      method: 'POST',
+      path: '/sisp/sandbox',
+      headers: {},
+      query: {},
+      body: { ...enrollmentForm, status: 'service-payment' },
+    });
+
+    expect(result).toMatchObject({ type: 'json', status: 400 });
+    expect((await sisp.storage.tokens.findById(rowId))?.status).toBe(TokenStatus.Pending);
+    expect(events).toEqual([]);
+  });
+
   it('still sends a purchase request to the payment callback', async () => {
     const { action, fields } = await (async () => {
       const result = await sisp.handlers.handleSandbox({
