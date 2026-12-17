@@ -1,4 +1,8 @@
-import { TransactionCode } from '../../domain/enums/transaction-code';
+import {
+  isTokenLifecycleTransactionCode,
+  TransactionCode,
+  UNSUPPORTED_TOKEN_LIFECYCLE_PAYMENT_MESSAGE,
+} from '../../domain/enums/transaction-code';
 import {
   DEFAULT_MAX_PAYMENT_AMOUNT,
   type PaymentValidationConfig,
@@ -32,7 +36,7 @@ export function validatePaymentInput(
   validateAmount(body.amount, errors, options);
   validateCurrency(body.currency, errors, options);
   validateClientControlledFields(body, errors, options);
-  validateServicePaymentFields(body, errors, options, transactionCode);
+  validateOperation(body, errors, options, transactionCode);
   validateItems(body.items, errors, options.maxAmount);
   validateCustomerFields(body, errors);
 
@@ -104,16 +108,18 @@ function validateClientControlledFields(
   }
 }
 
-function validateServicePaymentFields(
+function validateOperation(
   body: Record<string, unknown>,
   errors: Record<string, string[]>,
   options: PaymentValidationConfig,
   configuredTransactionCode: string,
 ): void {
-  if (
-    effectiveTransactionCode(body, options, configuredTransactionCode) !==
-    TransactionCode.ServicePayment
-  ) {
+  const transactionCode = effectiveTransactionCode(body, options, configuredTransactionCode);
+  if (isTokenLifecycleTransactionCode(transactionCode)) {
+    addError(errors, 'transactionCode', UNSUPPORTED_TOKEN_LIFECYCLE_PAYMENT_MESSAGE);
+    return;
+  }
+  if (transactionCode !== TransactionCode.ServicePayment) {
     return;
   }
 

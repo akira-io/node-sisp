@@ -14,6 +14,7 @@ import {
   PaymentRetryLimitExceededError,
   SispError,
   TransactionStateError,
+  UnsupportedTokenLifecyclePaymentError,
 } from '../../domain/errors/exceptions';
 import {
   type PaymentRequest,
@@ -72,6 +73,10 @@ export class LifecycleHandlers {
 
     if (transaction === null) {
       return json({ message: 'Transaction not found.' }, 404);
+    }
+
+    if (!canRetryPayment.isOperationSupported(transaction)) {
+      return guardErrorResult(new UnsupportedTokenLifecyclePaymentError());
     }
 
     const attemptCount = await this.paymentAttemptCount(transaction.id);

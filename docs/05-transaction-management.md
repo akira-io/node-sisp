@@ -128,7 +128,7 @@ When supplied, `transactionCode: '5'` or `'7'` also causes this rejection, inclu
 
 `SUCCESS_MESSAGE_TYPES` and `isSuccessMessageType` describe protocol successes, including token operations; they are not proof of payment. `mapTransactionStatus('A')` and `mapTransactionStatus('C')` return `pending` because no payment outcome is established. This fallback does not authorize applying a token callback to an existing payment. Purchase, service, recharge and token-payment callbacks remain supported, including payment responses with `merchantResp: 'C'`, which is a separate field from `messageType`.
 
-This is a payment-state guard only. Enrollment/cancellation requests, token lifecycle metadata (expiry, usage limits) and their enforcement remain unimplemented; the `tokenized` flag above only records whether a payment request carried a token. Existing incorrectly settled records are not repaired automatically. Full token lifecycle support remains tracked in [#111](https://github.com/akira-io/node-sisp/issues/111).
+The payment builder, HTTP payment forms and retries reject token-enrollment (code 5) and token-cancellation (code 7) requests. This does not affect tokenized payment operations. Dedicated enrollment/cancellation flows, token lifecycle metadata (expiry, usage limits), and limit enforcement remain unimplemented; the `tokenized` flag above only records whether a payment request carried a token. Existing incorrectly settled records are not repaired automatically. Full token lifecycle support remains tracked in [#111](https://github.com/akira-io/node-sisp/issues/111).
 
 ## Refund
 

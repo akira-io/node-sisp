@@ -1,17 +1,31 @@
+import { isTokenLifecycleTransactionCode } from '../../domain/enums/transaction-code';
 import { TransactionStatus } from '../../domain/enums/transaction-status';
 import { PaymentRetryLimitExceededError } from '../../domain/errors/exceptions';
 import type { TransactionRecord } from '../../infrastructure/storage/knex/records';
 import type { ResolvedSispConfig } from '../config';
 
+type RetryableTransaction = Pick<
+  TransactionRecord,
+  | 'status'
+  | 'transaction_code'
+  | 'customer_email'
+  | 'customer_country'
+  | 'customer_city'
+  | 'customer_address'
+>;
+
 export class CanRetryPaymentAction {
   constructor(private readonly config: ResolvedSispConfig) {}
 
-  handle(transaction: TransactionRecord, attemptCount = 1): boolean {
+  handle(transaction: RetryableTransaction, attemptCount = 1): boolean {
     if (!this.config.allowRetry) {
       return false;
     }
 
-    if (transaction.status !== TransactionStatus.Failed) {
+    if (
+      transaction.status !== TransactionStatus.Failed ||
+      !this.isOperationSupported(transaction)
+    ) {
       return false;
     }
 
@@ -26,6 +40,12 @@ export class CanRetryPaymentAction {
     return !this.isMissingRequiredThreeDSecureData(transaction);
   }
 
+  isOperationSupported(transaction: Pick<TransactionRecord, 'transaction_code'>): boolean {
+    return !isTokenLifecycleTransactionCode(
+      transaction.transaction_code ?? this.config.transactionCode,
+    );
+  }
+
   ensureRetryLimit(attemptCount: number): void {
     if (this.retryLimitReached(attemptCount)) {
       throw new PaymentRetryLimitExceededError(this.maxAttempts());
@@ -36,7 +56,7 @@ export class CanRetryPaymentAction {
     return Math.max(0, attemptCount) >= this.maxAttempts();
   }
 
-  private isMissingRequiredThreeDSecureData(transaction: TransactionRecord): boolean {
+  private isMissingRequiredThreeDSecureData(transaction: RetryableTransaction): boolean {
     return [
       transaction.customer_email,
       transaction.customer_country,
