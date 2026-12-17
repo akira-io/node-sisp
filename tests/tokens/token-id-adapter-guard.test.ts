@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { type Sisp, SispError, StoredTokenUnavailableError } from '../../src';
 import { ResolveRetryTokenAction } from '../../src/application/actions/resolve-retry-token';
+import { credentialsFromConfig } from '../../src/application/config';
 import { TokenVault } from '../../src/application/tokens/token-vault';
+import { StaticCredentialsResolver } from '../../src/core/contracts/credentials-resolver';
 import type { SispStorageTx, TransactionRepository } from '../../src/core/contracts/storage';
 import type { TransactionRecord } from '../../src/domain/records';
 import {
@@ -102,6 +104,7 @@ describe('a tokenized row that lost both its token and its token_id', () => {
   ])('%s a row whose adapter left token_id undefined', async (_case, tokenized, usable) => {
     const action = new ResolveRetryTokenAction(
       sisp.storage,
+      new StaticCredentialsResolver(credentialsFromConfig(sisp.config)),
       () => new TokenVault(sisp.storage.tokenCrypto()),
     );
     const row = {

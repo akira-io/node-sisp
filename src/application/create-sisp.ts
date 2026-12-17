@@ -71,7 +71,11 @@ export async function createSisp(config: SispConfig): Promise<Sisp> {
   const cancelTransaction = new CancelTransactionAction(models.transactions, events);
   const retryPayment = new RetryPaymentAction(
     services.buildRequestPayload,
-    new ResolveRetryTokenAction(storage, () => new TokenVault(storage.tokenCrypto())),
+    new ResolveRetryTokenAction(
+      storage,
+      credentialsResolver,
+      () => new TokenVault(storage.tokenCrypto()),
+    ),
   );
   const canRetryPayment = new CanRetryPaymentAction(resolved);
   const createRetryAttempt = new CreateRetryPaymentAttemptAction(

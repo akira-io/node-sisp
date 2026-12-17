@@ -6,6 +6,7 @@ import type { HttpRequestInfo } from '../../src/infrastructure/http/request-info
 import type { HttpResult } from '../../src/infrastructure/http/results';
 import { UrlSigner } from '../../src/support/signed-url';
 import { extractForm } from '../helpers/auto-submit-form';
+import { requireKnex } from '../helpers/knex';
 import {
   createPaymentSisp,
   freezeCapeVerdeClock,
@@ -134,6 +135,23 @@ describe('retrying a stored token payment', () => {
 
     expect(result).toMatchObject({ type: 'json', status: 409 });
     expect(await sisp.models.transactions.findById(failed.id)).toMatchObject({ status: 'failed' });
+  });
+
+  it('refuses a retry of a token of another point of sale than the configured one', async () => {
+    const id = await activeToken(sisp);
+    const failed = await failedTokenPayment(id);
+    await requireKnex(sisp)(sisp.config.tables.tokens).where('id', id).update({ pos_id: '70001' });
+
+    const result = await sisp.handlers.handleRetryPayment(
+      retryRequest(sisp.signedRetryUrl(failed.id)),
+    );
+
+    expect(result).toEqual({
+      type: 'json',
+      status: 409,
+      data: { message: 'The token is not available for this operation.' },
+    });
+    expect(await retryAvailability(failed.id)).toMatchObject({ allowRetry: false, retryUrl: null });
   });
 
   it('offers a retry URL while the token is usable', async () => {

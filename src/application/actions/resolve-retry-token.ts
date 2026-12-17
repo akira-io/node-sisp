@@ -1,3 +1,4 @@
+import type { CredentialsResolver } from '../../core/contracts/credentials-resolver';
 import type { SispStorage } from '../../core/contracts/storage';
 import {
   StoredTokenLimitExceededError,
@@ -9,6 +10,7 @@ import { storedRequestToken } from '../../domain/value-objects/stored-request-to
 import {
   assertStoredTokenUsable,
   capeVerdeDate,
+  type StoredTokenUse,
   type UsableStoredToken,
 } from '../tokens/stored-token-policy';
 import type { TokenVault } from '../tokens/token-vault';
@@ -23,6 +25,7 @@ const NO_STORED_TOKEN = 0;
 export class ResolveRetryTokenAction {
   constructor(
     private readonly storage: SispStorage,
+    private readonly credentialsResolver: CredentialsResolver,
     private readonly tokenVault: () => TokenVault,
   ) {}
 
@@ -37,11 +40,11 @@ export class ResolveRetryTokenAction {
 
     vault.assertCurrentKey();
 
+    const posId = this.credentialsResolver.resolve().posId;
     const token = await this.storage.transaction(async (tx) =>
       usableToken(
         await tx.tokens.lockById(tokenId),
-        tokenId,
-        transaction.amount_cents,
+        { tokenId, posId, amountCents: transaction.amount_cents },
         await tx.transactions.tokenUsage(tokenId),
       ),
     );
@@ -59,8 +62,11 @@ export class ResolveRetryTokenAction {
     try {
       usableToken(
         await this.storage.tokens.findById(tokenId),
-        tokenId,
-        transaction.amount_cents,
+        {
+          tokenId,
+          posId: this.credentialsResolver.resolve().posId,
+          amountCents: transaction.amount_cents,
+        },
         await this.storage.transactions.tokenUsage(tokenId),
       );
     } catch (error) {
@@ -92,19 +98,14 @@ function isOrphanTokenPayment(transaction: RetriedTransaction): boolean {
 
 function usableToken(
   token: TokenRecord | null,
-  tokenId: number,
-  amountCents: number,
+  retry: Pick<StoredTokenUse, 'tokenId' | 'posId' | 'amountCents'>,
   usage: TokenUsage,
 ): UsableStoredToken {
-  const use = {
-    tokenId,
-    posId: token?.pos_id ?? '',
-    ownerReference: token?.owner_reference ?? null,
-    amountCents,
-    today: capeVerdeDate(),
-  };
-
-  assertStoredTokenUsable(token, use, usage);
+  assertStoredTokenUsable(
+    token,
+    { ...retry, ownerReference: token?.owner_reference ?? null, today: capeVerdeDate() },
+    usage,
+  );
 
   return token;
 }
