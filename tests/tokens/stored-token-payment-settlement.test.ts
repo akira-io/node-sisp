@@ -100,6 +100,18 @@ describe('payment preflight of sisp.tokens.pay', () => {
     ]);
   });
 
+  it('resolves the client IP of the request with security.clientIp', async () => {
+    ({ sisp } = await createPaymentSisp({
+      security: { clientIp: () => '198.51.100.4' },
+    }));
+    const id = await activeToken(sisp);
+    await sisp.models.blacklist.add({ type: 'ip', value: '198.51.100.4', reason: 'fraud' });
+
+    await expect(
+      sisp.tokens.pay(tokenPayment(id, { request: merchantRequest() })),
+    ).rejects.toBeInstanceOf(BlacklistedIdentifierError);
+  });
+
   it('skips the preflight and the metadata when the merchant starts the payment', async () => {
     ({ sisp } = await createPaymentSisp({
       rateLimiting: { perMerchant: { enabled: true, limit: 1, windowSeconds: 60 } },
