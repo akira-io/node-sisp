@@ -4,6 +4,7 @@ import { activated, CONTRACT_POS_ID } from './token-fixtures';
 import type { GetContractSubject } from './types';
 
 const CANCELLED_AT = '2026-12-17T11:00:05.000Z';
+const LONG_AGO = '2020-01-01T00:00:00.000Z';
 
 function cancelledChanges(tag: string) {
   return {
@@ -33,6 +34,23 @@ export function runTokenCancellationContract(getSubject: GetContractSubject): vo
         cancelled_at: CANCELLED_AT,
       });
       expect(await storage.tokens.findById(token.id)).toEqual(cancelled);
+    });
+
+    it('refreshes updated_at on every update', async () => {
+      const { storage } = getSubject();
+      const token = await activated(storage, 'REFRESHED');
+      const before = Date.now();
+      const aged = await storage.tokens.update(token.id, { updated_at: LONG_AGO });
+
+      const cancelling = await storage.tokens.update(token.id, {
+        status: TokenStatus.Cancelling,
+        cancellation_merchant_ref: 'RC-REFRESHED',
+        cancellation_merchant_session: 'SC-REFRESHED',
+      });
+
+      expect(aged.updated_at).toBe(LONG_AGO);
+      expect(Date.parse(cancelling.updated_at ?? '')).toBeGreaterThanOrEqual(before - 1_000);
+      expect((await storage.tokens.findById(token.id))?.updated_at).toBe(cancelling.updated_at);
     });
 
     it('keeps two cancelled tokens of one terminal within the unique indexes', async () => {
