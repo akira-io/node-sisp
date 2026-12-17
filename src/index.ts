@@ -214,6 +214,7 @@ export { SispManager } from './infrastructure/drivers/sisp-manager';
 export {
   generateCallbackFingerprint,
   validateCallbackFingerprint,
+  verifiedCallbackPayload,
 } from './infrastructure/fingerprints/callback-fingerprint';
 export {
   generatePaymentFingerprint,

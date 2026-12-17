@@ -114,6 +114,7 @@ const PACKAGE_ROOT_EXPORTS = [
   'transactionPaymentOperation',
   'validateCallbackFingerprint',
   'validatePaymentInput',
+  'verifiedCallbackPayload',
 ];
 
 const require = createRequire(import.meta.url);

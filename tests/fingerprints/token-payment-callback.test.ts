@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { verifiedCallbackPayload as publicVerifiedCallbackPayload } from '../../src';
 import { callbackPayloadFrom } from '../../src/domain/value-objects/callback-payload';
 import {
   generateCallbackFingerprint,
@@ -140,6 +141,10 @@ describe('verifiedCallbackPayload on a token payment response B', () => {
     const signed = currentSigned(unsigned);
 
     expect(verifiedCallbackPayload(secret, signed)).toBe(signed);
+  });
+
+  it('is exported from the package entry point', () => {
+    expect(publicVerifiedCallbackPayload).toBe(verifiedCallbackPayload);
   });
 
   it('returns null for a B neither formula signs', () => {
