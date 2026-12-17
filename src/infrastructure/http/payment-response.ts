@@ -14,6 +14,8 @@ export interface PaymentResponseData {
     currency: string;
     merchant_ref: string;
     message_type: string | null;
+    entity_code: string | null;
+    reference_number: string | null;
   };
   error: PaymentErrorData | null;
   allowRetry: boolean;
@@ -53,6 +55,8 @@ export function paymentResponseData(
       currency: transaction.currency,
       merchant_ref: transaction.merchant_ref,
       message_type: transaction.message_type,
+      entity_code: transaction.entity_code,
+      reference_number: transaction.reference_number,
     },
     error: callbackErrorFrom(attempt),
     allowRetry: retry.allowed,

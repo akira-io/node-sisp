@@ -131,7 +131,11 @@ export class StatelessSispHttpHandlers implements StatelessHttpHandlers {
       );
     }
 
-    const validation = validatePaymentInput(request.body, this.config.paymentValidation);
+    const validation = validatePaymentInput(
+      request.body,
+      this.config.paymentValidation,
+      this.config.transactionCode,
+    );
 
     if (!validation.valid) {
       return json({ message: 'The given data was invalid.', errors: validation.errors }, 422);

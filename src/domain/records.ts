@@ -11,6 +11,8 @@ export interface TransactionRecord {
   currency: string;
   status: TransactionStatus;
   transaction_code: string | null;
+  entity_code: string | null;
+  reference_number: string | null;
   transaction_id: string | null;
   message_type: string | null;
   response_code: string | null;

@@ -13,7 +13,13 @@ import {
   normalizeListOrder,
 } from '../list-options';
 import { lockForUpdate } from '../locking';
-import { nowIso, type TransactionAttemptRecord, type TransactionRecord } from '../records';
+import {
+  mysqlTemporalField,
+  mysqlTimestamp,
+  nowIso,
+  type TransactionAttemptRecord,
+  type TransactionRecord,
+} from '../records';
 
 export type { TransactionAttemptChanges } from '../../../../domain/storage-types';
 
@@ -34,7 +40,7 @@ export class TransactionAttempt {
     supersedeCurrent = false,
   ): Promise<TransactionAttemptRecord> {
     const attemptNumber = await this.nextAttemptNumber(transaction.id);
-    const timestamp = nowIso();
+    const timestamp = mysqlTimestamp(this.db, nowIso());
 
     if (supersedeCurrent) {
       await this.table()
@@ -63,7 +69,7 @@ export class TransactionAttempt {
 
   async createFromTransaction(transaction: TransactionRecord): Promise<TransactionAttemptRecord> {
     const attemptNumber = await this.nextAttemptNumber(transaction.id);
-    const timestamp = nowIso();
+    const timestamp = mysqlTimestamp(this.db, nowIso());
 
     const [id] = await this.table().insert(
       {
@@ -78,9 +84,9 @@ export class TransactionAttempt {
         merchant_response: transaction.merchant_response,
         fingerprint: transaction.fingerprint,
         payload: this.cipher.store(transaction.payload ?? null),
-        submitted_at: transaction.created_at ?? timestamp,
-        created_at: transaction.created_at ?? timestamp,
-        updated_at: transaction.updated_at ?? timestamp,
+        submitted_at: mysqlTemporalField(this.db, transaction.created_at) ?? timestamp,
+        created_at: mysqlTemporalField(this.db, transaction.created_at) ?? timestamp,
+        updated_at: mysqlTemporalField(this.db, transaction.updated_at) ?? timestamp,
       },
       ['id'],
     );
@@ -151,7 +157,14 @@ export class TransactionAttempt {
   }
 
   async update(id: number, changes: TransactionAttemptChanges): Promise<TransactionAttemptRecord> {
-    const values: Record<string, unknown> = { ...changes, updated_at: nowIso() };
+    const values: Record<string, unknown> = {
+      ...changes,
+      updated_at: mysqlTimestamp(this.db, nowIso()),
+    };
+
+    if ('callback_received_at' in changes) {
+      values.callback_received_at = mysqlTemporalField(this.db, changes.callback_received_at);
+    }
 
     if ('callback_payload' in changes) {
       values.callback_payload = this.cipher.store(changes.callback_payload ?? null);

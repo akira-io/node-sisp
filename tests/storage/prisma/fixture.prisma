@@ -17,6 +17,8 @@ model SispTransaction {
   currency           String    @default("132")
   status             String    @default("pending")
   transactionCode    String?   @map("transaction_code")
+  entityCode         String?   @map("entity_code")
+  referenceNumber    String?   @map("reference_number")
   transactionId      String?   @map("transaction_id")
   messageType        String?   @map("message_type")
   responseCode       String?   @map("response_code")

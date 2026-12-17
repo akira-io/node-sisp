@@ -7,6 +7,8 @@ CREATE TABLE IF NOT EXISTS "sisp_transactions" (
   "currency" TEXT NOT NULL DEFAULT '132',
   "status" TEXT NOT NULL DEFAULT 'pending',
   "transaction_code" TEXT,
+  "entity_code" TEXT,
+  "reference_number" TEXT,
   "transaction_id" TEXT,
   "message_type" TEXT,
   "response_code" TEXT,

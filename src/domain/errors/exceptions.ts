@@ -42,6 +42,14 @@ export class MissingThreeDSecureDataError extends SispError {
   }
 }
 
+export class InvalidServicePaymentReferenceError extends SispError {
+  constructor(readonly invalidFields: readonly string[]) {
+    super(
+      `Service payments require a 5-digit entityCode and a 9-digit referenceNumber. Invalid fields: ${invalidFields.join(', ')}.`,
+    );
+  }
+}
+
 export class TransactionStatusTransportError extends SispError {
   constructor(
     message: string,
