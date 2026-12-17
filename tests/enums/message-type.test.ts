@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mapTransactionStatus } from '../../src/application/actions/map-transaction-status';
+import { MerchantResponse } from '../../src/domain/enums/merchant-response';
 import {
   isErrorMessageType,
   isSuccessMessageType,
@@ -15,6 +16,10 @@ describe('message types', () => {
     expect(SUCCESS_MESSAGE_TYPES).toEqual(['8', 'P', 'M', 'B', '10', '?']);
     expect(TOKEN_LIFECYCLE_MESSAGE_TYPES).toEqual(['A', 'C']);
     expect(MessageType.Error).toBe('6');
+  });
+
+  it('keeps merchantResp values apart from message types', () => {
+    expect(MerchantResponse).toEqual({ Approved: 'C', TokenApproved: '0' });
   });
 
   it.each([
