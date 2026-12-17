@@ -149,4 +149,4 @@ Every transaction records the `posId` that signed its payment request. A callbac
 
 ### Transaction outputs
 
-The refund HTTP response and the `transaction:cancelled`, `transaction:refund-prepared`, `transaction:reconciled`, and `payment:*` events include a copy of the transaction's decrypted payload. Payment token fields are removed recursively from these outputs. The encrypted storage and the trusted SDK model APIs are unchanged so that internal retries can still use the original request. Treat all remaining transaction details as sensitive and avoid logging entire records.
+The refund HTTP response and the `transaction:cancelled`, `transaction:refund-prepared`, `transaction:refunded`, `transaction:reconciled`, and `payment:*` events include a copy of the transaction's decrypted payload. Payment token fields are removed recursively from these outputs. The encrypted storage and the trusted SDK model APIs are unchanged so that internal retries can still use the original request. Treat all remaining transaction details as sensitive and avoid logging entire records.
