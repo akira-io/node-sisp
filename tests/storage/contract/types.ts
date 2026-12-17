@@ -1,6 +1,6 @@
 import type { SispStorage } from '../../../src/core/contracts/storage';
 import type { PayloadCipherKeys } from '../../../src/infrastructure/storage/knex/encryption';
-import type { RowLockOutcome } from './lock-window';
+import type { LockProbe } from './lock-probe';
 
 export const CONTRACT_APP_KEY = 'app-key';
 
@@ -18,11 +18,7 @@ export interface ContractSubject {
   storedJsonType(table: string, column: string, id: number): Promise<StoredJsonType>;
   withKeys(keys: PayloadCipherKeys): Promise<SispStorage>;
   overwrite(table: string, column: string, id: number, value: string): Promise<void>;
-  whileRowLocked?<T>(
-    table: string,
-    id: number,
-    attempt: () => Promise<T>,
-  ): Promise<RowLockOutcome<T>>;
+  lockProbe?: LockProbe;
 }
 
 export type GetContractSubject = () => ContractSubject;

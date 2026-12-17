@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_TABLES } from '../../../src/application/config';
 import type { SispStorage, SispStorageTx } from '../../../src/core/contracts/storage';
-import { whileUnitHolds } from './lock-window';
+import { whileRowLocked, whileUnitHolds } from './lock-probe';
 import type { GetContractSubject } from './types';
 
 const REF = 'REF-CONTRACT-ROW-LOCK';
@@ -42,38 +42,43 @@ export function runRowLocksContract(getSubject: GetContractSubject): void {
     });
 
     it('waits while another transaction holds the row', async (context) => {
-      const { storage, whileRowLocked } = getSubject();
+      const { storage, lockProbe } = getSubject();
 
-      if (!whileRowLocked) {
+      if (!lockProbe) {
         return context.skip(NO_ROW_LOCKS);
       }
 
       const { transaction } = await createAttempted(storage);
 
-      const { settledWhileLocked, result } = await whileRowLocked(
+      const { waitedOnLock, result } = await whileRowLocked(
+        lockProbe,
         DEFAULT_TABLES.transactions,
         transaction.id,
         () => storage.transaction(lockTransaction),
       );
 
-      expect(settledWhileLocked).toBe(false);
+      expect(waitedOnLock).toBe(true);
       expect(result?.id).toBe(transaction.id);
     });
 
     it('holds the row against itself until its transaction ends', async (context) => {
-      const { storage, whileRowLocked } = getSubject();
+      const { storage, lockProbe } = getSubject();
 
-      if (!whileRowLocked) {
+      if (!lockProbe) {
         return context.skip(NO_ROW_LOCKS);
       }
 
       const { transaction } = await createAttempted(storage);
 
-      const { settledWhileLocked, result } = await whileUnitHolds(storage, lockTransaction, () =>
-        storage.transaction(lockTransaction),
+      const { waitedOnLock, result } = await whileUnitHolds(
+        storage,
+        lockProbe,
+        DEFAULT_TABLES.transactions,
+        lockTransaction,
+        () => storage.transaction(lockTransaction),
       );
 
-      expect(settledWhileLocked).toBe(false);
+      expect(waitedOnLock).toBe(true);
       expect(result?.id).toBe(transaction.id);
     });
   });
@@ -96,38 +101,43 @@ export function runRowLocksContract(getSubject: GetContractSubject): void {
     });
 
     it('waits while another transaction holds the attempt', async (context) => {
-      const { storage, whileRowLocked } = getSubject();
+      const { storage, lockProbe } = getSubject();
 
-      if (!whileRowLocked) {
+      if (!lockProbe) {
         return context.skip(NO_ROW_LOCKS);
       }
 
       const { attempt } = await createAttempted(storage);
 
-      const { settledWhileLocked, result } = await whileRowLocked(
+      const { waitedOnLock, result } = await whileRowLocked(
+        lockProbe,
         DEFAULT_TABLES.transactionAttempts,
         attempt.id,
         () => storage.transaction(lockAttempt),
       );
 
-      expect(settledWhileLocked).toBe(false);
+      expect(waitedOnLock).toBe(true);
       expect(result?.id).toBe(attempt.id);
     });
 
     it('holds the attempt against itself until its transaction ends', async (context) => {
-      const { storage, whileRowLocked } = getSubject();
+      const { storage, lockProbe } = getSubject();
 
-      if (!whileRowLocked) {
+      if (!lockProbe) {
         return context.skip(NO_ROW_LOCKS);
       }
 
       const { attempt } = await createAttempted(storage);
 
-      const { settledWhileLocked, result } = await whileUnitHolds(storage, lockAttempt, () =>
-        storage.transaction(lockAttempt),
+      const { waitedOnLock, result } = await whileUnitHolds(
+        storage,
+        lockProbe,
+        DEFAULT_TABLES.transactionAttempts,
+        lockAttempt,
+        () => storage.transaction(lockAttempt),
       );
 
-      expect(settledWhileLocked).toBe(false);
+      expect(waitedOnLock).toBe(true);
       expect(result?.id).toBe(attempt.id);
     });
   });

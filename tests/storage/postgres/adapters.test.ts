@@ -14,7 +14,7 @@ import { runStorageContract } from '../contract';
 import { CONTRACT_APP_KEY } from '../contract/types';
 import { postgresStoredJsonType } from '../json-type';
 import { resolvePrismaCli } from '../prisma/cli';
-import { whileRowLocked } from './row-lock';
+import { postgresLockProbe } from './row-lock';
 
 const connectionString = process.env.SISP_TEST_POSTGRES_URL || undefined;
 const tables = Object.values(DEFAULT_TABLES)
@@ -67,7 +67,7 @@ function runPostgresAdapter(name: string, setup: Setup, cleanup?: () => void): v
             id,
           );
         },
-        whileRowLocked: (table, id, attempt) => whileRowLocked(pool, table, id, attempt),
+        lockProbe: postgresLockProbe(pool),
       };
     });
   });

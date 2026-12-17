@@ -7,8 +7,9 @@ import type { SispStorage } from '../../../src/core/contracts/storage';
 import { createDrizzleStorage } from '../../../src/infrastructure/storage/drizzle';
 import { runMigrations } from '../../../src/infrastructure/storage/knex/auto-migrate';
 import { KnexStorage } from '../../../src/infrastructure/storage/knex/knex-storage';
+import { whileRowLocked } from '../contract/lock-probe';
 import { CONTRACT_APP_KEY } from '../contract/types';
-import { whileRowLocked } from './row-lock';
+import { postgresLockProbe } from './row-lock';
 
 const connectionString = process.env.SISP_TEST_POSTGRES_URL || undefined;
 const SCHEMA_NAME = `sisp_lock_${process.pid}`;
@@ -67,8 +68,8 @@ describe.skipIf(connectionString === undefined)('the rekey locked read on postgr
     try {
       const id = await seed(storage, 'PG-LOCK-KNEX');
 
-      const { settledWhileLocked, result } = await whileRowLocked(
-        pool,
+      const { waitedOnLock, result } = await whileRowLocked(
+        postgresLockProbe(pool),
         DEFAULT_TABLES.transactions,
         id,
         () =>
@@ -80,7 +81,7 @@ describe.skipIf(connectionString === undefined)('the rekey locked read on postgr
           }),
       );
 
-      expect(settledWhileLocked).toBe(false);
+      expect(waitedOnLock).toBe(true);
       expect(result).toMatchObject({ processed: 1, current: 1 });
     } finally {
       await storage.destroy();
@@ -93,8 +94,8 @@ describe.skipIf(connectionString === undefined)('the rekey locked read on postgr
     });
     const id = await seed(storage, 'PG-LOCK-DRIZZLE');
 
-    const { settledWhileLocked, result } = await whileRowLocked(
-      pool,
+    const { waitedOnLock, result } = await whileRowLocked(
+      postgresLockProbe(pool),
       DEFAULT_TABLES.transactions,
       id,
       () =>
@@ -106,7 +107,7 @@ describe.skipIf(connectionString === undefined)('the rekey locked read on postgr
         }),
     );
 
-    expect(settledWhileLocked).toBe(false);
+    expect(waitedOnLock).toBe(true);
     expect(result).toMatchObject({ processed: 1, current: 1 });
   }, 30_000);
 });
