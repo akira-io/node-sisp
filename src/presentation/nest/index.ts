@@ -58,6 +58,16 @@ export function createSispController(path: string): Type<unknown> {
       send(res, await this.sisp.handlers.handleCallback(toRequestInfo(req)));
     }
 
+    @Get('tokens/callback')
+    async tokenCallbackResult(@Req() req: Request, @Res() res: Response): Promise<void> {
+      send(res, await this.sisp.handlers.handleTokenCallback(toRequestInfo(req)));
+    }
+
+    @Post('tokens/callback')
+    async tokenCallbackNotification(@Req() req: Request, @Res() res: Response): Promise<void> {
+      send(res, await this.sisp.handlers.handleTokenCallback(toRequestInfo(req)));
+    }
+
     @Get('retry-payment')
     async retryForm(@Req() req: Request, @Res() res: Response): Promise<void> {
       send(res, await this.sisp.handlers.handleRetryPayment(toRequestInfo(req)));

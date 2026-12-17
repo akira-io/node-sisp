@@ -35,6 +35,14 @@ export function sispRoutes(sisp: Sisp, options: SispRoutesOptions = {}): Router 
     handle((request) => sisp.handlers.handleCallback(request)),
   );
   router.get(
+    '/tokens/callback',
+    handle((request) => sisp.handlers.handleTokenCallback(request)),
+  );
+  router.post(
+    '/tokens/callback',
+    handle((request) => sisp.handlers.handleTokenCallback(request)),
+  );
+  router.get(
     '/retry-payment',
     handle((request) => sisp.handlers.handleRetryPayment(request)),
   );

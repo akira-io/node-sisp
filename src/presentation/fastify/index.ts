@@ -47,6 +47,14 @@ export async function sispFastifyPlugin(
     route((request) => sisp.handlers.handleCallback(request)),
   );
   fastify.get(
+    '/tokens/callback',
+    route((request) => sisp.handlers.handleTokenCallback(request)),
+  );
+  fastify.post(
+    '/tokens/callback',
+    route((request) => sisp.handlers.handleTokenCallback(request)),
+  );
+  fastify.get(
     '/retry-payment',
     route((request) => sisp.handlers.handleRetryPayment(request)),
   );
