@@ -93,6 +93,8 @@ describe('sandbox end-to-end payment flow', () => {
 
     expect(result.body.transaction.status).toBe('completed');
     expect(result.body.transaction.formatted_amount).toBe('1.500 ECV');
+    expect(result.body.transaction.entity_code).toBeNull();
+    expect(result.body.transaction.reference_number).toBeNull();
     expect(result.body.error).toBeNull();
     expect(result.body.invoice.status).toBe('paid');
     expect(completed).toHaveBeenCalledTimes(1);

@@ -30,6 +30,8 @@ function paymentRequestInfo(): HttpRequestInfo {
     query: {},
     body: {
       amount: '1500',
+      entityCode: '10010',
+      referenceNumber: '123456789',
       items: [{ product_name: 'Bilhete', quantity: 1, unit_price: 1500, total_price: 1500 }],
     },
   };

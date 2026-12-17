@@ -192,6 +192,84 @@ describe('validatePaymentInput', () => {
     expect(huge.valid).toBe(false);
   });
 
+  it('requires five entity digits and nine reference digits for a service payment', () => {
+    const result = validatePaymentInput(validBody, undefined, '2');
+
+    expect(result.valid).toBe(false);
+    expect(result.errors.entityCode).toEqual(['The entityCode must be exactly 5 digits.']);
+    expect(result.errors.referenceNumber).toEqual([
+      'The referenceNumber must be exactly 9 digits.',
+    ]);
+  });
+
+  it.each([
+    ['1234', '123456789', 'entityCode'],
+    ['123456', '123456789', 'entityCode'],
+    ['12a45', '123456789', 'entityCode'],
+    ['12345', '12345678', 'referenceNumber'],
+    ['12345', '1234567890', 'referenceNumber'],
+    ['12345678a', '123456789', 'entityCode'],
+    ['12345', '12345678a', 'referenceNumber'],
+    [' 12345', '123456789', 'entityCode'],
+    ['123456789', '123456789', 'entityCode'],
+    ['12345', '12345', 'referenceNumber'],
+  ])('rejects service entity %s and reference %s on %s', (entityCode, referenceNumber, field) => {
+    const result = validatePaymentInput(
+      { ...validBody, entityCode, referenceNumber },
+      undefined,
+      '2',
+    );
+    const length = field === 'entityCode' ? 5 : 9;
+    const other = field === 'entityCode' ? 'referenceNumber' : 'entityCode';
+
+    expect(result.errors[field]).toEqual([`The ${field} must be exactly ${length} digits.`]);
+    expect(result.errors[other]).toBeUndefined();
+  });
+
+  it('accepts a service payment whose entity and reference match the protocol', () => {
+    const digits = { ...validBody, entityCode: '10010', referenceNumber: '123456789' };
+    const numbers = { ...validBody, entityCode: 10010, referenceNumber: 123456789 };
+
+    expect(validatePaymentInput(digits, undefined, '2').valid).toBe(true);
+    expect(validatePaymentInput(numbers, undefined, '2').valid).toBe(true);
+  });
+
+  it('leaves entity and reference optional for every other transaction code', () => {
+    expect(validatePaymentInput(validBody).valid).toBe(true);
+    expect(
+      validatePaymentInput({ ...validBody, entityCode: '12', referenceNumber: 'nope' }).valid,
+    ).toBe(true);
+    expect(validatePaymentInput(validBody, undefined, '3').valid).toBe(true);
+  });
+
+  it('validates service fields from an allowed client transaction code', () => {
+    const options = resolvePaymentValidation({ allowClientTransactionCode: true }, '132');
+    const rejected = validatePaymentInput({ ...validBody, transactionCode: '2' }, options, '1');
+    const numeric = validatePaymentInput({ ...validBody, transactionCode: 2 }, options, '1');
+    const accepted = validatePaymentInput(
+      {
+        ...validBody,
+        transactionCode: 2,
+        entityCode: '10010',
+        referenceNumber: '123456789',
+      },
+      options,
+      '1',
+    );
+    const purchase = validatePaymentInput({ ...validBody, transactionCode: '1' }, options, '2');
+    const configured = validatePaymentInput({ ...validBody }, options, '2');
+    const blank = validatePaymentInput({ ...validBody, transactionCode: '' }, options, '2');
+
+    expect(rejected.errors.entityCode).toEqual(['The entityCode must be exactly 5 digits.']);
+    expect(numeric.errors.entityCode).toEqual(['The entityCode must be exactly 5 digits.']);
+    expect(accepted.valid).toBe(true);
+    expect(purchase.valid).toBe(true);
+    expect(configured.errors.referenceNumber).toEqual([
+      'The referenceNumber must be exactly 9 digits.',
+    ]);
+    expect(blank.errors.entityCode).toEqual(['The entityCode must be exactly 5 digits.']);
+  });
+
   it('validates item fields and customer email', () => {
     const result = validatePaymentInput({
       amount: 100,

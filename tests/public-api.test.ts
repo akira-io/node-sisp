@@ -3,6 +3,7 @@ import * as api from '../src';
 import {
   DuplicatePaymentIdentifierError,
   IdempotencyKeyReusedError,
+  InvalidServicePaymentReferenceError,
   PaymentRetryLimitExceededError,
   SispError,
   TransactionStateError,
@@ -15,6 +16,7 @@ describe('public API', () => {
     const errors = [
       new DuplicatePaymentIdentifierError('duplicate'),
       new IdempotencyKeyReusedError('key'),
+      new InvalidServicePaymentReferenceError(['entityCode']),
       new PaymentRetryLimitExceededError(3),
       new TransactionStateError('invalid state'),
       new TransactionStatusTransportError('gateway unavailable'),

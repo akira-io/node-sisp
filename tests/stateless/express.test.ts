@@ -32,6 +32,29 @@ describe('statelessSispRoutes', () => {
     await supertest(app(null).server).get('/sisp/countries').expect(200);
   });
 
+  it('rejects a service payment that omits the entity and the reference', async () => {
+    const correlation = new InMemoryPaymentCorrelationStore();
+    const sisp = createStatelessSisp({
+      posId: '90000045',
+      posAutCode: 'code',
+      sandbox: true,
+      appKey: 'app-key-with-thirty-two-characters!',
+      baseUrl: 'https://shop.test',
+      transactionCode: '2',
+      correlation,
+    });
+    const server = express();
+
+    server.use('/sisp', statelessSispRoutes(sisp));
+
+    const response = await supertest(server).post('/sisp/payment').send(paymentBody).expect(422);
+
+    expect(response.body.errors.entityCode).toEqual(['The entityCode must be exactly 5 digits.']);
+    expect(response.body.errors.referenceNumber).toEqual([
+      'The referenceNumber must be exactly 9 digits.',
+    ]);
+  });
+
   it('renders the auto-submit form when a correlation store is configured', async () => {
     const correlation = new InMemoryPaymentCorrelationStore();
 

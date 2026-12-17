@@ -120,6 +120,7 @@ export {
   CorrelationRequiredError,
   DuplicatePaymentIdentifierError,
   IdempotencyKeyReusedError,
+  InvalidServicePaymentReferenceError,
   MissingThreeDSecureDataError,
   PaymentIntentAlreadyProcessingError,
   PaymentRetryLimitExceededError,

@@ -1,5 +1,13 @@
 import type { CredentialsResolver } from '../../core/contracts/credentials-resolver';
-import { MissingThreeDSecureDataError } from '../../domain/errors/exceptions';
+import { TransactionCode } from '../../domain/enums/transaction-code';
+import {
+  InvalidServicePaymentReferenceError,
+  MissingThreeDSecureDataError,
+} from '../../domain/errors/exceptions';
+import {
+  isServiceEntityCode,
+  isServiceReferenceNumber,
+} from '../../domain/service-payment-reference';
 import type { PaymentRequest } from '../../domain/value-objects/payment-request';
 import {
   hasThreeDSecureData,
@@ -39,6 +47,8 @@ export class BuildRequestPayloadAction {
       purchaseRequest: this.buildPurchaseRequestIfNeeded(data, credentials.is3DSec),
     };
 
+    ensureServicePaymentReference(request);
+
     const fingerprint = generatePaymentFingerprint(computeToken(credentials.posAutCode), {
       amount: request.amount,
       timeStamp: request.timeStamp,
@@ -69,5 +79,22 @@ export class BuildRequestPayloadAction {
       postalCode: data.customerPostalCode as string,
       phone: data.customerPhone,
     });
+  }
+}
+
+function ensureServicePaymentReference(
+  request: Pick<PaymentRequest, 'transactionCode' | 'entityCode' | 'referenceNumber'>,
+): void {
+  if (request.transactionCode !== TransactionCode.ServicePayment) {
+    return;
+  }
+
+  const invalidFields = [
+    ...(isServiceEntityCode(request.entityCode) ? [] : ['entityCode']),
+    ...(isServiceReferenceNumber(request.referenceNumber) ? [] : ['referenceNumber']),
+  ];
+
+  if (invalidFields.length > 0) {
+    throw new InvalidServicePaymentReferenceError(invalidFields);
   }
 }

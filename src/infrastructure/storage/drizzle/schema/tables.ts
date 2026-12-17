@@ -26,6 +26,8 @@ const transactions: TableSpec = {
     { name: 'currency', type: { kind: 'string' }, notNull: true, default: '132' },
     { name: 'status', type: { kind: 'string' }, notNull: true, default: 'pending' },
     { name: 'transaction_code', type: { kind: 'string' } },
+    { name: 'entity_code', type: { kind: 'string', length: 5 } },
+    { name: 'reference_number', type: { kind: 'string', length: 9 } },
     { name: 'transaction_id', type: { kind: 'string' } },
     { name: 'message_type', type: { kind: 'string' } },
     { name: 'response_code', type: { kind: 'string' } },

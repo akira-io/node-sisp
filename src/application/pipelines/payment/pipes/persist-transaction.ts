@@ -5,6 +5,10 @@ import {
   UnableToGenerateUniquePaymentIdentifiersError,
 } from '../../../../domain/errors/exceptions';
 import {
+  serviceEntityCode,
+  serviceReferenceNumber,
+} from '../../../../domain/service-payment-reference';
+import {
   customerDataFrom,
   customerDataToRecord,
 } from '../../../../domain/value-objects/customer-data';
@@ -75,6 +79,8 @@ export class PersistTransaction implements PaymentPipe {
         amount: paymentRequest.amount,
         currency: paymentRequest.currency,
         transactionCode: paymentRequest.transactionCode,
+        entityCode: serviceEntityCode(paymentRequest.entityCode),
+        referenceNumber: serviceReferenceNumber(paymentRequest.referenceNumber),
         payload: paymentRequestToFormFields(paymentRequest),
         locale: paymentRequest.locale,
       });

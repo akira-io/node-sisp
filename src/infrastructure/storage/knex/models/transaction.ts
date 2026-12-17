@@ -43,6 +43,8 @@ export class Transaction {
         currency: data.currency ?? '132',
         status: 'pending',
         transaction_code: data.transactionCode ?? '1',
+        entity_code: data.entityCode ?? null,
+        reference_number: data.referenceNumber ?? null,
         payload: this.cipher.store(data.payload ?? null),
         locale: data.locale ?? 'pt',
         created_at: timestamp,
