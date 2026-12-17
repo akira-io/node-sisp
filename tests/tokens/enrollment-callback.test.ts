@@ -4,6 +4,7 @@ import { CallbackRejectionReasons } from '../../src/domain/enums/callback-reject
 import { TokenStatus } from '../../src/domain/enums/token-status';
 import { computeToken } from '../../src/infrastructure/fingerprints/token';
 import { Token } from '../../src/infrastructure/storage/knex/models/token';
+import { requireKnex } from '../helpers/knex';
 import {
   createTokenSisp,
   type PendingEnrollment,
@@ -135,7 +136,9 @@ describe('an unauthenticated or malformed enrollment response', () => {
 
     await post(signedEnrollmentBody(unknown));
 
-    expect(await sisp.storage.tokens.listByOwner('90051', 'customer-42')).toHaveLength(1);
+    expect(await requireKnex(sisp)(sisp.config.tables.tokens).count({ rows: '*' })).toEqual([
+      { rows: 1 },
+    ]);
     expect((await row())?.status).toBe(TokenStatus.Pending);
     expect(events).toEqual([
       {
