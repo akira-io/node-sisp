@@ -51,7 +51,10 @@ export class ApplyTransactionStatus implements CallbackPipe {
         );
       }
 
-      if (isReplayCallback(lockedAttempt, payload, status)) {
+      if (
+        lockedTransaction.status === TransactionStatus.Refunded ||
+        isReplayCallback(lockedAttempt, payload, status)
+      ) {
         return {
           attempt: lockedAttempt,
           transaction: lockedTransaction,

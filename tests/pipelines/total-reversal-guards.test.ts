@@ -14,6 +14,7 @@ import {
   totalReversal,
 } from '../helpers/reversal';
 import { callbackRequest, sideEffectConfig } from '../helpers/side-effect-sisp';
+import { baseConfig, retryFailedTransaction } from '../helpers/transaction-attempts';
 import { signedCallback } from './callback-pipeline-harness';
 
 let sisp: Sisp;
@@ -127,6 +128,31 @@ describe('total reversal guards', () => {
     await sisp.handleCallback(recut);
 
     expect((await sisp.models.transactions.findById(legacy.id))?.status).toBe('refunded');
+    expect(events.completed).not.toHaveBeenCalled();
+  });
+
+  it('keeps a refunded payment refunded when an earlier attempt reports success late', async () => {
+    sisp = await createSisp(baseConfig());
+    const retried = await retryFailedTransaction(sisp);
+    const current = await sisp.models.transactionAttempts.currentByTransaction(retried.id);
+    if (current === null) throw new Error('attempt missing');
+    const session = {
+      merchantRespMerchantRef: current.merchant_ref,
+      merchantRespMerchantSession: current.merchant_session,
+    };
+    await sisp.handleCallback(signedCallback(session));
+    const completed = await sisp.models.transactions.findById(retried.id);
+    if (completed === null) throw new Error('transaction missing');
+    await sisp.refund(completed).full().process();
+    await sisp.handleCallback(totalReversal(session));
+    const events = listenToSettlement(sisp);
+    const late = signedCallback({ merchantRespTid: 'TID-LATE' });
+
+    await sisp.handlers.handleCallback(callbackRequest(callbackPayloadToFormFields(late)));
+
+    const stored = await sisp.models.transactions.findById(retried.id);
+    expect(stored?.status).toBe('refunded');
+    expect(stored?.merchant_session).toBe(current.merchant_session);
     expect(events.completed).not.toHaveBeenCalled();
   });
 });
