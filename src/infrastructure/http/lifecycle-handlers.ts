@@ -11,6 +11,7 @@ import type {
 } from '../../core/contracts/storage';
 import { CallbackRejectionReasons } from '../../domain/enums/callback-rejection-reason';
 import {
+  InvalidServicePaymentReferenceError,
   PaymentRetryLimitExceededError,
   SispError,
   TransactionStateError,
@@ -88,15 +89,19 @@ export class LifecycleHandlers {
       );
     }
 
-    if (request.method.toUpperCase() === 'GET') {
-      return this.renderRetryForm(retryPayment.handle(transaction, false));
-    }
-
     try {
+      if (request.method.toUpperCase() === 'GET') {
+        return this.renderRetryForm(retryPayment.handle(transaction, false));
+      }
+
       return this.renderRetryForm(await createRetryAttempt.handle(transaction));
     } catch (error) {
       if (error instanceof PaymentRetryLimitExceededError) {
         return json({ message: error.message }, 409);
+      }
+
+      if (error instanceof InvalidServicePaymentReferenceError) {
+        return json({ message: error.message }, 400);
       }
 
       throw error;
