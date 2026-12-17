@@ -4,8 +4,10 @@ import type { Sisp } from '../../src/application/sisp';
 import { callbackPayloadFrom } from '../../src/domain/value-objects/callback-payload';
 import type { PaymentRequest } from '../../src/domain/value-objects/payment-request';
 import { generateCallbackFingerprint } from '../../src/infrastructure/fingerprints/callback-fingerprint';
+import { sha512Base64 } from '../../src/infrastructure/fingerprints/hash';
 import { computeToken } from '../../src/infrastructure/fingerprints/token';
 import type { HttpRequestInfo } from '../../src/infrastructure/http/request-info';
+import { toThousandths } from '../../src/support/sisp-amount';
 import { createTokenSisp, TOKEN_POS_AUT_CODE } from './token-enrollment-callback';
 
 export interface PaymentSisp {
@@ -60,7 +62,38 @@ export function merchantRequest(ip = '203.0.113.9'): HttpRequestInfo {
 }
 
 export function signedTokenPaymentCallback(request: PaymentRequest): HttpRequestInfo {
-  const body = {
+  const body = tokenPaymentCallbackBody(request);
+  const fingerprint = generateCallbackFingerprint(
+    computeToken(TOKEN_POS_AUT_CODE),
+    callbackPayloadFrom(body),
+  );
+
+  return tokenPaymentCallbackRequest({ ...body, resultFingerPrint: fingerprint });
+}
+
+export function javaSignedTokenPaymentCallback(request: PaymentRequest): HttpRequestInfo {
+  const body = { ...tokenPaymentCallbackBody(request), merchantRespTid: '0000042' };
+  const fingerprint = sha512Base64(
+    [
+      computeToken(TOKEN_POS_AUT_CODE),
+      'B',
+      request.merchantRef,
+      request.merchantSession,
+      'MSG-TOKENPAY',
+      'C',
+      '1',
+      '42',
+      '',
+      String(toThousandths(request.amount)),
+      body.merchantRespTimeStamp,
+    ].join(''),
+  );
+
+  return tokenPaymentCallbackRequest({ ...body, resultFingerPrint: fingerprint });
+}
+
+function tokenPaymentCallbackBody(request: PaymentRequest) {
+  return {
     messageType: 'B',
     merchantRespCP: '01',
     merchantRespTid: 'TID-TOKENPAY',
@@ -74,17 +107,15 @@ export function signedTokenPaymentCallback(request: PaymentRequest): HttpRequest
     currency: request.currency,
     transactionCode: request.transactionCode,
   };
-  const fingerprint = generateCallbackFingerprint(
-    computeToken(TOKEN_POS_AUT_CODE),
-    callbackPayloadFrom(body),
-  );
+}
 
+function tokenPaymentCallbackRequest(body: Record<string, unknown>): HttpRequestInfo {
   return {
     ip: '10.0.0.1',
     method: 'POST',
     path: '/sisp/callback',
     headers: { 'user-agent': 'vitest' },
     query: {},
-    body: { ...body, resultFingerPrint: fingerprint },
+    body,
   };
 }

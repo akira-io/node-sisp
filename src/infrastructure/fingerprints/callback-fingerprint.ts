@@ -1,7 +1,8 @@
-import { isErrorMessageType } from '../../domain/enums/message-type';
+import { isErrorMessageType, MessageType } from '../../domain/enums/message-type';
 import type { CallbackPayload } from '../../domain/value-objects/callback-payload';
 import { toThousandths } from '../../support/sisp-amount';
 import { constantTimeEquals, sha512Base64 } from './hash';
+import { javaLong } from './java-long';
 
 export function generateCallbackFingerprint(token: string, payload: CallbackPayload): string {
   const fields = isErrorMessageType(payload.messageType)
@@ -12,15 +13,27 @@ export function generateCallbackFingerprint(token: string, payload: CallbackPayl
 }
 
 export function validateCallbackFingerprint(token: string, payload: CallbackPayload): boolean {
+  const candidates = [() => generateCallbackFingerprint(token, payload)];
+
+  if (payload.messageType === MessageType.TokenPayment) {
+    candidates.push(() => sha512Base64(tokenPaymentFields(token, payload).join('')));
+  }
+
+  const matches = candidates.map((candidate) => matchesFingerprint(candidate, payload.fingerprint));
+
+  return matches.includes(true);
+}
+
+function matchesFingerprint(candidate: () => string, fingerprint: string): boolean {
   let expected: string;
 
   try {
-    expected = generateCallbackFingerprint(token, payload);
+    expected = candidate();
   } catch {
     return false;
   }
 
-  return constantTimeEquals(expected, payload.fingerprint);
+  return constantTimeEquals(expected, fingerprint);
 }
 
 function successFields(token: string, payload: CallbackPayload): string[] {
@@ -41,6 +54,28 @@ function successFields(token: string, payload: CallbackPayload): string[] {
     payload.clientReceipt,
     payload.additionalErrorMessage,
     payload.reloadCode,
+  ];
+}
+
+function tokenPaymentFields(token: string, payload: CallbackPayload): string[] {
+  const approvalCode = '';
+
+  return [
+    token,
+    payload.messageType.trim(),
+    payload.merchantRef.trim(),
+    payload.merchantSession.trim(),
+    payload.messageID.trim(),
+    payload.merchantResponse.trim(),
+    javaLong(payload.clearingPeriod),
+    javaLong(String(payload.transactionID)),
+    approvalCode,
+    String(toThousandths(payload.amount)),
+    payload.timeStamp,
+    payload.clientReceipt.trim(),
+    payload.reloadCode.trim(),
+    payload.reference.trim(),
+    payload.entityCode.trim(),
   ];
 }
 

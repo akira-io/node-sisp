@@ -9,6 +9,7 @@ import {
 import {
   createPaymentSisp,
   freezeCapeVerdeClock,
+  javaSignedTokenPaymentCallback,
   merchantRequest,
   signedTokenPaymentCallback,
   tokenPayment,
@@ -35,6 +36,22 @@ describe('settling a stored token payment', () => {
     expect(await sisp.storage.transactions.tokenUsage(id)).toEqual({ count: 0, totalCents: 0 });
 
     await sisp.handlers.handleCallback(signedTokenPaymentCallback(paymentRequest));
+
+    expect(await sisp.models.transactions.findById(transaction.id)).toMatchObject({
+      status: 'completed',
+      token_id: id,
+    });
+    expect(await sisp.storage.transactions.tokenUsage(id)).toEqual({
+      count: 1,
+      totalCents: 2_550,
+    });
+  });
+
+  it('completes the transaction on a B signed with the formula of the SISP Java example', async () => {
+    const id = await activeToken(sisp);
+    const { transaction, paymentRequest } = await sisp.tokens.pay(tokenPayment(id));
+
+    await sisp.handlers.handleCallback(javaSignedTokenPaymentCallback(paymentRequest));
 
     expect(await sisp.models.transactions.findById(transaction.id)).toMatchObject({
       status: 'completed',
