@@ -38,7 +38,7 @@ describe('sisp.tokens.cancel', () => {
   it('signs a request 7 for an amount of 0 with the stored token', async () => {
     const id = await activeToken(sisp);
 
-    const request = await sisp.tokens.cancel(id);
+    const request = await sisp.tokens.cancel(id, 'customer-42');
 
     expect(request).toMatchObject({
       transactionCode: '7',
@@ -53,7 +53,7 @@ describe('sisp.tokens.cancel', () => {
   it('ends the request fingerprint with the token', async () => {
     const id = await activeToken(sisp);
 
-    const request = await sisp.tokens.cancel(id);
+    const request = await sisp.tokens.cancel(id, 'customer-42');
 
     expect(request.fingerprint).toBe(
       generatePaymentFingerprint(computeToken(TOKEN_POS_AUT_CODE), {
@@ -72,7 +72,7 @@ describe('sisp.tokens.cancel', () => {
   it('moves the row to cancelling and records the cancellation identifiers', async () => {
     const id = await activeToken(sisp);
 
-    const request = await sisp.tokens.cancel(id);
+    const request = await sisp.tokens.cancel(id, 'customer-42');
 
     expect(await sisp.storage.tokens.findById(id)).toMatchObject({
       status: TokenStatus.Cancelling,
@@ -88,8 +88,10 @@ describe('sisp.tokens.cancel', () => {
   });
 
   it('refuses a token that does not exist', async () => {
-    await expect(sisp.tokens.cancel(999)).rejects.toBeInstanceOf(StoredTokenUnavailableError);
-    await expect(sisp.tokens.cancel(999)).rejects.toThrow(
+    await expect(sisp.tokens.cancel(999, 'customer-42')).rejects.toBeInstanceOf(
+      StoredTokenUnavailableError,
+    );
+    await expect(sisp.tokens.cancel(999, 'customer-42')).rejects.toThrow(
       'The token is not available for this operation.',
     );
     expect(references).toBe(0);
@@ -105,7 +107,9 @@ describe('sisp.tokens.cancel', () => {
     const stored = await sisp.storage.tokens.update(id, { status });
     const signedBefore = references;
 
-    await expect(sisp.tokens.cancel(id)).rejects.toBeInstanceOf(StoredTokenUnavailableError);
+    await expect(sisp.tokens.cancel(id, 'customer-42')).rejects.toBeInstanceOf(
+      StoredTokenUnavailableError,
+    );
     expect(references).toBe(signedBefore);
     expect(await sisp.storage.tokens.findById(id)).toEqual(stored);
   });
@@ -122,24 +126,53 @@ describe('sisp.tokens.cancel', () => {
       token_hash: 'f'.repeat(64),
     });
 
-    await expect(sisp.tokens.cancel(foreign.id)).rejects.toBeInstanceOf(
+    await expect(sisp.tokens.cancel(foreign.id, 'customer-7')).rejects.toBeInstanceOf(
       StoredTokenUnavailableError,
     );
     expect(references).toBe(0);
     expect(await sisp.storage.tokens.findById(foreign.id)).toEqual(foreign);
   });
 
+  it('accepts the owner reference with surrounding spaces', async () => {
+    const id = await activeToken(sisp);
+
+    const request = await sisp.tokens.cancel(id, '  customer-42  ');
+
+    expect(request.transactionCode).toBe('7');
+  });
+
+  it.each([
+    'customer-7',
+    '',
+    '   ',
+  ])('refuses the owner reference %j without signing or writing', async (ownerReference) => {
+    const id = await activeToken(sisp);
+    const stored = await sisp.storage.tokens.findById(id);
+    const signedBefore = references;
+
+    await expect(sisp.tokens.cancel(id, ownerReference)).rejects.toBeInstanceOf(
+      StoredTokenUnavailableError,
+    );
+    expect(references).toBe(signedBefore);
+    expect(await sisp.storage.tokens.findById(id)).toEqual(stored);
+  });
+
   it('refuses to cancel twice while the first cancellation is pending', async () => {
     const id = await activeToken(sisp);
-    await sisp.tokens.cancel(id);
+    await sisp.tokens.cancel(id, 'customer-42');
 
-    await expect(sisp.tokens.cancel(id)).rejects.toBeInstanceOf(StoredTokenUnavailableError);
+    await expect(sisp.tokens.cancel(id, 'customer-42')).rejects.toBeInstanceOf(
+      StoredTokenUnavailableError,
+    );
   });
 
   it('signs only one of two concurrent cancellations of the same token', async () => {
     const id = await activeToken(sisp);
 
-    const results = await Promise.allSettled([sisp.tokens.cancel(id), sisp.tokens.cancel(id)]);
+    const results = await Promise.allSettled([
+      sisp.tokens.cancel(id, 'customer-42'),
+      sisp.tokens.cancel(id, 'customer-42'),
+    ]);
     const signed = results.filter((result) => result.status === 'fulfilled');
     const refused = results.filter((result) => result.status === 'rejected');
 
@@ -157,7 +190,9 @@ describe('sisp.tokens.cancel', () => {
     const id = await activeToken(sisp);
     const scoped = sisp.forCredentials({ posId: '70001', posAutCode: 'MERCHANT_TWO_CODE' });
 
-    await expect(scoped.tokens.cancel(id)).rejects.toBeInstanceOf(TokenEnrollmentCredentialsError);
+    await expect(scoped.tokens.cancel(id, 'customer-42')).rejects.toBeInstanceOf(
+      TokenEnrollmentCredentialsError,
+    );
     expect((await sisp.storage.tokens.findById(id))?.status).toBe(TokenStatus.Active);
   });
 });
@@ -178,7 +213,7 @@ describe('sisp.tokens.cancel without a current encryption key', () => {
         token_hash: 'a'.repeat(64),
       });
 
-      await expect(keyless.tokens.cancel(stored.id)).rejects.toBeInstanceOf(
+      await expect(keyless.tokens.cancel(stored.id, 'customer-42')).rejects.toBeInstanceOf(
         TokenEncryptionKeyMissingError,
       );
       expect(await keyless.storage.tokens.findById(stored.id)).toEqual(stored);

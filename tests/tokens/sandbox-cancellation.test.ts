@@ -24,7 +24,7 @@ let rowId: number;
 beforeEach(async () => {
   sisp = await createTokenSisp();
   rowId = await activeToken(sisp);
-  const request = await sisp.tokens.cancel(rowId);
+  const request = await sisp.tokens.cancel(rowId, 'customer-42');
 
   cancellationForm = Object.fromEntries(
     Object.entries(request).map(([name, value]) => [name, String(value)]),

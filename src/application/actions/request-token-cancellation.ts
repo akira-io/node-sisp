@@ -13,6 +13,17 @@ import {
 } from '../tokens/token-request';
 import type { TokenVault } from '../tokens/token-vault';
 
+interface CancellationTarget {
+  tokenId: number;
+  ownerReference: string;
+}
+
+function ownerReferenceOf(target: CancellationTarget): string | null {
+  const trimmed = typeof target.ownerReference === 'string' ? target.ownerReference.trim() : '';
+
+  return trimmed === '' ? null : trimmed;
+}
+
 export class RequestTokenCancellationAction {
   constructor(
     private readonly config: ResolvedSispConfig,
@@ -21,7 +32,7 @@ export class RequestTokenCancellationAction {
     private readonly tokenVault: () => TokenVault,
   ) {}
 
-  async handle(tokenId: number): Promise<PaymentRequest> {
+  async handle(tokenId: number, ownerReference: string): Promise<PaymentRequest> {
     const vault = this.tokenVault();
 
     vault.assertCurrentKey();
@@ -29,25 +40,28 @@ export class RequestTokenCancellationAction {
     const credentials = this.credentialsResolver.resolve();
 
     return withFreshIdentifiersOnCollision(this.config.identifierGeneration, () =>
-      this.storage.transaction((tx) => this.cancelLocked(tx.tokens, tokenId, credentials, vault)),
+      this.storage.transaction((tx) =>
+        this.cancelLocked(tx.tokens, { tokenId, ownerReference }, credentials, vault),
+      ),
     );
   }
 
   private async cancelLocked(
     tokens: TokenRepository,
-    tokenId: number,
+    target: CancellationTarget,
     credentials: SispCredentials,
     vault: TokenVault,
   ): Promise<PaymentRequest> {
-    const locked = await tokens.lockById(tokenId);
+    const locked = await tokens.lockById(target.tokenId);
 
     if (
       locked === null ||
       locked.token === null ||
       locked.pos_id !== credentials.posId ||
+      locked.owner_reference !== ownerReferenceOf(target) ||
       locked.status !== TokenStatus.Active
     ) {
-      throw new StoredTokenUnavailableError(tokenId);
+      throw new StoredTokenUnavailableError(target.tokenId);
     }
 
     const request = signTokenRequest(this.config, credentials, {

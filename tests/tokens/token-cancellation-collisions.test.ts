@@ -41,9 +41,9 @@ describe('token cancellation identifier collisions', () => {
     const second = await activeToken(instance, 'customer-2', '222222222');
     queuedReferences.push('RTAKEN', 'RTAKEN', 'RFRESH');
     queuedSessions.push('STAKEN', 'STAKEN', 'SFRESH');
-    await instance.tokens.cancel(first);
+    await instance.tokens.cancel(first, 'customer-1');
 
-    const request = await instance.tokens.cancel(second);
+    const request = await instance.tokens.cancel(second, 'customer-2');
 
     expect(request).toMatchObject({ merchantRef: 'RFRESH', merchantSession: 'SFRESH' });
     expect(await instance.storage.tokens.findById(second)).toMatchObject({
@@ -61,7 +61,7 @@ describe('token cancellation identifier collisions', () => {
     queuedReferences.push(enrolled?.enrollment_merchant_ref ?? '', 'RFRESH');
     queuedSessions.push(enrolled?.enrollment_merchant_session ?? '', 'SFRESH');
 
-    const request = await instance.tokens.cancel(second);
+    const request = await instance.tokens.cancel(second, 'customer-2');
 
     expect(request).toMatchObject({ merchantRef: 'RFRESH', merchantSession: 'SFRESH' });
     expect(await instance.storage.tokens.findById(second)).toMatchObject({
@@ -78,7 +78,7 @@ describe('token cancellation identifier collisions', () => {
     queuedReferences.push(...Array(3).fill(enrolled?.enrollment_merchant_ref ?? ''));
     queuedSessions.push(...Array(3).fill(enrolled?.enrollment_merchant_session ?? ''));
 
-    await expect(instance.tokens.cancel(id)).rejects.toBeInstanceOf(
+    await expect(instance.tokens.cancel(id, 'customer-1')).rejects.toBeInstanceOf(
       UnableToGenerateUniquePaymentIdentifiersError,
     );
     expect(await instance.storage.tokens.findById(id)).toMatchObject({
@@ -93,9 +93,9 @@ describe('token cancellation identifier collisions', () => {
     const second = await activeToken(instance, 'customer-2', '222222222');
     queuedReferences.push('RTAKEN', 'RTAKEN', 'RTAKEN', 'RTAKEN');
     queuedSessions.push('STAKEN', 'STAKEN', 'STAKEN', 'STAKEN');
-    await instance.tokens.cancel(first);
+    await instance.tokens.cancel(first, 'customer-1');
 
-    await expect(instance.tokens.cancel(second)).rejects.toBeInstanceOf(
+    await expect(instance.tokens.cancel(second, 'customer-2')).rejects.toBeInstanceOf(
       UnableToGenerateUniquePaymentIdentifiersError,
     );
     expect(await instance.storage.tokens.findById(second)).toMatchObject({

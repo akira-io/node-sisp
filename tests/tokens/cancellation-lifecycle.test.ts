@@ -125,7 +125,7 @@ describe('the cancelled token', () => {
       await post({ ...signedCancellationBody(cancellation), resultFingerPrint: 'forged' }),
       await post(signedErrorBody(cancellation)),
     ];
-    const again = await sisp.tokens.cancel(cancellation.id);
+    const again = await sisp.tokens.cancel(cancellation.id, 'customer-42');
     responses.push(await post(signedCancellationBody(again)));
 
     const rows = await requireKnex(sisp)(sisp.config.tables.tokens).select('*');

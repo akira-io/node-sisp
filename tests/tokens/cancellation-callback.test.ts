@@ -166,7 +166,7 @@ describe('a cancellation error response', () => {
   it('lets the token be cancelled again afterwards', async () => {
     await post(signedErrorBody(cancellation));
 
-    const request = await sisp.tokens.cancel(cancellation.id);
+    const request = await sisp.tokens.cancel(cancellation.id, 'customer-42');
 
     expect(request.transactionCode).toBe('7');
     expect((await row())?.status).toBe(TokenStatus.Cancelling);

@@ -25,10 +25,10 @@ export class SispTokens {
     return this.requestEnrollment.handle(input);
   }
 
-  async cancel(tokenId: number): Promise<PaymentRequest> {
+  async cancel(tokenId: number, ownerReference: string): Promise<PaymentRequest> {
     this.assertDefaultCredentials();
 
-    return this.requestCancellation.handle(tokenId);
+    return this.requestCancellation.handle(tokenId, ownerReference);
   }
 
   async find(id: number): Promise<TokenSummary | null> {

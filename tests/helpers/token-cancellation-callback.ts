@@ -37,7 +37,7 @@ export async function cancellingToken(
   token = ISSUED_TOKEN,
 ): Promise<CancellingToken> {
   const id = await activeToken(sisp, ownerReference, token);
-  const request = await sisp.tokens.cancel(id);
+  const request = await sisp.tokens.cancel(id, ownerReference);
 
   return { id, merchantRef: request.merchantRef, merchantSession: request.merchantSession };
 }
