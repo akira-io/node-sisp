@@ -1,5 +1,6 @@
 import type { CredentialsResolver } from '../core/contracts/credentials-resolver';
 import { MessageType } from '../domain/enums/message-type';
+import { TransactionCode } from '../domain/enums/transaction-code';
 import {
   type CallbackPayload,
   callbackPayloadFrom,
@@ -9,6 +10,7 @@ import { generateCallbackFingerprint } from '../infrastructure/fingerprints/call
 import { computeToken } from '../infrastructure/fingerprints/token';
 import { randomCharacters } from '../support/generators';
 import type { ResolvedSharedConfig } from './config';
+import { sandboxCancellationFields } from './sandbox-token-cancellation';
 import { sandboxEnrollmentFields } from './sandbox-token-enrollment';
 
 type ResolvedCredentials = ReturnType<CredentialsResolver['resolve']>;
@@ -43,7 +45,7 @@ export class BuildSandboxPayloadAction {
     private readonly credentialsResolver: CredentialsResolver,
   ) {}
 
-  enrollmentFields(
+  tokenRequestFields(
     data: PaymentRequestData,
     status: 'success' | 'tampered',
   ): Record<string, string> {
@@ -53,14 +55,16 @@ export class BuildSandboxPayloadAction {
       throw new Error('Sandbox payloads can only be generated when SISP sandbox mode is enabled.');
     }
 
-    const fields = sandboxEnrollmentFields(
-      {
-        merchantRef: data.merchantRef ?? this.config.generators.merchantReference(),
-        merchantSession: data.merchantSession ?? this.config.generators.merchantSession(),
-        timeStamp: data.timeStamp ?? this.config.generators.timeStamp(),
-      },
-      computeToken(credentials.posAutCode),
-    );
+    const identifiers = {
+      merchantRef: data.merchantRef ?? this.config.generators.merchantReference(),
+      merchantSession: data.merchantSession ?? this.config.generators.merchantSession(),
+      timeStamp: data.timeStamp ?? this.config.generators.timeStamp(),
+    };
+    const secret = computeToken(credentials.posAutCode);
+    const fields =
+      data.transactionCode === TransactionCode.TokenCancel
+        ? sandboxCancellationFields(identifiers, secret)
+        : sandboxEnrollmentFields(identifiers, secret);
 
     return status === 'tampered' ? { ...fields, resultFingerPrint: TAMPERED_FINGERPRINT } : fields;
   }

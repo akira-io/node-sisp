@@ -57,6 +57,6 @@ function oneYearFromNow(): string {
   return date.toISOString().slice(0, 10);
 }
 
-function randomDigits(length: number): string {
+export function randomDigits(length: number): string {
   return randomCharacters(DIGITS, length);
 }
