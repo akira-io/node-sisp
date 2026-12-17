@@ -1,6 +1,7 @@
 import type { SispStorage } from '../../core/contracts/storage';
 import { TransactionStatus } from '../../domain/enums/transaction-status';
 import { TransactionNotFoundError } from '../../domain/errors/exceptions';
+import { transactionForOutput } from '../../domain/value-objects/transaction-output';
 import {
   paymentStatusOf,
   type TransactionStatusResponse,
@@ -84,7 +85,7 @@ export class ReconcileTransactionStatusAction {
     });
 
     if (changed) {
-      this.events.emit('transaction:reconciled', { transaction: record });
+      this.events.emit('transaction:reconciled', { transaction: transactionForOutput(record) });
     }
 
     return { record, changed };

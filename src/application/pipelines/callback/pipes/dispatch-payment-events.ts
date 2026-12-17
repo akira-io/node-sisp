@@ -1,5 +1,6 @@
 import type { CallbackPipe } from '../../../../core/contracts/pipes';
 import { TransactionStatus } from '../../../../domain/enums/transaction-status';
+import { transactionForOutput } from '../../../../domain/value-objects/transaction-output';
 import type { SispEventEmitter, SispEventName } from '../../../events';
 import type { CallbackContext } from '../callback-context';
 
@@ -23,7 +24,10 @@ export class DispatchPaymentEvents implements CallbackPipe {
     const eventName = STATUS_EVENTS[transaction.status];
 
     if (eventName) {
-      this.events.emit(eventName, { transaction, payload: context.payload });
+      this.events.emit(eventName, {
+        transaction: transactionForOutput(transaction),
+        payload: context.payload,
+      });
     }
 
     await next();

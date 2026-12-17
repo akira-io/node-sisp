@@ -146,3 +146,7 @@ Every transaction records the `posId` that signed its payment request. A callbac
 `posID`, `currency`, and `transactionCode` are not part of the SISP callback fingerprint. The package checks them against the stored transaction when the gateway sends them, which catches a misconfigured `posId`, but their absence proves nothing and is accepted because the gateway omits them on some responses. On a success response, `merchantRef`, `merchantSession`, the amount, `messageType` and the gateway identifiers carry cryptographic weight. On an error response the signed set is `messageType`, `merchantRespMessageID`, the three error fields, `merchantRef`, `merchantSession`, `merchantRespAdditionalErrorMessage` and the timestamp; the amount is absent from the POST, so the package does not check it against the stored transaction when it is not sent.
 
 **Next:** [Sandbox and Testing](08-sandbox-testing.md)
+
+### Transaction outputs
+
+The refund HTTP response and the `transaction:cancelled`, `transaction:refund-prepared`, `transaction:reconciled`, and `payment:*` events include a copy of the transaction's decrypted payload. Payment token fields are removed recursively from these outputs. The encrypted storage and the trusted SDK model APIs are unchanged so that internal retries can still use the original request. Treat all remaining transaction details as sensitive and avoid logging entire records.

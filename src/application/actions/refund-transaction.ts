@@ -2,6 +2,7 @@ import type { SispStorage, TransactionRepository } from '../../core/contracts/st
 import { TransactionStatus } from '../../domain/enums/transaction-status';
 import { SispError, TransactionStateError } from '../../domain/errors/exceptions';
 import { refundRequestToRecord } from '../../domain/value-objects/refund-request';
+import { transactionForOutput } from '../../domain/value-objects/transaction-output';
 import { runWithLogSource } from '../../infrastructure/storage/knex/log-context';
 import {
   type TransactionRecord,
@@ -46,7 +47,7 @@ export class RefundTransactionAction {
     });
 
     this.events.emit('transaction:refund-prepared', {
-      transaction: prepared,
+      transaction: transactionForOutput(prepared),
       amount: refundAmount,
       reason,
     });

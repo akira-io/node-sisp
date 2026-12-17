@@ -46,13 +46,19 @@ describe('cancel transaction', () => {
     const cancelled = vi.fn();
     sisp.on('transaction:cancelled', cancelled);
 
-    const result = await sisp.cancel(transaction, 'changed_mind');
+    const payload = { request: { token: 'fixture-cancel', operation: 'purchase' } };
+    const stored = await sisp.models.transactions.update(transaction.id, { payload });
+    const result = await sisp.cancel(stored, 'changed_mind');
+    expect(result.payload).toEqual(payload);
 
     expect(result.status).toBe('cancelled');
     expect(result.message_type).toBe('cancelled');
     expect(result.merchant_response).toBe('changed_mind');
     expect(result.cancelled_at).not.toBeNull();
-    expect(cancelled).toHaveBeenCalledWith({ transaction: result, reason: 'changed_mind' });
+    expect(cancelled).toHaveBeenCalledWith({
+      transaction: { ...result, payload: { request: { operation: 'purchase' } } },
+      reason: 'changed_mind',
+    });
 
     const logs = await sisp.models.transactionLogs.listByTransaction(transaction.id);
 
