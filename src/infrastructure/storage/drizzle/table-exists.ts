@@ -22,7 +22,7 @@ export async function drizzleTableExists(
 function catalogQuery(dialect: DrizzleDialect, table: string): SQL {
   const queries: Record<DrizzleDialect, SQL> = {
     sqlite: sql`select name from sqlite_master where type = 'table' and name = ${table}`,
-    postgresql: sql`select 1 as found where to_regclass(${table}) is not null`,
+    postgresql: sql`select 1 as found from pg_tables where schemaname = current_schema() and tablename = ${table}`,
     mysql: sql`select table_name from information_schema.tables where table_schema = database() and table_name = ${table}`,
   };
 
