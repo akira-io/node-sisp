@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createSisp } from '../../src/application/create-sisp';
+import { SettleTotalReversal } from '../../src/application/pipelines/callback/pipes/settle-total-reversal';
 import type { Sisp } from '../../src/application/sisp';
 import { CallbackRejectionReasons } from '../../src/domain/enums/callback-rejection-reason';
 import { requireKnex } from '../helpers/knex';
@@ -77,6 +78,24 @@ describe('total reversal guards', () => {
 
     expect(outcome.reason).toBe(CallbackRejectionReasons.UnmatchedReversal);
     expect((await sisp.models.transactions.findById(prepared.id))?.status).toBe('completed');
+    expect(events.refunded).not.toHaveBeenCalled();
+  });
+
+  it('fails closed when a customized pipeline drops SettleTotalReversal', async () => {
+    sisp = await createSisp({
+      ...sideEffectConfig(vi.fn()),
+      pipelines: {
+        callback: (defaults) => defaults.filter((pipe) => !(pipe instanceof SettleTotalReversal)),
+      },
+    });
+    const prepared = await preparedTotalRefund(sisp);
+    const events = listenToSettlement(sisp);
+
+    const outcome = await sisp.handleCallback(totalReversal());
+
+    expect(outcome.reason).toBe(CallbackRejectionReasons.UnsupportedReversal);
+    expect((await sisp.models.transactions.findById(prepared.id))?.status).toBe('completed');
+    expect(events.failed).not.toHaveBeenCalled();
     expect(events.refunded).not.toHaveBeenCalled();
   });
 });

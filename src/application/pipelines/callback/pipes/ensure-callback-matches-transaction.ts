@@ -2,6 +2,7 @@ import type { CredentialsResolver } from '../../../../core/contracts/credentials
 import type { CallbackPipe } from '../../../../core/contracts/pipes';
 import { CallbackRejectionReasons } from '../../../../domain/enums/callback-rejection-reason';
 import type { CallbackPayload } from '../../../../domain/value-objects/callback-payload';
+import { isReversalCallback } from '../../../../domain/value-objects/is-reversal-callback';
 import { transactionForOutput } from '../../../../domain/value-objects/transaction-output';
 import type {
   TransactionAttemptRecord,
@@ -22,6 +23,13 @@ export class EnsureCallbackMatchesTransaction implements CallbackPipe {
   ) {}
 
   async handle(context: CallbackContext, next: () => Promise<void>): Promise<void> {
+    if (isReversalCallback(context.payload)) {
+      context.transactionStatusPropagated = false;
+      context.fail(CallbackRejectionReasons.UnsupportedReversal);
+
+      return;
+    }
+
     if (!this.matchesTransaction(context.requireTransaction(), context.attempt, context.payload)) {
       const failed = await this.failTransaction.handle(
         context.requireTransaction(),
