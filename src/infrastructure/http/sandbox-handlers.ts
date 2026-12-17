@@ -6,6 +6,7 @@ import {
   type SandboxErrorOverrides,
   type SandboxStatus,
 } from '../../application/sandbox';
+import { TransactionCode } from '../../domain/enums/transaction-code';
 import { callbackPayloadToFormFields } from '../../domain/value-objects/callback-payload';
 import { paymentRequestDataFrom } from '../../domain/value-objects/payment-request-data';
 import { allCountries } from '../../support/countries';
@@ -44,7 +45,9 @@ export class SandboxHandlers {
       );
     }
 
-    const callbackUrl = routeUrl(config, 'callback');
+    const requestData = paymentRequestDataFrom({ ...input, amount: input.amount ?? '0' });
+    const isEnrollment = requestData.transactionCode === TransactionCode.EnrollmentRequest;
+    const callbackUrl = routeUrl(config, isEnrollment ? 'tokens/callback' : 'callback');
 
     if (status === 'cancelled') {
       return html(
@@ -69,7 +72,9 @@ export class SandboxHandlers {
     return html(
       renderAutoSubmitForm(
         callbackUrl,
-        this.callbackFields(input, status),
+        isEnrollment && (status === 'success' || status === 'tampered')
+          ? this.deps.buildSandboxPayload.enrollmentFields(requestData, status)
+          : this.callbackFields(input, status),
         'SISP Sandbox - Processing',
       ),
     );

@@ -9,6 +9,7 @@ import type { PaymentRequestData } from '../domain/value-objects/payment-request
 import { generateCallbackFingerprint } from '../infrastructure/fingerprints/callback-fingerprint';
 import { computeToken } from '../infrastructure/fingerprints/token';
 import type { ResolvedSharedConfig } from './config';
+import { sandboxEnrollmentFields } from './sandbox-token-enrollment';
 
 type ResolvedCredentials = ReturnType<CredentialsResolver['resolve']>;
 
@@ -39,6 +40,30 @@ export class BuildSandboxPayloadAction {
     private readonly config: ResolvedSharedConfig,
     private readonly credentialsResolver: CredentialsResolver,
   ) {}
+
+  enrollmentFields(
+    data: PaymentRequestData,
+    status: 'success' | 'tampered',
+  ): Record<string, string> {
+    const credentials = this.credentialsResolver.resolve();
+
+    if (!credentials.sandbox) {
+      throw new Error('Sandbox payloads can only be generated when SISP sandbox mode is enabled.');
+    }
+
+    const fields = sandboxEnrollmentFields(
+      {
+        merchantRef: data.merchantRef ?? this.config.generators.merchantReference(),
+        merchantSession: data.merchantSession ?? this.config.generators.merchantSession(),
+        timeStamp: data.timeStamp ?? this.config.generators.timeStamp(),
+      },
+      computeToken(credentials.posAutCode),
+    );
+
+    return status === 'tampered'
+      ? { ...fields, resultFingerPrint: 'tampered-fingerprint' }
+      : fields;
+  }
 
   handle(
     data: PaymentRequestData,
