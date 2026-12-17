@@ -113,6 +113,8 @@ const url = sisp.signedRetryUrl(transaction.id);
 
 `GET` renders the payment form again without touching the transaction; the gateway callback for that submission is still accepted because a failed attempt only counts as processed for the same gateway transaction id. `POST` resets it to pending, creates a new attempt, rotates the `merchantSession`, clears the gateway response fields, and renders a freshly signed form. Signed retry URLs are single-use (the `jti` nonce is consumed on the first request, GET or POST), so generate a new URL per retry. Retry is refused when `allowRetry` is off, the transaction is not failed, or 3D Secure data is missing while `is3DSec` is `'1'`.
 
+A failed payment made with a stored token (`sisp.tokens.pay`) keeps no token in its payload, so its retry opens the token named by `token_id` from `sisp_tokens` and applies the checks of `pay` again under the row lock, with the owner and the point of sale of the token row and the amount of the transaction. A token cancelled, past its limit date, out of payments or out of total amount since the first attempt refuses the retry, on `GET` and `POST`, with `409` and the message of `StoredTokenUnavailableError` or `StoredTokenLimitExceededError`, before any attempt is written; the callback result then reports `allowRetry: false` and no `retryUrl`. The retried form carries the token for the gateway only, and the new attempt payload holds no token. Rows with a raw token in their payload and no `token_id`, written before stored token payments, retry with that token as before.
+
 When a failed transaction has no attempt row because it predates the attempts migration, the retry flow backfills attempt `1` first. Concurrent retry requests tolerate the unique-constraint race and continue with the attempt created by the other request.
 
 ## Cancel
@@ -123,6 +125,17 @@ const url = sisp.signedCancelUrl(transaction.merchant_ref);
 ```
 
 Allowed from `pending` and `failed`. Sets `cancelled_at`, records the reason, and emits `transaction:cancelled`. The signed route redirects to the result page.
+
+## Stored token lifecycle
+
+A vinti4 token goes through four steps, all on the server:
+
+1. `sisp.tokens.enroll` signs an enrollment request (code `5`). SISP answers `A` on `/tokens/callback`, and the row becomes `active` with the token encrypted.
+2. `sisp.tokens.pay` signs a payment `6`, `2` or `3` with that token. SISP answers `B` on `/callback`, which completes the transaction and counts it against the limits of the token.
+3. A failed payment retries through `signedRetryUrl`, which reads the token again and checks it is still usable.
+4. `sisp.tokens.cancel` signs a cancellation request (code `7`). SISP answers `C` on `/tokens/callback`, and the row becomes `cancelled` with the token deleted.
+
+Outside `sisp_tokens`, where it is stored encrypted, the token only appears in the auto-submitting forms posted to SISP. Events, token summaries and the transaction and attempt payloads of these payments never hold it.
 
 ## Token enrollment
 
@@ -205,9 +218,9 @@ const { transaction, paymentRequest } = await sisp.tokens.pay({
 
 The payments that count are the transactions of that token that are `completed` or `refunded`. A pending payment reserves nothing, so two payments started together can both pass the local check. These checks only avoid requests that SISP would refuse anyway; SISP enforces the limits at payment time and is the authority on them.
 
-With `request` (the `HttpRequestInfo` of the request your server is handling), the blacklist and the rate limits apply to it, as for `POST /payment`, and the request metadata is recorded, with the payment fields as its body; the `security.clientIp` resolver applies to it. Without `request`, the payment is one the merchant starts on its own (MOP021 p.10), so the blacklist, the rate limits and the request metadata are skipped.
+With `request` (the `HttpRequestInfo` of the request your server is handling), the blacklist and the rate limits apply to it, as for `POST /payment`, and the request metadata is recorded, with the payment fields as its body; the `security.clientIp` resolver applies to it. Without `request`, the payment is one the merchant starts on its own (MOP021 p.10), so the blacklist, the rate limits and the request metadata are skipped. The payment pipes you add through `pipelines.payment` still run, and without `request` they receive a synthetic request: an empty `ip`, `method` and `path`, empty `headers` and `query`, and the payment fields as `body`.
 
-The transaction is `pending`, with `tokenized: true` and `token_id` set to the token id. Neither the transaction payload nor the attempt payload holds the token. The returned `paymentRequest` carries the token in clear text in its `token` field, because SISP requires it in the form: render it into the auto-submitting form and nothing else, never log it and never persist it. SISP answers on `/callback` like any payment: a verified `B` completes the transaction, which then counts for the token. On a scoped instance whose `posId` or `posAutCode` differs from the default credentials, `pay` throws `TokenEnrollmentCredentialsError`, as `enroll` does.
+The transaction is `pending`, with `tokenized: true` and `token_id` set to the token id. Neither the transaction payload nor the attempt payload holds the token. The returned `paymentRequest` carries the token in clear text in its `token` field, because SISP requires it in the form: render it into the auto-submitting form and nothing else, never log it and never persist it. SISP answers on `/callback` like any payment: a verified `B` completes the transaction, which then counts for the token. A `B` is verified with the callback formula or with the `B` formula of the SISP Java example (see [Security](07-security.md#fingerprints)). A failed payment retries as described in [Retry](#retry). On a scoped instance whose `posId` or `posAutCode` differs from the default credentials, `pay` throws `TokenEnrollmentCredentialsError`, as `enroll` does.
 
 ## Token lifecycle messages on the payment callback
 
