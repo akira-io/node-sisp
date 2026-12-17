@@ -141,6 +141,7 @@ export {
   RetentionWindowRequiredError,
   SispError,
   TokenEncryptionKeyMissingError,
+  TokenEnrollmentCredentialsError,
   TransactionNotFoundError,
   TransactionStateError,
   TransactionStatusTransportError,

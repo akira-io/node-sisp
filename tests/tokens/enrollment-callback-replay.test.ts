@@ -87,13 +87,15 @@ describe('a replayed enrollment response', () => {
 
 describe('a response for a request of another POS', () => {
   it('is rejected as a details mismatch', async () => {
-    const scoped = sisp.forCredentials({
-      posId: '70001',
-      posAutCode: 'MERCHANT_TWO_CODE',
-      sandbox: true,
-      url: 'https://gateway.merchant-two.test',
+    const request = { merchantRef: 'RFOREIGN', merchantSession: 'SFOREIGN' };
+    await sisp.storage.tokens.create({
+      pos_id: '70001',
+      owner_reference: 'customer-7',
+      minimum_amount_cents: 100,
+      status: TokenStatus.Pending,
+      enrollment_merchant_ref: request.merchantRef,
+      enrollment_merchant_session: request.merchantSession,
     });
-    const request = await scoped.tokens.enroll({ ownerReference: 'customer-7', minimumAmount: 1 });
 
     await post(signedEnrollmentBody(request));
 

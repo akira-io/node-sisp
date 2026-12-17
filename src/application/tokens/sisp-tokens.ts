@@ -12,9 +12,12 @@ export class SispTokens {
     private readonly requestEnrollment: RequestTokenEnrollmentAction,
     private readonly tokens: TokenRepository,
     private readonly credentialsResolver: CredentialsResolver,
+    private readonly assertCanEnroll: () => void = () => {},
   ) {}
 
   async enroll(input: TokenEnrollmentInput): Promise<PaymentRequest> {
+    this.assertCanEnroll();
+
     return this.requestEnrollment.handle(input);
   }
 

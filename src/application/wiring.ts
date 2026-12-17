@@ -47,6 +47,7 @@ export function wireCredentialScopedServices(
   events: SispEventEmitter,
   models: SispModels,
   credentialsResolver: CredentialsResolver,
+  assertCanEnrollTokens: () => void = () => {},
 ): CredentialScopedServices {
   const manager = createSispManager(config, credentialsResolver);
   const buildRequestPayload = new BuildRequestPayloadAction(config, credentialsResolver);
@@ -71,6 +72,7 @@ export function wireCredentialScopedServices(
     new RequestTokenEnrollmentAction(config, credentialsResolver, storage.tokens, tokenVault),
     storage.tokens,
     credentialsResolver,
+    assertCanEnrollTokens,
   );
   const tokenCallbackPipeline = new HandleTokenCallbackPipeline([
     new DispatchTokenEvents(events),

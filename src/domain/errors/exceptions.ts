@@ -24,6 +24,14 @@ export class TokenEncryptionKeyMissingError extends SispError {
   }
 }
 
+export class TokenEnrollmentCredentialsError extends SispError {
+  constructor() {
+    super(
+      'Token enrollment requires the default credentials: the token callback verifies with them. Enroll through the default Sisp instance.',
+    );
+  }
+}
+
 export class InvalidTokenEnrollmentError extends SispError {
   constructor(readonly invalidFields: readonly string[]) {
     super(

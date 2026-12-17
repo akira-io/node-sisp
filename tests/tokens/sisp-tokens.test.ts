@@ -27,6 +27,17 @@ const otherMerchant = {
   url: 'https://gateway.merchant-two.test',
 };
 
+function enrollForOtherMerchant(ownerReference: string, minimumAmountCents: number) {
+  return sisp.storage.tokens.create({
+    pos_id: otherMerchant.posId,
+    owner_reference: ownerReference,
+    minimum_amount_cents: minimumAmountCents,
+    status: TokenStatus.Pending,
+    enrollment_merchant_ref: `R${ownerReference}${minimumAmountCents}`,
+    enrollment_merchant_session: `S${ownerReference}${minimumAmountCents}`,
+  });
+}
+
 describe('sisp.tokens', () => {
   it('finds an enrolled token by id as a summary', async () => {
     await sisp.tokens.enroll({ ownerReference: 'customer-42', minimumAmount: '25.00' });
@@ -52,10 +63,7 @@ describe('sisp.tokens', () => {
   });
 
   it('hides tokens enrolled for another POS', async () => {
-    await sisp.forCredentials(otherMerchant).tokens.enroll({
-      ownerReference: 'customer-42',
-      minimumAmount: 1,
-    });
+    await enrollForOtherMerchant('customer-42', 100);
     const [row] = await sisp.storage.tokens.listByOwner('70001', 'customer-42');
 
     expect(await sisp.tokens.find(row?.id as number)).toBeNull();
@@ -68,10 +76,7 @@ describe('sisp.tokens', () => {
     await sisp.tokens.enroll({ ownerReference: 'customer-42', minimumAmount: 1 });
     await sisp.tokens.enroll({ ownerReference: 'customer-42', minimumAmount: 2 });
     await sisp.tokens.enroll({ ownerReference: 'customer-7', minimumAmount: 3 });
-    await sisp.forCredentials(otherMerchant).tokens.enroll({
-      ownerReference: 'customer-42',
-      minimumAmount: 4,
-    });
+    await enrollForOtherMerchant('customer-42', 400);
 
     const summaries = await sisp.tokens.listByOwner('customer-42');
 
@@ -92,15 +97,5 @@ describe('sisp.tokens', () => {
     await sisp.tokens.enroll({ ownerReference: ` ${ownerReference} `, minimumAmount: 1 });
 
     expect(await sisp.tokens.listByOwner(ownerReference)).toHaveLength(1);
-  });
-
-  it('signs scoped enrollments with the scoped credentials', async () => {
-    const request = await sisp.forCredentials(otherMerchant).tokens.enroll({
-      ownerReference: 'customer-42',
-      minimumAmount: 1,
-    });
-
-    expect(request.posID).toBe('70001');
-    expect(request.transactionCode).toBe('5');
   });
 });

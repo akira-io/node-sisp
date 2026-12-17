@@ -59,6 +59,7 @@ const PACKAGE_ROOT_EXPORTS = [
   'StaticCredentialsResolver',
   'TOKEN_LIFECYCLE_MESSAGE_TYPES',
   'TokenEncryptionKeyMissingError',
+  'TokenEnrollmentCredentialsError',
   'TokenStatus',
   'TransactionCode',
   'TransactionNotFoundError',
