@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { TokenVault } from '../../../src/application/tokens/token-vault';
 import { deriveSispKey } from '../../../src/support/key-derivation';
+import { findInObjectGraph } from '../../helpers/find-in-object-graph';
 import { tokenVaultFor } from '../../helpers/token-vault';
-import { findInObjectGraph } from './find-in-object-graph';
 import { CONTRACT_TOKEN } from './token-fixtures';
 import { CONTRACT_APP_KEY, type GetContractSubject } from './types';
 

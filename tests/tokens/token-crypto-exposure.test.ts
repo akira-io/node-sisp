@@ -1,12 +1,13 @@
-import { inspect } from 'node:util';
 import { afterEach, describe, expect, it } from 'vitest';
 import { DEFAULT_TABLES } from '../../src/application/config';
 import { createSisp } from '../../src/application/create-sisp';
 import type { Sisp } from '../../src/application/sisp';
 import { KnexStorage } from '../../src/infrastructure/storage/knex/knex-storage';
+import { findInObjectGraph } from '../helpers/find-in-object-graph';
 
 const APP_KEY = 'exposure-current-master-key';
 const PREVIOUS_KEY = 'exposure-previous-master-key';
+const INSPECTION_DEPTH = 8;
 
 let sisp: Sisp | undefined;
 
@@ -86,16 +87,13 @@ function safeStringify(value: unknown): string {
 }
 
 describe('the master keys of a caller-provided storage', () => {
-  it('stay out of the inspection of the storage and of the Sisp instance', async () => {
+  it('stay out of the object graph of the storage and of the Sisp instance', async () => {
     const instance = await sispOnStorage();
 
-    for (const exposed of [
-      inspect(instance.storage, { depth: 8, showHidden: true }),
-      inspect(instance, { depth: 8, showHidden: true }),
-    ]) {
-      expect(exposed).not.toContain(APP_KEY);
-      expect(exposed).not.toContain(PREVIOUS_KEY);
-    }
+    const masterKeys = [APP_KEY, PREVIOUS_KEY];
+
+    expect(findInObjectGraph(instance.storage, masterKeys, INSPECTION_DEPTH)).toBeNull();
+    expect(findInObjectGraph(instance, masterKeys, INSPECTION_DEPTH)).toBeNull();
   });
 
   it('stay out of the JSON of everything reachable from sisp.storage', async () => {
