@@ -2,6 +2,12 @@ import { compareVersions, isPrerelease, isVersion } from './versions.ts';
 
 type DistTags = Record<string, string>;
 
+export const REGISTRY_POLLING_DEFAULTS = {
+  attempts: 22,
+  delayMilliseconds: 15_000,
+  readTimeoutMilliseconds: 15_000,
+};
+
 export interface PublishedRelease {
   packageName: string;
   version: string;
@@ -59,7 +65,7 @@ function findStalePrereleaseTags(packageName: string, tags: DistTags): string[] 
     .filter(([tag, version]) => tag !== 'latest' && compareVersions(version, latest) < 0)
     .map(
       ([tag, version]) =>
-        `dist-tag "${tag}" points at ${version}, older than latest ${latest}, and no stable version is published, so latest is the only dist-tag until 1.0. Remove it: npm dist-tag rm ${packageName} ${tag}`,
+        `dist-tag "${tag}" points at ${version}, older than latest ${latest}, and no stable version is published yet, so prereleases publish to latest only. Remove it: npm dist-tag rm ${packageName} ${tag}`,
     );
 }
 
@@ -78,11 +84,13 @@ function evaluate(release: PublishedRelease, readDistTags: () => string): Evalua
     };
   }
 
-  if (tags[distTag] !== version) {
+  const taggedVersion = tags[distTag];
+
+  if (taggedVersion === undefined || compareVersions(taggedVersion, version) < 0) {
     return {
       settled: false,
       problems: [
-        `dist-tag "${distTag}" points at ${tags[distTag] ?? 'nothing'}, not at the published ${version}. Point it at the release: npm dist-tag add ${packageName}@${version} ${distTag}`,
+        `dist-tag "${distTag}" points at ${taggedVersion ?? 'nothing'}, not at the published ${version}. Point it at the release: npm dist-tag add ${packageName}@${version} ${distTag}`,
       ],
     };
   }

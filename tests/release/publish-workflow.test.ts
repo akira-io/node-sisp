@@ -2,6 +2,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync 
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { REGISTRY_POLLING_DEFAULTS } from '../../scripts/dist-tags/verify';
 import { runTypeScriptScript, supportsTypeStripping } from '../helpers/typescript-script';
 
 const workflow = readFileSync('.github/workflows/publish.yml', 'utf8');
@@ -57,10 +58,21 @@ describe('publish workflow', () => {
     expect(workflow.indexOf('- name: Verify npm dist-tags')).toBeGreaterThan(
       workflow.indexOf('- name: Publish to npm'),
     );
-    expect(verification).toContain("if: steps.version_check.outputs.skip != 'true'");
+    expect(verification).not.toContain('if:');
     expect(verification).toContain('DIST_TAG: $' + '{{ steps.dist_tag.outputs.tag }}');
     expect(verification).toContain('scripts/verify-dist-tags.ts');
     expect(verification).not.toMatch(/secrets\.|TOKEN|npm (?:dist-tag (?:add|rm)|login|publish)/);
+  });
+
+  it('gives the registry polling room to finish inside the step timeout', () => {
+    const timeoutMinutes = Number(
+      /timeout-minutes: (\d+)/.exec(stepBlock('Verify npm dist-tags'))?.[1],
+    );
+    const { attempts, delayMilliseconds, readTimeoutMilliseconds } = REGISTRY_POLLING_DEFAULTS;
+    const worstCase = attempts * readTimeoutMilliseconds + (attempts - 1) * delayMilliseconds;
+
+    expect((attempts - 1) * delayMilliseconds).toBeGreaterThan(5 * 60_000);
+    expect(worstCase).toBeLessThan(timeoutMinutes * 60_000);
   });
 
   it('pins every action to a commit SHA', () => {

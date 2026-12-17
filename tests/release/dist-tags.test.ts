@@ -47,7 +47,7 @@ describe('verifyDistTags', () => {
     await expect(
       verifyDistTags(release('1.0.0-beta.8', 'latest'), registry.polling),
     ).resolves.toEqual([
-      'dist-tag "beta" points at 1.0.0-beta.5, older than latest 1.0.0-beta.8, and no stable version is published, so latest is the only dist-tag until 1.0. Remove it: npm dist-tag rm @akira-io/sisp beta',
+      'dist-tag "beta" points at 1.0.0-beta.5, older than latest 1.0.0-beta.8, and no stable version is published yet, so prereleases publish to latest only. Remove it: npm dist-tag rm @akira-io/sisp beta',
     ]);
     expect(registry.waits).toEqual([]);
   });
@@ -86,6 +86,23 @@ describe('verifyDistTags', () => {
     ).resolves.toEqual([]);
     expect(registry.reads()).toBe(3);
     expect(registry.waits).toEqual([15_000, 15_000]);
+  });
+
+  it('accepts a release another publication already superseded, without moving latest back', async () => {
+    const registry = registryAnswering('{"latest":"1.0.0-beta.9"}');
+
+    await expect(
+      verifyDistTags(release('1.0.0-beta.8', 'latest'), registry.polling),
+    ).resolves.toEqual([]);
+    expect(registry.waits).toEqual([]);
+  });
+
+  it('still reports a stale beta when this release was superseded', async () => {
+    const registry = registryAnswering('{"latest":"1.0.0-beta.9","beta":"1.0.0-beta.5"}');
+
+    const problems = await verifyDistTags(release('1.0.0-beta.8', 'latest'), registry.polling);
+
+    expect(problems).toEqual([expect.stringMatching(/npm dist-tag rm @akira-io\/sisp beta$/)]);
   });
 
   it('fails with the command that points the tag at the release once the retries run out', async () => {

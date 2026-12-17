@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { setTimeout } from 'node:timers/promises';
-import { verifyDistTags } from './dist-tags/verify.ts';
+import { REGISTRY_POLLING_DEFAULTS, verifyDistTags } from './dist-tags/verify.ts';
 
 const manifest = JSON.parse(readFileSync('package.json', 'utf8')) as {
   name: string;
@@ -21,13 +21,16 @@ const problems = await verifyDistTags(
       execFileSync('npm', ['view', manifest.name, 'dist-tags', '--json', '--prefer-online'], {
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'pipe'],
+        timeout: REGISTRY_POLLING_DEFAULTS.readTimeoutMilliseconds,
       }),
     wait: async (milliseconds) => {
       process.stdout.write(`Waiting ${milliseconds / 1000}s for the registry to propagate.\n`);
       await setTimeout(milliseconds);
     },
-    attempts: Number(process.env.DIST_TAG_ATTEMPTS ?? 12),
-    delayMilliseconds: Number(process.env.DIST_TAG_DELAY_MS ?? 15_000),
+    attempts: Number(process.env.DIST_TAG_ATTEMPTS ?? REGISTRY_POLLING_DEFAULTS.attempts),
+    delayMilliseconds: Number(
+      process.env.DIST_TAG_DELAY_MS ?? REGISTRY_POLLING_DEFAULTS.delayMilliseconds,
+    ),
   },
 );
 

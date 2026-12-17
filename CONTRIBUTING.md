@@ -74,12 +74,11 @@ gitleaks git --log-opts="origin/main..HEAD"
 
 ## npm dist-tags
 
-Until a stable version ships, `latest` is the only npm dist-tag: every
-prerelease publishes to it, and once a stable version is out, prereleases
-publish to the tag named after their identifier (`beta`, `rc`). The publish
-workflow fails when the registry disagrees and prints the exact
-`npm dist-tag` command a maintainer runs by hand, because trusted publishing
-cannot move tags.
+Until a stable version ships, every prerelease publishes to `latest` and no
+other dist-tag may stay behind it; after that, prereleases publish to the tag
+named after their identifier (`beta`, `rc`). Trusted publishing cannot move
+tags, so the publish workflow checks them after each release and fails with
+the exact `npm dist-tag` command a maintainer runs by hand.
 
 ## Generated fixtures and parity vectors
 
