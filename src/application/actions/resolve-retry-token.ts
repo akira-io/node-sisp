@@ -13,7 +13,12 @@ import {
 } from '../tokens/stored-token-policy';
 import type { TokenVault } from '../tokens/token-vault';
 
-type RetriedTransaction = Pick<TransactionRecord, 'token_id' | 'amount_cents' | 'payload'>;
+type RetriedTransaction = Pick<
+  TransactionRecord,
+  'token_id' | 'tokenized' | 'amount_cents' | 'payload'
+>;
+
+const NO_STORED_TOKEN = 0;
 
 export class ResolveRetryTokenAction {
   constructor(
@@ -22,10 +27,10 @@ export class ResolveRetryTokenAction {
   ) {}
 
   async handle(transaction: RetriedTransaction): Promise<string> {
-    const tokenId = transaction.token_id;
+    const tokenId = transaction.token_id ?? null;
 
     if (tokenId === null) {
-      return storedRequestToken(transaction.payload);
+      return payloadToken(transaction);
     }
 
     const vault = this.tokenVault();
@@ -45,10 +50,10 @@ export class ResolveRetryTokenAction {
   }
 
   async isUsable(transaction: RetriedTransaction): Promise<boolean> {
-    const tokenId = transaction.token_id;
+    const tokenId = transaction.token_id ?? null;
 
     if (tokenId === null) {
-      return true;
+      return !isOrphanTokenPayment(transaction);
     }
 
     try {
@@ -71,6 +76,18 @@ export class ResolveRetryTokenAction {
 
     return true;
   }
+}
+
+function payloadToken(transaction: RetriedTransaction): string {
+  if (isOrphanTokenPayment(transaction)) {
+    throw new StoredTokenUnavailableError(NO_STORED_TOKEN);
+  }
+
+  return storedRequestToken(transaction.payload);
+}
+
+function isOrphanTokenPayment(transaction: RetriedTransaction): boolean {
+  return transaction.tokenized && storedRequestToken(transaction.payload) === '';
 }
 
 function usableToken(

@@ -2,6 +2,7 @@ import type { PaymentPipe } from '../../../../core/contracts/pipes';
 import type { SispStorage } from '../../../../core/contracts/storage';
 import {
   DuplicatePaymentIdentifierError,
+  SispError,
   UnableToGenerateUniquePaymentIdentifiersError,
 } from '../../../../domain/errors/exceptions';
 import {
@@ -90,6 +91,12 @@ export class PersistTransaction implements PaymentPipe {
         payload: storedPaymentRequestFields(paymentRequest, context.tokenId),
         locale: paymentRequest.locale,
       });
+
+      if ((created.token_id ?? null) !== context.tokenId) {
+        throw new SispError(
+          'The storage adapter did not store the token_id of the payment. Store NewTransaction.tokenId in transactions.create.',
+        );
+      }
 
       await tx.transactionAttempts.createForPayment(
         created,
