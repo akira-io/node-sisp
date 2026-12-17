@@ -7,7 +7,10 @@ import {
   type SispConfig,
 } from '../../src/application/config';
 import { StaticCredentialsResolver } from '../../src/core/contracts/credentials-resolver';
-import { MissingThreeDSecureDataError } from '../../src/domain/errors/exceptions';
+import {
+  InvalidServicePaymentReferenceError,
+  MissingThreeDSecureDataError,
+} from '../../src/domain/errors/exceptions';
 import { generatePaymentFingerprint } from '../../src/infrastructure/fingerprints/payment-fingerprint';
 import { computeToken } from '../../src/infrastructure/fingerprints/token';
 
@@ -76,6 +79,45 @@ describe('PaymentBuilder', () => {
       .build();
 
     expect(request.urlMerchantResponse).toBe('https://app.test/webhook');
+  });
+
+  it('refuses to sign a service payment without its entity code and reference', () => {
+    const build = () => builderFor({ transactionCode: '2' }).amount(100).build();
+
+    expect(build).toThrow(InvalidServicePaymentReferenceError);
+    expect(build).toThrow(
+      'Service payments require a 5-digit entityCode and a 9-digit referenceNumber. Invalid fields: entityCode, referenceNumber.',
+    );
+  });
+
+  it('names only the service payment field that is malformed', () => {
+    expect(() =>
+      builderFor()
+        .amount(100)
+        .transactionCode('2')
+        .entityCode('01001')
+        .referenceNumber('12345678')
+        .build(),
+    ).toThrow('Invalid fields: referenceNumber.');
+  });
+
+  it('signs a service payment that carries both references', () => {
+    const request = builderFor({ transactionCode: '2' })
+      .amount(100)
+      .entityCode('01001')
+      .referenceNumber('000000123')
+      .build();
+
+    expect(request.transactionCode).toBe('2');
+    expect(request.entityCode).toBe('01001');
+    expect(request.referenceNumber).toBe('000000123');
+  });
+
+  it('signs a purchase without service payment references', () => {
+    const request = builderFor().amount(100).transactionCode('1').build();
+
+    expect(request.entityCode).toBe('');
+    expect(request.referenceNumber).toBe('');
   });
 
   it('requires an amount greater than zero', () => {
