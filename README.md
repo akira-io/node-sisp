@@ -37,7 +37,6 @@ Add the database driver you use (`better-sqlite3`, `pg`, or `mysql2`) and the fr
 ```json
 {
   "dependencies": {
-    "@akira-io/sisp": "1.0.0-beta.6",
     "@fastify/formbody": "^8",
     "better-sqlite3": "^12",
     "fastify": "^5",
@@ -105,6 +104,7 @@ Already own transaction tables? `createStatelessSisp` runs the gateway protocol 
 - [Idempotency and Attempts](docs/11-idempotency.md)
 - [Storage Adapters](docs/12-storage-adapters.md)
 - [Stateless Mode](docs/13-stateless-mode.md)
+- [Upgrading](docs/14-upgrading.md)
 
 ## Testing
 

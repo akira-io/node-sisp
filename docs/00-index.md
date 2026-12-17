@@ -19,6 +19,7 @@ Framework-agnostic Node.js client for the SISP/Vinti4 payment gateway (Cabo Verd
 | 11 | [Idempotency and Attempts](11-idempotency.md) | Payment intents, retries, attempt audit trail, collision handling |
 | 12 | [Storage Adapters](12-storage-adapters.md) | SispStorage port, Prisma and Drizzle quick starts, custom ORM adapters |
 | 13 | [Stateless Mode](13-stateless-mode.md) | Zero-database mode, the correlation port, security trade-offs, growing into stateful |
+| 14 | [Upgrading](14-upgrading.md) | Migrations, removed exports and behaviour changes between releases |
 
 ## Examples
 

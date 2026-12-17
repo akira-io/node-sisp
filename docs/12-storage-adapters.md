@@ -241,12 +241,12 @@ The migrations have no `down` step. Going back to a release without `sisp_tokens
 
 ## Upgrading the schema
 
-Release 1.0.0-beta.6 adds `sisp_payment_intents.request_hash` (knex migration `0006`) and `sisp_transactions.pos_id` (`0007`), and the Prisma schema gains the unique constraints and indexes listed above. Both adapters write the new columns on every insert, so run the migrations before deploying the new package version:
+Knex migration `0006` adds `sisp_payment_intents.request_hash` and `0007` adds `sisp_transactions.pos_id`, and the Prisma schema gains the unique constraints and indexes listed above. The adapters write every new column on insert, so run the migrations before deploying a new package version. [Upgrading](14-upgrading.md) lists the migrations each release adds, in order:
 
 - knex: `npx @akira-io/sisp migrate` (or `autoMigrate: true`).
 - Prisma: `npx @akira-io/sisp prisma --force`, `prisma migrate dev`, `prisma generate`. The unique constraints fail the migration if existing rows duplicate a `merchant_ref` or `merchant_session`; resolve those first.
 
-A later migration adds a `created_at` index to `sisp_request_metadata`, the table the retention purge scans. On PostgreSQL the knex migration runner wraps the whole run in one transaction, so that `CREATE INDEX` takes a SHARE lock and blocks every insert into that table until the run commits. `CREATE INDEX CONCURRENTLY` cannot run inside a transaction, so the migration cannot do this itself. On an installation where `sisp_request_metadata` is already large, and especially with `autoMigrate: true` where the run happens on application start, create the index by hand first:
+A later migration adds a `created_at` index to `sisp_request_metadata`, the table the retention purge scans. On PostgreSQL with the `pg` client the knex migration runner wraps the whole run in one transaction, so that `CREATE INDEX` takes a SHARE lock and blocks every insert into that table until the run commits. `CREATE INDEX CONCURRENTLY` cannot run inside a transaction, so the migration cannot do this itself. On an installation where `sisp_request_metadata` is already large, and especially with `autoMigrate: true` where the run happens on application start, create the index by hand first:
 
 ```sql
 CREATE INDEX CONCURRENTLY sisp_request_metadata_created_at_index ON sisp_request_metadata (created_at);
@@ -326,7 +326,7 @@ GROUP BY "claimed"."merchant_ref", "claimed"."merchant_session"
 
 ## Request metadata retention
 
-`RequestMetadataRepository.purgeOlderThan(cutoffIso, limit)` deletes one batch of `sisp_request_metadata` rows whose `created_at` is strictly before `cutoffIso`, ordered by `id`, and returns how many it deleted. A row whose `created_at` equals the cutoff is kept. All three adapters (knex, Prisma, Drizzle) implement it the same way: select up to `limit` stale ids ordered by `id` ascending, then delete that batch. Nothing calls it on its own; see [Security](07-security.md#request-metadata-retention) for the `security.metadataRetentionDays` setting, the `sisp prune-metadata` command, and why the deletion runs outside the payment and callback transactions.
+`RequestMetadataRepository.purgeOlderThan(cutoffIso, limit)` deletes one batch of `sisp_request_metadata` rows whose `created_at` is strictly before `cutoffIso`, ordered by `id`, and returns how many it deleted. A row whose `created_at` equals the cutoff is kept. All three adapters (knex, Prisma, Drizzle) implement it the same way: select up to `limit` stale ids ordered by `id` ascending, then delete that batch. Nothing calls it on its own; see [Security](07-security.md#request-metadata-retention) for the `security.metadataRetentionDays` setting, the `sisp prune-metadata` command, and why the deletion runs outside the payment and callback transactions. `countOlderThan(cutoffIso)` returns how many rows the same cutoff would select, with the same strict comparison, and deletes nothing; `sisp.countPrunableRequestMetadata()` uses it to report what a purge would remove.
 
 ## Maintenance and key rotation
 
