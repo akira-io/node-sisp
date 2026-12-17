@@ -100,6 +100,24 @@ describe('refund route', () => {
     await request(app).post('/sisp/refund/999').type('form').send({ amount: '10' }).expect(404);
   });
 
+  it('caps the refund reason at 255 characters', async () => {
+    const transaction = await createCompletedTransaction();
+    const prepared = vi.fn();
+    sisp.on('transaction:refund-prepared', prepared);
+    const app = express();
+    app.use('/sisp', sispRoutes(sisp, { authorizeRefund: () => true }));
+
+    await request(app)
+      .post(`/sisp/refund/${transaction.id}`)
+      .type('form')
+      .send({ amount: '1500', reason: `${'a'.repeat(255)}${'b'.repeat(45)}` })
+      .expect(200);
+
+    expect(prepared).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ reason: 'a'.repeat(255) }),
+    );
+  });
+
   it('rejects refund amounts that are not plain decimals', async () => {
     const transaction = await createCompletedTransaction();
     const app = express();
