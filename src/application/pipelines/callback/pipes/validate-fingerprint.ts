@@ -14,8 +14,6 @@ export class ValidateFingerprint implements CallbackPipe {
     const token = computeToken(this.credentialsResolver.resolve().posAutCode);
 
     if (validateCallbackFingerprint(token, context.payload)) {
-      // A valid signature does not make a reversal a purchase result. Until
-      // there is a correlated reversal workflow, leave the payment untouched.
       if (isReversalCallback(context.payload)) {
         context.transactionStatusPropagated = false;
         context.fail(CallbackRejectionReasons.UnsupportedReversal);

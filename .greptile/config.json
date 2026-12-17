@@ -1,0 +1,52 @@
+{
+  "statusCheck": false,
+  "ignorePatterns": "**/*.generated.ts\ndist/**\ncoverage/**\npackage-lock.json\nCHANGELOG.md",
+  "rules": [
+    {
+      "id": "single-responsibility",
+      "rule": "SOLID: each function, class and module has one responsibility and depends on abstractions it receives. Flag units doing two unrelated jobs, and conditionals over a type where a map or polymorphism belongs.",
+      "scope": ["src/**", "tests/**", "scripts/**"],
+      "severity": "medium"
+    },
+    {
+      "id": "dry",
+      "rule": "DRY: flag duplicated knowledge, the same rule, constant or mapping written in two places. Repetitive test setup is not duplication.",
+      "scope": ["src/**", "tests/**", "scripts/**"],
+      "severity": "medium"
+    },
+    {
+      "id": "kiss",
+      "rule": "KISS: flag indirection with a single caller, layers that only forward, and options for values that never vary.",
+      "scope": ["src/**", "tests/**", "scripts/**"],
+      "severity": "low"
+    },
+    {
+      "id": "descriptive-names",
+      "rule": "Names are descriptive and idiomatic TypeScript: camelCase functions and variables, PascalCase types and classes, UPPER_SNAKE_CASE module constants. Flag unexplained abbreviations and placeholders such as data, tmp, info, helper or util.",
+      "scope": ["src/**", "tests/**", "scripts/**"],
+      "severity": "low"
+    },
+    {
+      "id": "no-dead-code",
+      "rule": "Flag code the change leaves unused: exports, functions, parameters, branches, types and files with no remaining caller.",
+      "scope": ["src/**", "tests/**", "scripts/**"],
+      "severity": "medium"
+    },
+    {
+      "id": "no-narrative-comments",
+      "rule": "Flag comments that narrate or explain what the code does, docblocks that restate a signature, and section dividers. Only TODO:, FIXME:, biome-ignore, @ts-expect-error, @ts-ignore, /// <reference ... /> and /* v8 ignore ... */ comments are allowed; suggest a clearer name instead.",
+      "scope": ["src/**", "tests/**", "scripts/**"],
+      "severity": "medium"
+    },
+    {
+      "id": "breaking-change-marker",
+      "rule": "A change to the public API (an export of src/index.ts or a package subpath entry removed, renamed or given a new signature, a configuration shape changed, a database table or column changed) must be declared with ! before the colon in the commit header, for example feat(storage)!: rename the transactions table. Flag breaking changes whose commits lack the !.",
+      "severity": "high"
+    },
+    {
+      "id": "tests-for-behavior",
+      "rule": "Every behavior change ships a test that would fail without it. Flag changed behavior in src/ that no test exercises, and tests that would still pass against the previous code.",
+      "severity": "high"
+    }
+  ]
+}

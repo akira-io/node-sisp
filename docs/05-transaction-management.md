@@ -143,6 +143,8 @@ The payment callback pipeline rejects reversal results with `unsupported_reversa
 
 Over HTTP, `POST /refund/:transaction` is denied unless the adapter receives an `authorizeRefund` hook, which runs after the per-IP rate limit so an unauthorized caller still spends from the bucket. `sisp.handlers.handleRefund` denies too when called without an `authorize` argument. The `amount` must be a plain decimal with at most two places; `reason` is capped at 255 characters.
 
+Gateway refund history is not available in the SDK. See the [refund history verification checklist](refund-history-verification.md) for the evidence required before adding it.
+
 ## Reconciliation
 
 For pending transactions whose callback never arrived, SISP offers a POS transaction-status API authenticated with portal credentials:

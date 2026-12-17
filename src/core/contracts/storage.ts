@@ -38,7 +38,6 @@ export interface TransactionRepository {
   findByRef(merchantRef: string): Promise<TransactionRecord | null>;
   findByGatewayTransactionId(transactionId: string): Promise<TransactionRecord | null>;
   list(options?: ListTransactionsOptions): Promise<TransactionRecord[]>;
-  /** Include eligible pending rows even if a callback message type was recorded. */
   listPendingForReconciliation(cutoffIso: string, limit: number): Promise<TransactionRecord[]>;
   update(id: number, changes: TransactionChanges): Promise<TransactionRecord>;
 }

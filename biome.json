@@ -56,7 +56,20 @@
       }
     },
     {
-      "includes": ["src/**/*.generated.ts"],
+      "includes": ["src/**", "tests/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noExcessiveLinesPerFile": {
+              "level": "error",
+              "options": { "maxLines": 300 }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["**/*.generated.ts"],
       "formatter": {
         "enabled": false
       },

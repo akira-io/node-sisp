@@ -84,17 +84,24 @@ export function useCallbackPipeline(): CallbackPipelineHarness {
   return h;
 }
 
-export async function createPendingTransaction(
+export function createLegacyTransaction(
   h: CallbackPipelineHarness,
   amount: number | string = '1500',
 ) {
-  const transaction = await h.transactions.create({
+  return h.transactions.create({
     merchantRef: 'R20260612100000',
     merchantSession: 'S20260612100000',
     amount,
     currency: '132',
     transactionCode: '1',
   });
+}
+
+export async function createPendingTransaction(
+  h: CallbackPipelineHarness,
+  amount: number | string = '1500',
+) {
+  const transaction = await createLegacyTransaction(h, amount);
 
   await h.attempts.createFromTransaction(transaction);
 

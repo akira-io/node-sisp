@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CallbackContext } from '../../src/application/pipelines/callback/callback-context';
 import {
+  createLegacyTransaction,
   createPendingTransaction,
   signedCallback,
   useCallbackPipeline,
@@ -29,13 +30,7 @@ describe('HandleCallbackPipeline forgery and legacy rows', () => {
   });
 
   it('does not backfill a legacy attempt for a callback with an invalid fingerprint', async () => {
-    const legacy = await h.transactions.create({
-      merchantRef: 'R20260612100000',
-      merchantSession: 'S20260612100000',
-      amount: '1500',
-      currency: '132',
-      transactionCode: '1',
-    });
+    const legacy = await createLegacyTransaction(h);
 
     const context = await h.pipeline.run(
       new CallbackContext({ ...signedCallback(), fingerprint: 'tampered' }),
@@ -47,13 +42,7 @@ describe('HandleCallbackPipeline forgery and legacy rows', () => {
   });
 
   it('backfills the legacy attempt only once the fingerprint verifies', async () => {
-    const legacy = await h.transactions.create({
-      merchantRef: 'R20260612100000',
-      merchantSession: 'S20260612100000',
-      amount: '1500',
-      currency: '132',
-      transactionCode: '1',
-    });
+    const legacy = await createLegacyTransaction(h);
 
     const context = await h.pipeline.run(new CallbackContext(signedCallback()));
     const [attempt] = await h.attempts.listByTransaction(legacy.id);
@@ -62,6 +51,26 @@ describe('HandleCallbackPipeline forgery and legacy rows', () => {
     expect(context.requireTransaction().status).toBe('completed');
     expect(attempt?.status).toBe('completed');
     expect(attempt?.gateway_transaction_id).toBe('TID-12345');
+  });
+
+  it('fails a legacy transaction without an attempt when the callback details do not match', async () => {
+    const legacy = await createLegacyTransaction(h, '9999');
+    const failed = vi.fn();
+    h.events.on('payment:failed', failed);
+
+    const context = await h.pipeline.run(new CallbackContext(signedCallback()));
+    const stored = await h.transactions.findById(legacy.id);
+
+    expect(context.failureReason).toBe('callback_details_mismatch');
+    expect(context.attempt).toBeNull();
+    expect(context.transactionStatusPropagated).toBe(true);
+    expect(stored?.status).toBe('failed');
+    expect(stored?.merchant_response).toBe('callback_details_mismatch');
+    expect(stored?.transaction_id).toBe('TID-12345');
+    expect(await h.attempts.listByTransaction(legacy.id)).toHaveLength(0);
+    expect(failed).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ transaction: expect.objectContaining({ id: legacy.id }) }),
+    );
   });
 
   it('applies the genuine callback after a forged one was rejected', async () => {

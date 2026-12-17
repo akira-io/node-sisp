@@ -13,7 +13,6 @@ function omitTokens(value: unknown): unknown {
     return value;
   }
 
-  // Stored payloads are JSON. Never mutate them: retry needs the original.
   return Object.fromEntries(
     Object.entries(value)
       .filter(([key]) => !key.toLowerCase().includes('token'))

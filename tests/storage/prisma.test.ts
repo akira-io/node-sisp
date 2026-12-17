@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import Database from 'better-sqlite3';
 import { afterAll, beforeAll, describe, test } from 'vitest';
 import { DEFAULT_TABLES } from '../../src/application/config';
@@ -12,8 +12,8 @@ import { CONTRACT_APP_KEY } from './contract/types';
 import { sqliteStoredJsonType } from './json-type';
 import { resolvePrismaCli } from './prisma/cli';
 
-const schemaPath = new URL('./prisma/fixture.prisma', import.meta.url).pathname;
-const sqlPath = new URL('./prisma/create-tables.sql', import.meta.url).pathname;
+const schemaPath = fileURLToPath(new URL('./prisma/fixture.prisma', import.meta.url));
+const sqlPath = fileURLToPath(new URL('./prisma/create-tables.sql', import.meta.url));
 const prismaCli = resolvePrismaCli(import.meta.url);
 
 const unverified =

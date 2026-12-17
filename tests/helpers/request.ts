@@ -7,14 +7,6 @@ type SupertestClient = ReturnType<typeof supertest>;
 
 const TestBase = supertest.Test;
 
-/**
- * Supertest subclass that binds ephemeral servers explicitly to `127.0.0.1`
- * instead of `supertest`'s default `server.listen(0)` (wildcard `::`).
- *
- * On macOS, binding `::` on an ephemeral port can select a port already bound
- * on `127.0.0.1` by another process, causing `supertest`'s `127.0.0.1:<port>`
- * client request to hit that unrelated listener instead of the test server.
- */
 class LoopbackTest extends TestBase {
   declare _server?: Server;
   private readonly targetApp: Exclude<SupertestTarget, string>;
