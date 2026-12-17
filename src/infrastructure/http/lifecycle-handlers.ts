@@ -15,7 +15,6 @@ import {
   UNSUPPORTED_TOKEN_LIFECYCLE_PAYMENT_MESSAGE,
 } from '../../domain/enums/transaction-code';
 import {
-  InvalidServicePaymentReferenceError,
   PaymentRetryLimitExceededError,
   SispError,
   TransactionStateError,
@@ -24,12 +23,14 @@ import {
   type PaymentRequest,
   paymentRequestToFormFields,
 } from '../../domain/value-objects/payment-request';
+import { transactionForOutput } from '../../domain/value-objects/transaction-output';
 import type { SignedAction, UrlSigner } from '../../support/signed-url';
 import type { SispManager } from '../drivers/sisp-manager';
 import type { TransactionRecord } from '../storage/knex/records';
 import { renderAutoSubmitForm } from './auto-submit-form';
 import { signedCallbackResultUrl } from './callback-processing';
 import { buildGatewayFormAction } from './gateway-form-action';
+import { guardErrorResult } from './guard-error-result';
 import type { RetryAvailability } from './payment-response';
 import type { HttpRequestInfo } from './request-info';
 import { type HttpResult, html, json, redirect } from './results';
@@ -84,10 +85,7 @@ export class LifecycleHandlers {
     const attemptCount = await this.paymentAttemptCount(transaction.id);
 
     if (transaction.status === 'failed' && canRetryPayment.retryLimitReached(attemptCount)) {
-      return json(
-        { message: new PaymentRetryLimitExceededError(config.retry.maxAttempts).message },
-        409,
-      );
+      return guardErrorResult(new PaymentRetryLimitExceededError(config.retry.maxAttempts));
     }
 
     if (!canRetryPayment.handle(transaction, attemptCount)) {
@@ -104,15 +102,7 @@ export class LifecycleHandlers {
 
       return this.renderRetryForm(await createRetryAttempt.handle(transaction));
     } catch (error) {
-      if (error instanceof PaymentRetryLimitExceededError) {
-        return json({ message: error.message }, 409);
-      }
-
-      if (error instanceof InvalidServicePaymentReferenceError) {
-        return json({ message: error.message }, 400);
-      }
-
-      throw error;
+      return guardErrorResult(error);
     }
   }
 
@@ -190,7 +180,7 @@ export class LifecycleHandlers {
         success: false,
         refundStatus: 'not_submitted',
         message: 'Refund request prepared locally. No refund was submitted to the gateway.',
-        transaction: prepared,
+        transaction: transactionForOutput(prepared),
       });
     } catch (error) {
       if (error instanceof SispError) {

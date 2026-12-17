@@ -227,7 +227,7 @@ That serialization has no ceiling. A unit of work whose callback never settles, 
 
 ### Verified dialects
 
-The shared contract suite runs the Drizzle adapter on **sqlite and Postgres**. The Postgres run needs `SISP_TEST_POSTGRES_URL`; it executes the generated DDL, asserts the foreign keys the canonical schema declares, and then runs the same suite the sqlite and Prisma adapters run. CI sets that variable, so a green build means both dialects were executed.
+The shared storage contract runs Knex, Prisma and Drizzle on **SQLite and PostgreSQL**. Set `SISP_TEST_POSTGRES_URL` to a disposable database whose test user can create schemas. The PostgreSQL suites isolate their data in temporary schemas and initialize them with Knex migrations, the shipped Prisma schema, or Drizzle’s generated DDL. CI sets the URL; without it, the PostgreSQL cases are skipped.
 
 MySQL runs targeted suites against a real `mysql:8` service rather than the whole contract suite. They need `SISP_TEST_MYSQL_URL`, which CI sets. The cases cover the Drizzle rekey pass, concurrent rate-limit hits in Drizzle and knex, and knex's strict-mode checkout, callback record, and metadata retention writes. Everything else on that dialect, including the three divergent code paths (insert without `RETURNING`, `ON DUPLICATE KEY UPDATE`, `longtext` payload columns), is covered by parity tests and by a fake driver. Treat the rest as unverified until [#107](https://github.com/akira-io/node-sisp/issues/107) closes for it.
 
@@ -246,7 +246,7 @@ CREATE INDEX CONCURRENTLY sisp_request_metadata_created_at_index ON sisp_request
 
 The migration detects an index that already exists and moves on, so a database prepared this way upgrades without taking the lock. The name has to be exactly `sisp_request_metadata_created_at_index`, the name knex generates: under any other name the migration does not recognise it and builds a second, duplicate index. MySQL 8 adds the index in place and sqlite databases are small, so neither needs this step.
 
-The service-payment reference columns are added by knex migration `0009_add_transaction_service_payment_reference`. Run it before upgrading the application, even if you do not use service payments. The adapter writes the new columns on transaction creation. Both columns are nullable, so existing rows do not need a backfill.
+The service-payment reference columns are added by knex migration `0009_add_transaction_service_payment_reference`. Run it before upgrading the application, even if you do not use service payments. The adapter writes the new columns on transaction creation. Both columns are nullable, so existing rows do not need a backfill. On PostgreSQL the migration sets a 5 second `lock_timeout` for its `ALTER TABLE` and restores the previous value afterwards. If another session holds the transactions table for longer, the migration fails with `55P03` (`lock_not_available`) and rolls back instead of queueing every later query on that table behind it; run it again once the table is quiet. With the `pg` client, `runMigrations` applies every pending migration in one transaction, so that rollback also undoes the migrations before 0009 in the same run, including the 0008 index. Under the `postgres` and `postgresql` aliases each migration commits on its own and only 0009 rolls back. Either way, with `autoMigrate` the application fails to start. Create the 0008 index concurrently first, as described above, so a retry does not rebuild it.
 
 If you manage the schema with Prisma, copy these fields from the shipped `prisma/sisp.prisma` into your `SispTransaction` model rather than overwriting any local changes:
 
@@ -283,7 +283,7 @@ The `unreadableValues` list of one `reencryptBatch` call holds every value that 
 
 ## Contract suite
 
-The shared suite `tests/storage/contract.ts` runs against `KnexStorage`, `PrismaStorage` and `DrizzleStorage`, guaranteeing behavioral parity. If a future adapter passes the contract suite, it is safe to use in production. It runs on sqlite for all three adapters and on Postgres for `DrizzleStorage`; `KnexStorage` and `PrismaStorage` run on sqlite only ([#107](https://github.com/akira-io/node-sisp/issues/107)), so a green run is not by itself proof of parity for those two on Postgres or MySQL.
+The shared suite `tests/storage/contract.ts` checks adapter behavior on SQLite and PostgreSQL. MySQL coverage is limited to the targeted cases above. Passing the contract does not validate each production database configuration.
 
 The rekey pass takes a real row lock only on a server that has one. `tests/storage/postgres/reencrypt-lock.test.ts` holds `SELECT ... FOR UPDATE` on a row from another connection and asserts that the knex and Drizzle rotations wait for it. The Prisma adapter has no equivalent run against a real server: its suite is generated against a sqlite datasource, where `FOR UPDATE` is a no-op.
 

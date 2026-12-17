@@ -11,6 +11,8 @@ const MAPPED_COLUMNS: Record<string, string> = {
   response_code: 'responseCode',
   merchant_response: 'merchantResponse',
   merchant_session: 'merchantSession',
+  entity_code: 'entityCode',
+  reference_number: 'referenceNumber',
   customer_name: 'customerName',
   customer_email: 'customerEmail',
   customer_phone: 'customerPhone',

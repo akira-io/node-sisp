@@ -308,6 +308,8 @@ describe('TransactionStatusClient transport', () => {
 describe('transaction:reconciled', () => {
   it('emits a reconciled result after saving the transaction and invoice', async () => {
     const transaction = await createPendingTransaction();
+    const payload = { request: { token: 'fixture-reconcile', operation: 'purchase' } };
+    await sisp.models.transactions.update(transaction.id, { payload });
     await sisp.models.invoices.createForTransaction(transaction);
     const event = vi.fn();
     const callback = vi.fn();
@@ -318,7 +320,11 @@ describe('transaction:reconciled', () => {
     await sisp.reconcilePending();
 
     expect(event).toHaveBeenCalledExactlyOnceWith({
-      transaction: expect.objectContaining({ id: transaction.id, status: 'completed' }),
+      transaction: expect.objectContaining({
+        id: transaction.id,
+        status: 'completed',
+        payload: expect.objectContaining({ request: { operation: 'purchase' } }),
+      }),
     });
     expect(await sisp.models.invoices.findByTransaction(transaction.id)).toMatchObject({
       status: 'paid',

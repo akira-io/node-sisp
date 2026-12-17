@@ -1,3 +1,5 @@
+import { SERVICE_REFERENCE_LENGTHS } from '../service-payment-reference';
+
 export class SispError extends Error {}
 
 export class BlacklistedIdentifierError extends SispError {}
@@ -45,7 +47,7 @@ export class MissingThreeDSecureDataError extends SispError {
 export class InvalidServicePaymentReferenceError extends SispError {
   constructor(readonly invalidFields: readonly string[]) {
     super(
-      `Service payments require a 5-digit entityCode and a 9-digit referenceNumber. Invalid fields: ${invalidFields.join(', ')}.`,
+      `Service payments require a ${SERVICE_REFERENCE_LENGTHS.entityCode}-digit entityCode and a ${SERVICE_REFERENCE_LENGTHS.referenceNumber}-digit referenceNumber. Invalid fields: ${invalidFields.join(', ')}.`,
     );
   }
 }

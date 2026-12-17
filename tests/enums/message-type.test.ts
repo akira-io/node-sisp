@@ -47,7 +47,7 @@ describe('message types', () => {
 });
 
 describe('mapTransactionStatus', () => {
-  it.each(['8', 'P', 'M', 'B', '10', '?'])('maps %s to completed', (messageType) => {
+  it.each(['8', 'P', 'M', 'B'])('maps %s to completed', (messageType) => {
     expect(mapTransactionStatus(messageType)).toBe(TransactionStatus.Completed);
   });
 
@@ -55,7 +55,18 @@ describe('mapTransactionStatus', () => {
     expect(mapTransactionStatus(MessageType.Error)).toBe(TransactionStatus.Failed);
   });
 
-  it.each(['A', 'C', '', 'Z', '2', '51', null, undefined])('maps %s to pending', (messageType) => {
+  it.each([
+    'A',
+    'C',
+    '10',
+    '?',
+    '',
+    'Z',
+    '2',
+    '51',
+    null,
+    undefined,
+  ])('maps %s to pending', (messageType) => {
     expect(mapTransactionStatus(messageType)).toBe(TransactionStatus.Pending);
   });
 });

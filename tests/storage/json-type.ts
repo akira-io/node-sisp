@@ -53,7 +53,7 @@ export async function postgresStoredJsonType(
   id: number,
 ): Promise<StoredJsonType> {
   const row = await read(
-    `SELECT json_typeof("${column}") AS json_type FROM "${table}" WHERE "id" = $1`,
+    `SELECT json_typeof("${column}"::json) AS json_type FROM "${table}" WHERE "id" = $1`,
     [id],
   );
 

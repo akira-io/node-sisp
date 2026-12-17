@@ -13,6 +13,10 @@ export function json(data: unknown, status = 200): HttpResult {
   return { type: 'json', status, data };
 }
 
+export function invalidData(errors: Record<string, string[]>): HttpResult {
+  return json({ message: 'The given data was invalid.', errors }, 422);
+}
+
 export function redirect(location: string): HttpResult {
   return { type: 'redirect', location };
 }

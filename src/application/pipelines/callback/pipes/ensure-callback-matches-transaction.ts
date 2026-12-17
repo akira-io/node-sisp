@@ -2,6 +2,7 @@ import type { CredentialsResolver } from '../../../../core/contracts/credentials
 import type { CallbackPipe } from '../../../../core/contracts/pipes';
 import { CallbackRejectionReasons } from '../../../../domain/enums/callback-rejection-reason';
 import type { CallbackPayload } from '../../../../domain/value-objects/callback-payload';
+import { transactionForOutput } from '../../../../domain/value-objects/transaction-output';
 import type {
   TransactionAttemptRecord,
   TransactionRecord,
@@ -33,7 +34,7 @@ export class EnsureCallbackMatchesTransaction implements CallbackPipe {
 
       if (failed.propagated) {
         this.events.emit('payment:failed', {
-          transaction: context.requireTransaction(),
+          transaction: transactionForOutput(context.requireTransaction()),
           payload: context.payload,
         });
       }

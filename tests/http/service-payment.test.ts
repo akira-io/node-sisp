@@ -15,6 +15,14 @@ import { requireKnex } from '../helpers/knex';
 
 const POS_AUT_CODE = 'TEST_POS_AUT_CODE';
 
+const INVALID_SERVICE_REFERENCE_BODY = {
+  message: 'The given data was invalid.',
+  errors: {
+    entityCode: ['The entityCode must be exactly 5 digits.'],
+    referenceNumber: ['The referenceNumber must be exactly 9 digits.'],
+  },
+};
+
 const serviceBody = {
   amount: '1500',
   entityCode: '10010',
@@ -100,10 +108,7 @@ describe('service payment', () => {
     expect(longReference.body.errors.referenceNumber).toEqual([
       'The referenceNumber must be exactly 9 digits.',
     ]);
-    expect(letters.body.errors.entityCode).toEqual(['The entityCode must be exactly 5 digits.']);
-    expect(letters.body.errors.referenceNumber).toEqual([
-      'The referenceNumber must be exactly 9 digits.',
-    ]);
+    expect(letters.body).toEqual(INVALID_SERVICE_REFERENCE_BODY);
   });
 
   it('stores the request reference and completes on a messageType P callback', async () => {
@@ -164,10 +169,13 @@ describe('service payment', () => {
     }
   });
 
-  it('answers 400 when a replayed checkout intent cannot recover its service reference', async () => {
+  it.each([
+    '/sisp/payment',
+    '/sisp/payment/intent',
+  ])('answers the payment route contract when a checkout replayed on %s cannot recover its service reference', async (route) => {
     const checkout = { ...serviceBody, idempotency_key: 'legacy-service-intent' };
 
-    await request(app).post('/sisp/payment').type('form').send(checkout).expect(200);
+    await request(app).post(route).type('form').send(checkout).expect(200);
 
     const [created] = await requireKnex(sisp)(sisp.config.tables.transactions);
     await requireKnex(sisp)(sisp.config.tables.transactions)
@@ -180,9 +188,9 @@ describe('service payment', () => {
       message_type: '13',
     });
 
-    const replay = await request(app).post('/sisp/payment').type('form').send(checkout).expect(400);
+    const replay = await request(app).post(route).type('form').send(checkout).expect(422);
 
-    expect(replay.body.message).toContain('Invalid fields: entityCode, referenceNumber.');
+    expect(replay.body).toEqual(INVALID_SERVICE_REFERENCE_BODY);
   });
 
   it('keeps a purchase when the entity or reference is longer than the column', async () => {
